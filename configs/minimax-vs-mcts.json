@@ -1,0 +1,10 @@
+{
+  "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+  "players": [
+    {"name": "Minimax", "strategy": "src.strategies.minimax:MinimaxAgent", "params": {}, "budget": {"depth": 9, "timeout_seconds": 10}},
+    {"name": "MCTS + UCT", "strategy": "src.strategies.mcts:MCTSAgent", "params": {"c": 1.4}, "budget": {"iterations": 1000, "timeout_seconds": 10}}
+  ],
+  "seed": 42,
+  "games": 2,
+  "swap_sides": true
+}

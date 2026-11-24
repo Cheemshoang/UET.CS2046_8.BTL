@@ -1,0 +1,10 @@
+{
+  "game": {"name": "gomoku", "size": 15, "connect": 5},
+  "players": [
+    {"name": "Minimax", "strategy": "src.strategies.minimax:MinimaxAgent", "params": {"max_candidates": 8}, "budget": {"depth": 2, "timeout_seconds": 10}},
+    {"name": "MCTS + UCT", "strategy": "src.strategies.mcts:MCTSAgent", "params": {"c": 1.4}, "budget": {"iterations": 300, "timeout_seconds": 10}}
+  ],
+  "seed": 42,
+  "games": 2,
+  "swap_sides": true
+}

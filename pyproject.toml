@@ -1,7 +1,7 @@
 [project]
 name = "deletemyai"
 version = "0.1.0"
-description = "Add your description here"
+description = "Offline Minimax and MCTS matches with a self-contained HTML replay"
 readme = "README.md"
 authors = [
     { name = "Cheemshoang", email = "daolamhoang120807@gmail.com" }
@@ -10,7 +10,11 @@ requires-python = ">=3.14"
 dependencies = []
 
 [project.scripts]
-deletemyai = "deletemyai:main"
+deletemyai = "src.cli:main"
+
+[tool.uv.build-backend]
+module-name = "src"
+module-root = ""
 
 [build-system]
 requires = ["uv_build>=0.12.1,<0.13.0"]
