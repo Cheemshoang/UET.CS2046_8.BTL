@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Arena · Match replay</title><style>/* REPORT_CSS */</style>
+</head>
+<body>
+<main class="arena">
+  <div class="board-column">
+    <header class="match-bar panel">
+      <span class="arena-icon" aria-label="Bot Arena">♜</span>
+      <label class="sr-only" for="game-select">Game</label><select id="game-select"></select>
+      <label class="sr-only" for="match-select">Match</label><select id="match-select"></select>
+      <span id="status" class="status" role="status" aria-live="polite"></span>
+    </header>
+    <section class="board-panel panel" aria-label="Match replay">
+      <div class="board-heading"><span id="game-label"></span><span id="board-position"></span></div>
+      <div class="board-stage" id="board-stage"><div id="ranks" class="ranks" aria-hidden="true"></div><div id="board" class="board-grid" role="group" aria-label="Game board"></div><div id="files" class="files" aria-hidden="true"></div></div>
+      <p id="preview-notice" class="preview-notice" hidden></p>
+      <p id="rules" class="muted board-rules"></p>
+    </section>
+  </div>
+  <aside class="info-panel">
+    <section class="panel controls-panel">
+      <div class="panel-heading"><h1>Match Controls &amp; Playback</h1><button id="jump" class="chip">Jump to end</button></div>
+      <div class="match-controls"><button id="resume" class="primary">▶ Resume</button><button id="pause">Ⅱ Pause</button><button id="step">› Step</button><button id="stop" class="danger">■ Stop</button></div>
+      <div class="timeline-box">
+        <label class="timeline-label" for="timeline"><span>Replay Timeline</span><strong id="position-label"></strong></label>
+        <input id="timeline" type="range" min="0" value="0" max="0" aria-label="Replay position">
+        <div class="transport"><button id="first" aria-label="First position">|‹</button><button id="previous" aria-label="Previous move">‹</button><button id="play" class="primary">Play</button><button id="next" aria-label="Next move">›</button><button id="last" aria-label="Final position">›|</button></div>
+        <div class="playback-options"><label for="speed">Speed</label><select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><button id="export">↧ Export HTML</button></div>
+      </div>
+      <p id="error" class="error" hidden></p>
+    </section>
+    <section class="panel metrics-panel">
+      <div class="panel-heading"><h2>Players &amp; AI Metrics</h2><span class="chip">Saved search</span></div>
+      <div class="players">
+        <div class="player-card"><div class="player-title"><strong id="player-black"></strong><span id="side-black" class="side-tag"></span></div><p id="config-black" class="player-meta"></p><div id="metrics-black" class="player-metrics"></div></div>
+        <div class="player-card"><div class="player-title"><strong id="player-white"></strong><span id="side-white" class="side-tag"></span></div><p id="config-white" class="player-meta"></p><div id="metrics-white" class="player-metrics"></div></div>
+      </div>
+      <p id="search-detail" class="muted"></p>
+      <h3>Root Candidate Stats</h3>
+      <div class="candidate-header"><span>Move</span><span id="candidate-value-label">Value</span><span>Visits (N)</span><span>Win Rate (W/N)</span></div>
+      <div id="candidates" class="candidate-list"></div>
+      <details class="search-notes"><summary>Search settings &amp; limits</summary><p id="search-limit" class="muted"></p></details>
+    </section>
+    <section class="panel history-panel">
+      <div class="panel-heading"><h2>Move History</h2><span class="muted" id="move-count"></span></div>
+      <div id="history" class="history" aria-label="Move history"></div>
+      <p id="seed" class="muted"></p>
+      <details><summary class="muted">Experiment summary</summary><div class="summary" id="summary"></div></details>
+    </section>
+  </aside>
+</main>
+<footer>Bot Arena · Offline replay <span>← → Step through saved moves</span></footer>
+<script id="report-data" type="application/json">/* REPORT_DATA */</script>
+<script>/* REPORT_JS */</script>
+</body>
+</html>
