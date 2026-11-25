@@ -23,20 +23,40 @@ def point_score(game, board, move, player):
     return score
 
 
-def candidates(game, state, limit):
-    if not any(state.board):
+def nearby_moves(game, board):
+    if not any(board):
         return [(game.size // 2, game.size // 2)]
     nearby = set()
-    for i, stone in enumerate(state.board):
+    for i, stone in enumerate(board):
         if stone:
             row, col = divmod(i, game.size)
             for r in range(max(0, row - 1), min(game.size, row + 2)):
                 for c in range(max(0, col - 1), min(game.size, col + 2)):
-                    if not state.board[r * game.size + c]:
+                    if not board[r * game.size + c]:
                         nearby.add((r, c))
+    return sorted(nearby)
+
+
+def heuristic_move(game, board, player, rng):
+    scored = [(point_score(game, board, move, player),
+               point_score(game, board, move, -player), move)
+              for move in nearby_moves(game, board)]
+    wins = [move for attack, _, move in scored if attack >= 1_000_000]
+    if wins:
+        return rng.choice(wins)
+    blocks = [move for _, defense, move in scored if defense >= 1_000_000]
+    if blocks:
+        return rng.choice(blocks)
+    best = max(attack + defense for attack, defense, _ in scored)
+    return rng.choice([move for attack, defense, move in scored if attack + defense == best])
+
+
+def candidates(game, state, limit):
+    if not any(state.board):
+        return [(game.size // 2, game.size // 2)]
     scored = [(point_score(game, state.board, m, state.to_move),
                point_score(game, state.board, m, -state.to_move), m)
-              for m in sorted(nearby)]
+              for m in nearby_moves(game, state.board)]
     wins = [m for attack, _, m in scored if attack >= 1_000_000]
     if wins:
         return wins

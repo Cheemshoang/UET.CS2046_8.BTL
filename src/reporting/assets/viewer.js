@@ -136,7 +136,7 @@
       $("player-" + side).title = player?.name || "Not connected";
       $("side-" + side).textContent = name === "xiangqi" ? (i ? "BLACK" : "RED") : side.toUpperCase();
       $("config-" + side).textContent = !player ? "Awaiting engine" : player.strategy.endsWith(":MCTSAgent")
-        ? `c=${Number(player.params?.c ?? Math.SQRT2).toFixed(2)} · iter=${player.budget?.iterations ?? 1000}`
+        ? `c=${Number(player.params?.c ?? Math.SQRT2).toFixed(2)} · iter=${player.budget?.iterations ?? 1000} · ${player.params?.rollout ?? "random"}`
         : `depth=${player.budget?.depth ?? (name === "tic_tac_toe" ? 9 : 2)} · ${player.params?.alpha_beta === false ? "plain minimax" : "alpha-beta"}`;
       const latest = match?.moves.slice(0, ply).findLast(move => move.player === (i ? -1 : 1));
       $("metrics-" + side).replaceChildren();
@@ -144,9 +144,9 @@
     }
     const isMcts = turn?.metrics.iterations !== undefined;
     $("search-detail").textContent = !turn ? "Select a saved move to inspect its search." : isMcts
-      ? `${turn.metrics.iterations} iterations · c ${Number(turn.metrics.c).toFixed(3)} · random rollout · ranked by visits`
+      ? `${turn.metrics.iterations} iterations · c ${Number(turn.metrics.c).toFixed(3)} · ${turn.metrics.rollout ?? "random"} rollout · ranked by visits`
       : `Depth ${turn.metrics.depth ?? "—"} · ${turn.metrics.cutoffs ?? 0} cutoffs`;
-    $("search-limit").textContent = name === "xiangqi" ? "The Xiangqi board is a UI preview. Engine integration is planned separately." : "Minimax uses configured depth and local candidates on Gomoku. MCTS uses finite random rollouts. Values are recorded at search time from the moving player's perspective.";
+    $("search-limit").textContent = name === "xiangqi" ? "The Xiangqi board is a UI preview. Engine integration is planned separately." : "Minimax uses configured depth and local candidates on Gomoku. MCTS uses its configured rollout policy with a finite budget. Time shows bot thinking time when recorded, otherwise legacy elapsed time. Values are recorded from the moving player's perspective.";
     $("candidate-value-label").textContent = isMcts ? "Wins (W)" : "Score";
     $("candidates").replaceChildren();
     const candidates = [...(turn?.metrics.candidates || [])].sort((a, b) => isMcts ? b.visits - a.visits : b.score - a.score).slice(0, 5);

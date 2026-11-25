@@ -26,13 +26,18 @@ class _Node:
 
 
 class MCTSAgent:
-    def __init__(self, game, c=math.sqrt(2)):
+    def __init__(self, game, c=math.sqrt(2), rollout="random"):
         if type(c) not in (int, float) or not math.isfinite(c) or c < 0:
             raise ValueError("c must be a finite nonnegative number")
+        if rollout not in ("random", "heuristic"):
+            raise ValueError("rollout must be random or heuristic")
         self.game = game
         self.c = c
+        self.rollout = rollout
 
     def _rollout(self, state, rng):
+        if self.rollout == "heuristic":
+            return self.game.heuristic_rollout(state, rng)
         return self.game.random_rollout(state, rng)
 
     def select_move(self, state, legal_moves, budget, rng):
@@ -63,7 +68,7 @@ class MCTSAgent:
         # Final play maximizes visits, not UCT or the noisiest estimated win rate.
         move = min(root.children, key=lambda m: (-root.children[m].visits, m))
         return Decision(move, {
-            "nodes": nodes, "iterations": root.visits, "c": self.c, "rollout": "random",
+            "nodes": nodes, "iterations": root.visits, "c": self.c, "rollout": self.rollout,
             "candidates": [
                 {"move": m, "wins": child.wins, "visits": child.visits,
                  "score": child.wins / child.visits,

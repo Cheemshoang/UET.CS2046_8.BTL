@@ -1,0 +1,10 @@
+{
+  "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+  "players": [
+    {"name": "MCTS random", "strategy": "src.strategies.mcts:MCTSAgent", "params": {"c": 1.4, "rollout": "random"}, "budget": {"iterations": 1000, "timeout_seconds": 10}},
+    {"name": "MCTS heuristic", "strategy": "src.strategies.mcts:MCTSAgent", "params": {"c": 1.4, "rollout": "heuristic"}, "budget": {"iterations": 1000, "timeout_seconds": 10}}
+  ],
+  "seed": 42,
+  "games": 2,
+  "swap_sides": true
+}

@@ -58,6 +58,22 @@ class ConnectN:
             player = -player
         return 0
 
+    def heuristic_rollout(self, state, rng):
+        from src.games.evaluation import heuristic_move
+
+        result = self.outcome(state)
+        if result is not None:
+            return result
+        board, player = list(state.board), state.to_move
+        for _ in range(board.count(0)):
+            move = heuristic_move(self, board, player, rng)
+            row, col = move
+            board[row * self.size + col] = player
+            if self._winning_line(board, move):
+                return player
+            player = -player
+        return 0
+
     def outcome(self, state):
         if self.winning_line(state):
             row, col = state.last_move
