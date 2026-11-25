@@ -137,7 +137,7 @@
       $("side-" + side).textContent = name === "xiangqi" ? (i ? "BLACK" : "RED") : side.toUpperCase();
       $("config-" + side).textContent = !player ? "Awaiting engine" : player.strategy.endsWith(":MCTSAgent")
         ? `c=${Number(player.params?.c ?? Math.SQRT2).toFixed(2)} · iter=${player.budget?.iterations ?? 1000}`
-        : `depth=${player.budget?.depth ?? (name === "tic_tac_toe" ? 9 : 2)} · alpha-beta`;
+        : `depth=${player.budget?.depth ?? (name === "tic_tac_toe" ? 9 : 2)} · ${player.params?.alpha_beta === false ? "plain minimax" : "alpha-beta"}`;
       const latest = match?.moves.slice(0, ply).findLast(move => move.player === (i ? -1 : 1));
       $("metrics-" + side).replaceChildren();
       $("metrics-" + side).append(cell(latest ? (latest.metrics.iterations !== undefined ? `${number(latest.metrics.iterations)} sims` : `${number(latest.metrics.nodes || 0)} nodes`) : "—"), cell(latest ? `${((latest.think_ms ?? latest.elapsed_ms) / 1000).toFixed(2)}s` : "—"));

@@ -5,11 +5,14 @@ WIN = 1_000_000_000
 
 
 class MinimaxAgent:
-    def __init__(self, game, max_candidates=8):
+    def __init__(self, game, max_candidates=8, alpha_beta=True):
+        if type(alpha_beta) is not bool:
+            raise ValueError("alpha_beta must be boolean")
         if type(max_candidates) is not int or not 1 <= max_candidates <= 225:
             raise ValueError("max_candidates must be an integer in [1, 225]")
         self.game = game
         self.max_candidates = max_candidates
+        self.alpha_beta = alpha_beta
 
     def select_move(self, state, legal_moves, budget, rng):
         game = self.game
@@ -36,7 +39,7 @@ class MinimaxAgent:
                 value = -search(game.apply_move(position, move), remaining - 1, -beta, -alpha)
                 best = max(best, value)
                 alpha = max(alpha, value)
-                if alpha >= beta:
+                if self.alpha_beta and alpha >= beta:
                     cutoffs += 1
                     break
             return best
@@ -50,6 +53,7 @@ class MinimaxAgent:
         move = rng.choice([move for value, move in scored if value == best])
         return Decision(move, {
             "nodes": nodes, "cutoffs": cutoffs, "depth": depth,
+            "alpha_beta": self.alpha_beta,
             "candidate_limit": None if game.size == 3 else self.max_candidates,
             "candidates": [{"move": m, "score": v} for v, m in scored],
         })

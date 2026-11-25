@@ -14,10 +14,17 @@ def main(argv=None):
     run.add_argument("--game", choices=["tic_tac_toe", "gomoku", "all"], help="Board for the built-in two-bot preset")
     run.add_argument("--opponent", choices=["minimax", "mcts"], help="Minimax opponent (default: minimax)")
     run.add_argument("--output", default="runs", help="Output parent directory (default: runs)")
+    compare = commands.add_parser("compare-minimax", help="Compare pruning on identical positions")
+    compare.add_argument("config")
+    compare.add_argument("--output", default="runs")
     args = parser.parse_args(argv)
-    if args.config and (args.game or args.opponent):
+    if args.command == "run" and args.config and (args.game or args.opponent):
         parser.error("Choose a config file OR preset options --game/--opponent")
     try:
+        if args.command == "compare-minimax":
+            from src.analysis.minimax import compare_minimax
+            print(f"Comparison: {compare_minimax(args.config, args.output)}")
+            return 0
         if args.config:
             configs = [load_config(args.config)]
         else:

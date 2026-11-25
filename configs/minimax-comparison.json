@@ -1,0 +1,7 @@
+{
+  "seed": 42,
+  "cases": [
+    {"game": {"name": "tic_tac_toe", "size": 3, "connect": 3}, "moves": [[1,1],[0,0]], "depths": [2,4,7]},
+    {"game": {"name": "gomoku", "size": 15, "connect": 5}, "moves": [[7,7],[7,8],[8,7]], "depths": [1,2,3], "max_candidates": 8}
+  ]
+}
