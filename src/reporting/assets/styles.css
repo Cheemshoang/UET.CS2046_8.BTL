@@ -81,6 +81,13 @@ summary { cursor: pointer; color: var(--muted); }
 .error { color: #ffa79c; overflow-wrap: anywhere; }
 .preview-notice { color: var(--accent); font-size: 12px; margin: 18px 0 0; text-align: center; }
 footer { max-width: 1360px; margin: auto; padding: 4px 16px 20px; display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 10px; }
+.analysis-report { max-width: 1332px; margin: 16px auto; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.analysis-report > p { color: var(--muted); font-size: 12px; }
+.analysis-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 12px; }
+.analysis-figures svg { width: 100%; height: auto; }
+.analysis-table { overflow: auto; margin-top: 16px; }
+.analysis-table table { border-collapse: collapse; width: 100%; font-size: 11px; }
+.analysis-table th, .analysis-table td { text-align: left; padding: 7px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 /* Xiangqi pieces sit on intersections, with a gap through the river. */
 .board-stage.xiangqi { display: block; max-width: 550px; }
 .xiangqi .ranks, .xiangqi .files { display: none; }

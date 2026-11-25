@@ -17,10 +17,23 @@ def main(argv=None):
     compare = commands.add_parser("compare-minimax", help="Compare pruning on identical positions")
     compare.add_argument("config")
     compare.add_argument("--output", default="runs")
+    sweep = commands.add_parser("sweep", help="Sweep MCTS parameters with paired seeds and figures")
+    sweep.add_argument("config")
+    sweep.add_argument("--output", default="runs")
+    sweep.add_argument("--pilot", action="store_true", help="Use two swapped-side games per configuration")
+    sweep.add_argument("--dry-run", action="store_true", help="Validate and print run size without simulations")
     args = parser.parse_args(argv)
     if args.command == "run" and args.config and (args.game or args.opponent):
         parser.error("Choose a config file OR preset options --game/--opponent")
     try:
+        if args.command == "sweep":
+            from src.simulation.sweep import load_sweep, run_sweep
+            if args.dry_run:
+                configs, player = load_sweep(args.config, args.pilot)
+                print(f"{len(configs)} configurations, {sum(c['games'] for c in configs)} games; target player {player}")
+            else:
+                print(f"Offline sweep report: {run_sweep(args.config, args.output, args.pilot)}")
+            return 0
         if args.command == "compare-minimax":
             from src.analysis.minimax import compare_minimax
             print(f"Comparison: {compare_minimax(args.config, args.output)}")

@@ -113,8 +113,8 @@
     $("game-label").textContent = games[name].label;
     $("board-position").textContent = match ? `Ply ${ply}` : "Starting position";
     $("rules").textContent = games[name].rules;
-    $("preview-notice").hidden = Boolean(match);
-    $("preview-notice").textContent = name === "xiangqi" ? "Board preview · Xiangqi engine coming later" : "No saved matches for this game in this report.";
+    $("preview-notice").hidden = Boolean(match) && !data.metadata.replay_sampled;
+    $("preview-notice").textContent = match && data.metadata.replay_sampled ? "Sample replays: first two games per configuration. Experiment totals, CSV and charts cover all games." : name === "xiangqi" ? "Board preview · Xiangqi engine coming later" : "No saved matches for this game in this report.";
     $("status").textContent = !match ? "Board preview" : atEnd
       ? (match.result === 0 ? "Draw" : `${colors[match.result]} wins${match.reason === "technical_loss" ? " · technical loss" : ""}`)
       : `${ply % 2 ? "White" : "Black"} to move`;
@@ -181,14 +181,15 @@
     const name = $("game-select").value;
     const selected = data.matches.filter(item => item.game.name === name);
     data.matches.forEach((item, i) => {
-      if (item.game.name === name) $("match-select").add(new Option(`Match ${$("match-select").options.length + 1} · seed ${item.seed}`, i));
+      if (item.game.name === name) $("match-select").add(new Option(`Match ${$("match-select").options.length + 1}${item.configuration === undefined ? "" : ` · config ${item.configuration}`} · seed ${item.seed}`, i));
     });
     if (!selected.length) $("match-select").add(new Option("Board preview", ""));
     $("match-select").disabled = !selected.length;
     match = selected.length ? data.matches[Number($("match-select").value)] : null;
     ply = 0;
     $("summary").replaceChildren();
-    const stats = [[selected.length, "MATCHES"], [selected.filter(m => m.reason === "normal" && m.result !== 0).length, "NORMAL WINS"], [selected.filter(m => m.result === 0).length, "DRAWS"], [selected.filter(m => m.reason !== "normal").length, "BOT ERRORS"]];
+    const total = data.metadata.game_totals?.[name];
+    const stats = [[total?.games ?? selected.length, "MATCHES"], [total?.normal_wins ?? selected.filter(m => m.reason === "normal" && m.result !== 0).length, "NORMAL WINS"], [total?.draws ?? selected.filter(m => m.result === 0).length, "DRAWS"], [total?.errors ?? selected.filter(m => m.reason !== "normal").length, "BOT ERRORS"]];
     stats.forEach(([value, title]) => {
       const block = document.createElement("div"), strong = document.createElement("strong");
       strong.textContent = value;

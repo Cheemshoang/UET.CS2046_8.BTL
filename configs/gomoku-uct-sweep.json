@@ -1,0 +1,8 @@
+{
+  "base_config": "gomoku-minimax-vs-mcts.json",
+  "player": 1,
+  "c": [0.5, 1.0, 1.4, 2.0],
+  "iterations": [100, 500, 1000, 2000, 5000],
+  "rollouts": ["random", "heuristic"],
+  "games": 50
+}
