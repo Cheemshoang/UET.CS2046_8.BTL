@@ -2,7 +2,7 @@
 
 ## Trạng thái hiện tại
 
-Đã có engine, Minimax/Alpha-beta, MCTS + UCT, worker, config, log và HTML replay; entry point là `src.cli:main`. Có các nhóm test games, strategies, MCTS, simulation và reporting.
+Đã có engine, Minimax thuần/Alpha-beta, MCTS + UCT random/heuristic, worker, config, log, sweep và HTML replay; entry point là `src.cli:main`. Xem thêm [thí nghiệm](experiments.md) cho schema và mẫu số thống kê.
 
 Đây là hướng dẫn cho bản cơ bản của [kế hoạch](implementation-plan.md). Test API chỉ được bổ sung khi triển khai sau. Không coi `Ran 0 tests` là đạt nghiệm thu.
 
@@ -12,7 +12,7 @@ Cài môi trường từ root repo:
 
 ```powershell
 Set-Location D:\DeletemyAI
-uv sync
+uv sync --extra analysis
 uv run python --version
 ```
 
@@ -23,7 +23,7 @@ Dự án dùng Python 3.14 và `unittest` có sẵn trong Python. Không cần p
 Toàn bộ test:
 
 ```powershell
-uv run python -m unittest discover -s tests -v
+uv run --extra analysis python -m unittest discover -s tests -v
 ```
 
 Chạy nhóm liên quan đến thay đổi, ví dụ:
@@ -45,6 +45,10 @@ Bot tự thêm có test riêng thì dùng pattern `test_my_strategy.py`. Các l�
 | MCTS | Công thức UCT theo PDF, nhánh chưa thăm, góc nhìn phần thưởng, hòa, seed, visits/iteration, nước thắng/chặn và Gomoku |
 | Simulation | Nạp module, config sai, đổi bên, worker lỗi/timeout, thua kỹ thuật và log |
 | Reporting | Tổng hợp số liệu, trận lỗi không thành hòa, nhúng dữ liệu an toàn, dữ liệu replay khớp log |
+| Worker | Ready sau init, startup deadline, think/elapsed, graceful exit, init crash/treo và thu hồi process |
+| Minimax comparison | Cùng điểm ứng viên trên mọi trạng thái 3×3 ở depth 2 và fixture Gomoku ở nhiều depth |
+| Rollout/heuristic | Random tương đương baseline tới toàn bộ Decision và RNG; heuristic thắng/chặn hai bên, hòa, hợp lệ |
+| Sweep | Số tổ hợp/ván, seed, đổi bên, mẫu số lỗi, streaming đầy đủ và sampling HTML, ước lượng pilot |
 
 Test ghi file phải dùng thư mục tạm; không sửa fixture hoặc đè kết quả thật. Test timeout dùng bot giả cố tình treo với khoảng chờ có dư, không đòi hiệu năng search chính xác theo mili giây.
 
@@ -58,7 +62,16 @@ uv run deletemyai run --game all
 uv run deletemyai run --game all --opponent mcts
 ```
 
-Preset smoke có hai ván 3×3, seed cố định và đổi bên. `--game all` chạy thêm hai ván Gomoku depth 2 để kiểm tra cả hai loại bàn trong cùng HTML. Thêm `--opponent mcts` để đấu hai thuật toán; MCTS dùng 1000 iteration cho 3×3, 300 cho Gomoku, c = 1.4. Chưa có ma trận benchmark 50 ván trong bản này.
+Preset smoke có hai ván 3×3, seed cố định và đổi bên. `--game all` chạy thêm hai ván Gomoku depth 2 để kiểm tra cả hai loại bàn trong cùng HTML. Thêm `--opponent mcts` để đấu hai thuật toán; MCTS dùng 1000 iteration cho 3×3, 300 cho Gomoku, c = 1.4. Sweep có ma trận 50 ván/tổ hợp, nhưng phải chạy pilot trước; xem [experiments.md](experiments.md).
+
+```powershell
+uv run deletemyai compare-minimax configs/minimax-comparison.json
+uv run python -m src.analysis.benchmark_rollout
+uv run --extra analysis deletemyai sweep configs/sweep-smoke.json
+uv run deletemyai sweep configs/uct-sweep.json --dry-run
+```
+
+Benchmark hiệu năng chạy riêng, lấy median ba lần trên hai vị trí Gomoku và kiểm tra giảm ít nhất 20%; không đưa timing assertion đó vào unit test. Nếu không cài analysis extra, test tạo hình được skip có thông báo; không tính nhóm này đã được kiểm tra.
 
 Kiểm tra thư mục được runner in ra:
 
@@ -77,11 +90,14 @@ Có script regression `tests/viewer-layout.cjs` cho môi trường kiểm thử 
 
 ```powershell
 node tests/viewer-layout.cjs runs/<run-id>/report.html
+node tests/viewer-analysis.cjs runs/<sweep-run-id>/report.html
 ```
 
 Thay `<run-id>` bằng output preset mặc định `uv run deletemyai run --game all --opponent mcts`, có hai ván mỗi game, tên MCTS + UCT và 300 iteration cho Gomoku. Nếu `playwright` nằm trong bộ công cụ ngoài repo, đặt `NODE_PATH` tới thư mục `node_modules` của bộ công cụ đó. Đây là dependency tùy chọn để test, không cần khi chạy simulation hoặc mở replay.
 
 Script mở HTML với mạng tắt, đo từng ô ở 1440/900/768/390/320 px trước và sau khi có quân: kiểm tra bàn/ô vuông, quân tròn, không tràn ngang, không còn X/O trong ô. Đồng thời kiểm tra chuyển game, bước tiến/lùi, Play/Pause, đổi bên và metrics MCTS; lưu ảnh desktop/mobile cạnh HTML. Xem [quy ước UI](ui.md).
+
+Script `viewer-analysis.cjs` nhận một HTML sweep có replay thật: kiểm tra SVG/bảng, tổng trận, nhãn config, responsive ở bốn độ rộng, `think_ms` và fallback log cũ, export rồi mở lại offline. Với sweep có hơn hai ván/tổ hợp, nó kiểm tra thêm thông báo lấy mẫu và số replay. Các fixture HTML/timing và ảnh kiểm tra được lưu cạnh report trong `runs/`.
 
 ## 4. Kiểm tra packaging và thay đổi strategy
 

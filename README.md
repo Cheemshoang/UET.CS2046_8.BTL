@@ -41,7 +41,7 @@ uv run deletemyai run configs/gomoku-minimax-vs-mcts.json
 
 ## Thuật toán và kiểm thử
 
-Hiện có **Minimax với Alpha-beta pruning** và **MCTS + UCT với rollout ngẫu nhiên**. Minimax trên 3×3 mặc định depth 9 tìm đầy đủ; Gomoku mặc định depth 2, tối đa 8 nước ứng viên gần quân ở mỗi nút, luôn ưu tiên nước thắng/chặn ngay. MCTS mở rộng mọi nước hợp lệ, chọn nhánh bằng UCT và chọn nước cuối theo visits lớn nhất. Ngân sách MCTS hữu hạn nên vẫn có thể thua.
+Hiện có **Minimax thuần/Alpha-beta** (`params.alpha_beta`, mặc định true) và **MCTS + UCT với rollout random/heuristic** (`params.rollout`, mặc định random). Minimax trên 3×3 mặc định depth 9 tìm đầy đủ; Gomoku mặc định depth 2, tối đa 8 nước ứng viên gần quân ở mỗi nút, luôn ưu tiên nước thắng/chặn ngay. MCTS mở rộng mọi nước hợp lệ, chọn nhánh bằng UCT và chọn nước cuối theo visits lớn nhất. Ngân sách MCTS hữu hạn nên vẫn có thể thua.
 
 ```powershell
 uv run python -m unittest discover -s tests -v
@@ -54,7 +54,19 @@ Test gồm luật, Minimax không thua với seed kiểm tra trước mọi ph�
 - [Thêm strategy](docs/strategy-guide.md)
 - [Luồng chạy và output](docs/execution-flow.md)
 - [Kế hoạch đầy đủ](docs/implementation-plan.md)
+- [Thí nghiệm, sweep và cách đọc số liệu](docs/experiments.md)
 
 UI theo bố cục tham chiếu: bàn cờ bên trái; playback, thẻ bot, bảng ứng viên và lịch sử bên phải. Dùng nền tối, điểm nhấn vàng và bàn màu gỗ. Có ba lựa chọn 3×3, Gomoku và Xiangqi. Cờ tướng hiện là giao diện bàn khai cuộc 9×10, sẽ nối engine sau. Nhãn giao diện dùng tiếng Anh, quân cờ tướng giữ chữ Hán. Xem [thiết kế UI và kiểm tra layout](docs/ui.md).
 
-Chưa triển khai rollout heuristic, ma trận benchmark, API, chơi trực tiếp PvP/PvE hoặc agent Codex. Worker chỉ giới hạn thời gian, không phải sandbox chạy code không tin cậy.
+So sánh thuật toán trên cùng trạng thái và chạy sweep nhỏ:
+
+```powershell
+uv run deletemyai compare-minimax configs/minimax-comparison.json
+uv sync --extra analysis
+uv run --extra analysis deletemyai sweep configs/sweep-smoke.json
+uv run deletemyai sweep configs/gomoku-uct-sweep.json --dry-run
+```
+
+Sweep xuất CSV tổng hợp, PNG/SVG và HTML có đồ thị offline; có `--pilot` để chạy hai ván mỗi tổ hợp trước ma trận đầy đủ 4.000 ván. Worker tách startup, think time và IPC; UI ưu tiên `think_ms`, vẫn đọc log cũ. Xem [hướng dẫn thí nghiệm](docs/experiments.md) trước khi tăng ngân sách, nhất là heuristic Gomoku.
+
+Chưa triển khai engine Xiangqi, API, chơi trực tiếp PvP/PvE hoặc agent Codex. Worker chỉ giới hạn thời gian, không phải sandbox chạy code không tin cậy.

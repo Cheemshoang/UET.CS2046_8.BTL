@@ -1,6 +1,6 @@
 # Luồng chạy: đọc code, điều khiển thí nghiệm và thêm strategy
 
-Repo hiện làm một việc: **Python cho hai bot đấu xong → lưu kết quả → tạo HTML để xem lại**. Chưa có server/API, chơi trực tiếp hoặc sweep tham số tự động. Có Minimax + Alpha-beta và MCTS + UCT trên 3×3/Gomoku.
+Repo hiện làm một việc: **Python cho hai bot đấu xong → lưu kết quả → tạo HTML để xem lại**. Đã có `sweep` tham số và `compare-minimax`; chưa có server/API hoặc chơi trực tiếp. Có Minimax thuần/Alpha-beta và MCTS + UCT random/heuristic trên 3×3/Gomoku.
 
 Bạn điều khiển **cách chạy bằng config**, **cách bot chọn nước bằng strategy**, **cách xem kết quả bằng viewer**. Thường thêm bot chỉ cần thêm một module Python, một config và test; không cần sửa engine hoặc UI.
 
@@ -29,6 +29,9 @@ uv run deletemyai run configs/gomoku-minimax-vs-mcts.json
 | `run --game gomoku` | Hai Minimax, hai ván Gomoku |
 | `run --game all --opponent mcts` | Minimax vs MCTS trên cả hai bàn, chung một HTML |
 | `run configs/my-match.json` | Dùng chính config bạn tạo; không dùng preset |
+| `compare-minimax configs/minimax-comparison.json` | So hai chế độ pruning trên cùng trạng thái, xuất CSV |
+| `sweep configs/uct-sweep.json --dry-run` | Kiểm tra kích thước/validation, chưa đấu |
+| `sweep configs/uct-sweep.json --pilot` | Hai ván đổi bên mỗi tổ hợp và ước lượng thời gian đầy đủ; cần analysis extra |
 | Thêm `--output runs/my-tests` | Đổi thư mục cha; mỗi run vẫn có thư mục con riêng |
 
 Không kết hợp file config với `--game` hoặc `--opponent`: CLI sẽ báo lỗi. Muốn MCTS vs MCTS hoặc bot tự viết, dùng config. Tên file `my-match.json` trong hướng dẫn là file bạn cần tạo, chưa có sẵn.
@@ -48,6 +51,7 @@ Không kết hợp file config với `--game` hoặc `--opponent`: CLI sẽ báo
 | 7 | [config.py](../src/simulation/config.py) | `module:Class` được nạp và config được kiểm tra thế nào? |
 | 8 | [cli.py](../src/cli.py), [experiment.py](../src/simulation/experiment.py) | Lệnh được chuyển thành nhiều ván và các file output ra sao? |
 | 9 | [export.py](../src/reporting/export.py), [viewer.js](../src/reporting/assets/viewer.js) | Log được đóng gói và phát lại như thế nào? |
+| 10 | [sweep.py](../src/simulation/sweep.py), [results.py](../src/analysis/results.py) | Ma trận tham số, mẫu số thống kê và đồ thị tạo thế nào? |
 
 **Muốn sửa thuật toán:** tập trung 2–5. **Muốn đổi một thí nghiệm:** sửa config. **Muốn sửa giao diện:** xem mục 8 và [ui.md](ui.md).
 
@@ -88,6 +92,8 @@ Không kết hợp file config với `--game` hoặc `--opponent`: CLI sẽ báo
 | MCTS mô phỏng nhiều/ít | `budget.iterations` | Số vòng MCTS mỗi lượt; preset 3×3 là 1000, Gomoku là 300 |
 | Minimax nhìn sâu hơn | `budget.depth` | Độ sâu tối đa mỗi lượt; 9 đủ tìm hết cây 3×3, preset Gomoku là 2 |
 | Minimax Gomoku xét rộng hơn | `params.max_candidates` | Số ứng viên gần quân, mặc định 8; không áp dụng cho MCTS hoặc 3×3 |
+| Minimax thuần/Alpha-beta | `params.alpha_beta` | Boolean, mặc định true; false chỉ tắt cắt tỉa |
+| Chính sách rollout MCTS | `params.rollout` | random mặc định; heuristic thắng/chặn/điểm gần quân, cây vẫn mở mọi nước |
 | Giới hạn chờ một lượt | `budget.timeout_seconds` | Quá hạn thì bot thua kỹ thuật, không trả một nước fallback |
 | Số ván | `games` | Số nguyên 1–10000; nên dùng số chẵn khi đổi bên |
 | Đổi bên đi trước | `swap_sides` | `true`: đảo thứ tự hai bot ở ván 2, 4, ... |
@@ -109,13 +115,13 @@ Lệnh run
           ├─ với mỗi config, mỗi ván:
           │   ├─ play_match(config, index)
           │   │   ├─ tạo ConnectN và gán hai bot vào đen/trắng
-          │   │   ├─ tạo hai BotWorker, một worker mỗi bot
+          │   │   ├─ tạo hai BotWorker, chờ ready từng bot với timeout init 10 giây
           │   │   └─ lặp: yêu cầu một Decision → kiểm tra → áp dụng nước
-          │   └─ nhận trận hoàn chỉnh, ghi/flush một dòng games.jsonl
-          └─ export_report() → summary.csv và report.html
+          │   └─ nhận trận hoàn chỉnh, ghi/flush games.jsonl và summary.csv
+          └─ export_report() → report.html
 ```
 
-Hiện **không có `simulation/records.py`**. `match.py` tạo dictionary kết quả trong bộ nhớ, `experiment.py` ghi JSONL sau mỗi trận, `export.py` tạo CSV/HTML. `records.py` trong cây kế hoạch là phần dự kiến tách sau, không phải file cần tìm để đọc hiện tại.
+Hiện **không có `simulation/records.py`**. `match.py` tạo dictionary kết quả, `experiment.py` ghi JSONL/CSV sau mỗi trận; `export.py` đóng gói HTML và cung cấp schema CSV. Với sweep, `load_sweep()` mở rộng config → cùng `run_experiment()` → tổng hợp per-bot trong `analysis/results.py` → CSV/PNG/SVG/HTML. HTML sweep chỉ giữ hai replay đầu mỗi tổ hợp; dữ liệu thống kê và log vẫn đầy đủ. Xem [experiments.md](experiments.md).
 
 Một worker tồn tại suốt một ván, nên instance strategy có thể giữ dữ liệu giữa các lượt. Sang ván mới tạo worker và instance mới. Riêng MCTS hiện tạo lại cây ở mỗi lần `select_move`, chưa reuse tree.
 
@@ -124,11 +130,11 @@ Một worker tồn tại suốt một ván, nên instance strategy có thể gi�
 1. `match.py` đọc `state.to_move`, lấy nước hợp lệ từ engine và chọn worker đúng bên.
 2. Gửi snapshot, legal moves và một seed lượt được rút từ RNG của ván qua pipe. Worker tạo `random.Random(seed_luot)` và gọi strategy.
 3. Strategy tính toán trên snapshot; có thể dùng engine để mô phỏng các trạng thái mới nhưng không thay đổi trận thật.
-4. Worker gửi `Decision` về. Match kiểm tra kiểu dữ liệu, metrics hữu hạn và tính hợp lệ của nước.
-5. Nếu hợp lệ, `game.apply_move()` trả state mới; match ghi move, player, elapsed_ms và metrics vào history rồi chuyển lượt.
+4. Worker đo `think_ms` ngay quanh select_move và gửi cùng `Decision`. Runner chốt elapsed khi nhận phản hồi, sau đó kiểm tra kiểu dữ liệu, metrics hữu hạn và tính hợp lệ của nước.
+5. Nếu hợp lệ, `game.apply_move()` trả state mới; match ghi move, player, think_ms, elapsed_ms và metrics vào history rồi chuyển lượt.
 6. Khi thắng/hòa, match trả kết quả. Nếu bot exception, timeout hoặc nước sai, kết thúc bằng `technical_loss`, bên kia thắng và trường `error` ghi nguyên nhân. Worker được thu hồi khi kết thúc ván.
 
-`elapsed_ms` là độ trễ nhận quyết định, gồm IPC và có thể gồm thời gian import/khởi tạo chưa xong ở lượt đầu. Cùng seed giúp tái lập quyết định ngẫu nhiên, không làm thời gian chạy giống nhau giữa các máy.
+`think_ms` là thời gian thuật toán; `elapsed_ms` gồm thêm IPC và lấy legal moves, không còn gồm startup. `worker_startup_ms` lưu riêng theo đen/trắng. HTML/CSV fallback elapsed cho log cũ. Constructor lỗi/treo cũng là thua kỹ thuật; worker đóng bằng None và chờ một giây trước khi cưỡng chế dừng. Cùng seed giúp tái lập quyết định ngẫu nhiên, không làm thời gian chạy giống nhau giữa các máy.
 
 ## 5. Đọc State và Decision mà không bị lẫn tọa độ
 
@@ -244,11 +250,12 @@ uv run deletemyai run configs/my-match.json
 | `metadata.json` | Kiểm tra môi trường, thời điểm và danh sách module strategy |
 | `games.jsonl` | Debug từng nước và metrics; mỗi dòng JSON là **một trận hoàn chỉnh**, không phải một nước |
 | `summary.csv` | So sánh số nước, kết quả, tổng thời gian và nodes giữa các trận |
+| `sweep-summary.csv`, `figures/` | Chỉ ở sweep: thống kê mỗi bot/tổ hợp và đồ thị iterations–win rate |
 | `report.html` | Xem board, lịch sử nước, thông số search và replay offline |
 
 `result = 1` nghĩa là **đen thắng trong ván đó**, không phải luôn bot đầu tiên của config thắng. Khi đổi bên, đọc `players` đã gán lại trong từng trận; `player_order` cho biết chỉ số bot ban đầu. `result = -1` là trắng thắng, `0` là hòa.
 
-Console vẫn dùng nhãn legacy `X wins`/`O wins`; CSV vẫn có `player_x`/`player_o`. Chúng tương ứng đen/trắng trên UI mới. Dữ liệu số của engine không đổi khi đổi cách vẽ quân.
+Console dùng Black/White; CSV giữ tên cột legacy `player_x`/`player_o` tương ứng đen/trắng để tương thích. Dữ liệu số của engine không đổi khi đổi cách vẽ quân. Trong sweep, `configuration` là chỉ số config (từ 0); bảng tổng hợp gắn theo `player_order`, không gộp nhầm danh tính bot khi đổi bên.
 
 Với Minimax, nodes là lượt thăm search và score ứng viên là điểm lượng giá. Với MCTS, nodes là số nút cây đã tạo, còn visits là số lần thử; score là W/N. Không so hai loại nodes như cùng một đơn vị chi phí. Bảng HTML MCTS xếp theo visits; điểm W có tính 0.5 cho hòa.
 
@@ -256,7 +263,7 @@ Với Minimax, nodes là lượt thăm search và score ứng viên là điểm 
 
 - Lỗi đọc config/import thường dừng CLI với exit code khác 0 và dòng `Error:`.
 - Bot timeout/crash/nước sai được lưu thành `reason = technical_loss` với `error`. Runner vẫn có thể xuất HTML và trả exit code 0: lệnh chạy xong nhưng bot đã lỗi. Kiểm tra **BOT ERRORS** và log, không chỉ exit code.
-- Nếu dừng tiến trình chính giữa ván, chưa có checkpoint ván dở. Các ván đã hoàn thành được flush trong JSONL; HTML/CSV chỉ được tạo sau khi toàn bộ run hoàn tất.
+- Nếu dừng tiến trình chính giữa ván, chưa có checkpoint ván dở. Các ván đã hoàn thành được flush trong JSONL và CSV từng trận; HTML/CSV tổng hợp chỉ được tạo sau khi toàn bộ run hoàn tất.
 - Mỗi run có thư mục riêng, không ghi đè run trước. Muốn gửi replay chỉ cần HTML; muốn tái lập thì giữ thêm config, metadata và log.
 - `runs/.../config.json` là list, còn CLI nhận một config object. Khi chạy lại một cấu hình, lấy object tương ứng vào một file `configs/*.json`, không truyền nguyên list vào CLI.
 

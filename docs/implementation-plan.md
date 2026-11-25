@@ -8,7 +8,21 @@ Hướng dẫn đi kèm: [thêm strategy](strategy-guide.md), [luồng chạy si
 
 Đã bổ sung [MCTS + UCT](mcts.md) với rollout ngẫu nhiên theo `docs/taskonclass.pdf`. Chạy `uv run deletemyai run --game all --opponent mcts` để đấu Minimax với MCTS trên cả hai bàn, đổi bên và xuất HTML có W, N, W/N tại gốc.
 
-Các phần phía dưới vẫn là lộ trình đầy đủ: Random baseline, rollout heuristic, sweep/đồ thị thí nghiệm và toàn bộ giai đoạn 2 chưa triển khai. Bản cơ bản ghi log sau mỗi trận hoàn tất, chưa ghi tăng dần hoặc phục hồi trận dở.
+Đã hoàn thiện các bước cải tiến Bài 1 dưới đây. Các phần phía dưới vẫn giữ lộ trình đầy đủ; RandomAgent riêng và toàn bộ API/live ở giai đoạn 2 chưa triển khai. JSONL và CSV từng trận được flush sau mỗi trận hoàn tất, chưa checkpoint/phục hồi trận dở.
+
+### Cải tiến Bài 1 đã triển khai
+
+1. Worker gửi ready sau import/constructor, timeout init riêng 10 giây; log startup/think/elapsed riêng, lỗi init thành thua kỹ thuật đúng bot và đóng worker bình thường trước terminate/kill. CSV/HTML đọc timing cũ được.
+2. `params.alpha_beta` mặc định true; false chạy Minimax thuần với cùng lượng giá/thứ tự/nodes. `compare-minimax` so cùng trạng thái và giữ cửa sổ đầy đủ từng nước gốc.
+3. Random rollout ConnectN copy board một lần, dùng chung kiểm tra thắng quanh nước cuối, giữ thứ tự RNG và toàn bộ Decision baseline. Benchmark ba lần/vị trí đã giảm median 33,1–50,4% trên hai fixture Gomoku, vượt tiêu chí 20%.
+4. `params.rollout` random/heuristic, mặc định random. Heuristic thắng ngay → chặn → điểm gần quân; không giới hạn expansion MCTS và không đổi lượng giá Minimax.
+5. Lệnh `sweep` riêng, preset 40 tổ hợp/game × 50 ván, seed chung/đổi bên, thống kê per-bot với trận lỗi riêng, PNG/SVG và HTML tự chứa. Có `--dry-run`, smoke và `--pilot`; ma trận đầy đủ hai game là 4.000 ván, không tự khởi chạy sau pilot. HTML sweep lấy hai replay đầu/tổ hợp, số liệu và JSONL/CSV đầy đủ.
+
+Chi tiết schema, lệnh, mẫu số, giới hạn timeout heuristic và cách đọc kết quả ở [experiments.md](experiments.md). Nhóm `analysis` là dependency tùy chọn cho Matplotlib; simulation cơ bản vẫn chỉ dùng thư viện chuẩn. Không dùng số trận pilot ít hoặc trận timeout để kết luận sức mạnh thuật toán.
+
+### Nhánh Cờ tướng sau Bài 1
+
+Chốt luật Xiangqi, hòa/lặp thế trước, không mặc định ngưỡng “60 nước” từ ảnh. Sau đó thêm game factory và contract move nguồn–đích/state lịch sử; tách lượng giá theo game; rollout sinh nước hợp lệ sau từng bước và giới hạn độ dài; nối simulator và replay di chuyển/bắt quân, rồi mới API/live. Bitboard, Zobrist, root alpha và lượng giá Gomoku nâng cao vẫn để sau. UI Xiangqi hiện chỉ là preview khai cuộc.
 
 ## Lộ trình và mục tiêu
 

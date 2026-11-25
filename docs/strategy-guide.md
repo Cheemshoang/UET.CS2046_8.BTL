@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Đã có engine, runner, worker có timeout, Minimax/Alpha-beta, [MCTS + UCT](mcts.md) với rollout ngẫu nhiên và HTML replay. Code nằm trực tiếp trong `src/`. Random baseline, rollout heuristic, sweep thí nghiệm và API vẫn thuộc [kế hoạch triển khai](implementation-plan.md), chưa có trong bản cơ bản.
+Đã có engine, runner, worker có timeout, Minimax thuần/Alpha-beta, [MCTS + UCT](mcts.md) với rollout random/heuristic và HTML replay. Code nằm trực tiếp trong `src/`. Sweep và đồ thị đã có; xem [thí nghiệm Bài 1](experiments.md). RandomAgent riêng, Xiangqi và API chưa triển khai.
 
 Đọc thêm [luồng chạy](execution-flow.md) và [hướng dẫn kiểm thử](testing.md).
 
@@ -64,7 +64,8 @@ Tạo `configs/my-match.json` sau khi thêm module ở bước 1. Schema hiện 
 - `players` có đúng hai phần tử. `swap_sides` đổi bên đi trước qua mỗi ván; muốn cân bằng thì chọn số ván chẵn.
 - Dùng game `tic_tac_toe`, size 3, connect 3 để thử trên bàn nhỏ; Gomoku dùng cấu hình 15/5 như trên.
 - Đưa tham số riêng của thuật toán vào `params`; ngân sách chung ở `budget` có `timeout_seconds`, `depth` cho Minimax hoặc `iterations` cho MCTS. Minimax dùng `max_candidates` trong params cho Gomoku, mặc định 8. MCTS dùng `c` trong params, mặc định sqrt(2), và tìm trên mọi nước hợp lệ.
-- `timeout_seconds` là giới hạn thực thi do worker cưỡng chế. Strategy phải tự tuân thủ giới hạn iteration/depth; không cần đợi worker giết tiến trình.
+- `timeout_seconds` là giới hạn lượt do worker cưỡng chế, không tính khởi tạo. Worker chờ ready với timeout riêng 10 giây sau import/constructor. Strategy phải tự tuân thủ giới hạn iteration/depth.
+- Minimax nhận `params.alpha_beta` (boolean, mặc định true); false tắt pruning, giữ cùng lượng giá/thứ tự nước. MCTS nhận `params.rollout` (random/heuristic, mặc định random); chỉ đổi rollout, không giới hạn expansion trong cây.
 - Schema hiện tại không có trường đường dẫn dữ liệu bên trong config. Tên module như `src.strategies.my_strategy` là Python import path, không phải đường dẫn file; file config và `--output` được giải quyết từ working directory.
 - Strategy ngoài `src/` phải import được trong môi trường worker. Khi chưa cần mở rộng, đặt bot trực tiếp trong `src/strategies/`.
 
@@ -95,7 +96,7 @@ Thêm `--opponent mcts` để Minimax đấu MCTS. Hai config tương ứng là 
 - Dùng `rng` được cấp cho mọi lựa chọn ngẫu nhiên. Không dùng thời gian hiện tại làm seed hoặc dùng random global để ra quyết định.
 - Không khởi chạy trận, tạo worker hoặc tính search lúc import module; cần tương thích multiprocessing spawn trên Windows.
 - Không giả định luôn đi trước hoặc luôn cầm cùng một bên. Dùng góc nhìn người chơi đúng khi lượng giá và cập nhật MCTS.
-- Metrics chỉ chứa dữ liệu JSON hữu hạn; bỏ chỉ số không có thay vì giả giá trị 0. `nodes`, `cutoffs`, `depth`, `iterations` nếu có phải là số nguyên không âm; `candidates` nếu có là list các object gồm `move` hợp lệ và `score` hữu hạn. MCTS bổ sung `wins`, `visits`, `uct` cho mỗi ứng viên; xem mcts.md. Thời gian do runner đo, bao gồm độ trễ worker/IPC và khởi tạo ở lượt đầu.
+- Metrics chỉ chứa dữ liệu JSON hữu hạn; bỏ chỉ số không có thay vì giả giá trị 0. `nodes`, `cutoffs`, `depth`, `iterations` nếu có phải là số nguyên không âm; `candidates` nếu có là list các object gồm `move` hợp lệ và `score` hữu hạn. MCTS bổ sung `wins`, `visits`, `uct` cho mỗi ứng viên; xem mcts.md. Không tự ghi timing vào metrics: worker đo `think_ms` quanh select_move, runner ghi `elapsed_ms` gồm IPC và `worker_startup_ms` riêng.
 - Lỗi, timeout hoặc nước sai cho đúng lượt bị ghi là thua kỹ thuật. Worker chỉ cách ly tiến trình và giới hạn thời gian, không bảo vệ máy khỏi code độc hại.
 
 ## 5. Trước khi so sánh với bot khác
