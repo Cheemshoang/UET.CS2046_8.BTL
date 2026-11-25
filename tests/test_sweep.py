@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from src.analysis.results import finish_summary, new_summary, record_result
+from src.analysis.results import export_analysis, finish_summary, new_summary, record_result
 from src.simulation.config import default_config
 from src.simulation.experiment import run_experiment
 from src.simulation.sweep import load_sweep, run_sweep
@@ -110,3 +110,23 @@ class SweepTests(unittest.TestCase):
                 configs = runner.call_args.args[0]
                 self.assertEqual(configs[0]["games"], 2)
                 self.assertEqual(runner.call_args.kwargs["pilot_full_games"], 10)
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "install the analysis extra for figures")
+    def test_failed_high_budget_remains_visible_on_chart_and_has_no_rate(self):
+        config = default_config("tic_tac_toe", "mcts")
+        rows = []
+        for configuration, iterations in enumerate((100, 5000)):
+            config["players"][1]["budget"]["iterations"] = iterations
+            pair = new_summary(config, configuration)
+            record_result(pair, {"player_order": [0, 1], "result": 1, "moves": [],
+                                 "reason": "normal" if configuration == 0 else "technical_loss"})
+            rows.extend(pair)
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            export_analysis(directory, rows, 1)
+            svg = next((directory / "figures").glob("*.svg")).read_text(encoding="utf-8")
+            self.assertIn("<!-- 5000 -->", svg)
+            self.assertIn("Missing points: no normal completed games.", svg)
+            with (directory / "sweep-summary.csv").open(newline="") as source:
+                summary = list(csv.DictReader(source))
+            self.assertEqual(summary[-1]["win_rate"], "")

@@ -73,6 +73,12 @@ def export_analysis(directory, rows, player_index):
                           marker="o", label=f"c={c:g}")
             axis.set(xlabel="MCTS iterations per move", ylabel="Win rate (normal games only)",
                      ylim=(-0.03, 1.03), title=f"{game} / {rollout} rollout")
+            iterations = sorted({row["iterations"] for row in subset})
+            axis.set_xticks(iterations)
+            axis.set_xlim(0, iterations[-1] * 1.05)
+            if any(row["win_rate"] is None for row in subset):
+                axis.text(0.02, 0.97, "Missing points: no normal completed games.",
+                          transform=axis.transAxes, va="top", fontsize=8)
             axis.grid(alpha=0.25)
             axis.legend()
             stem = f"{game}-{rollout}-win-rate"

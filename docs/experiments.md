@@ -101,6 +101,8 @@ Mỗi sweep tạo:
 
 `normal_games = wins + draws + losses`; `win_rate = wins / normal_games` (draw/loss tương tự). `error_games` và `technical_wins/technical_losses` ghi riêng. Nếu không có trận kết thúc bình thường, tỷ lệ để trống, đồ thị không vẽ điểm đó. Tổng thời gian/nodes cộng các lượt trả về hợp lệ của từng bot, bao gồm cả phần đã đi trong trận sau đó bị lỗi. Nodes Minimax đếm lượt thăm, MCTS đếm nút cây tạo; không xem chúng là cùng đơn vị chi phí.
 
+Trục iteration luôn giữ mọi mức ngân sách đã khảo sát, kể cả khi toàn bộ trận ở mức đó lỗi. Đồ thị có chú thích khi thiếu điểm vì không có trận bình thường, tránh nhìn nhầm phạm vi khảo sát bị co lại.
+
 Để tránh nhúng toàn bộ log lớn vào trình duyệt, HTML sweep giữ **hai ván đầu mỗi tổ hợp**; có thông báo khi lấy mẫu. Thẻ tổng quan, bảng và đồ thị vẫn tổng hợp **mọi trận**. JSONL và CSV luôn đầy đủ. Lệnh `run` vẫn nhúng mọi ván như trước. Config/metadata ghi trước, JSONL/CSV flush sau mỗi trận; HTML và tổng hợp tạo khi run hoàn tất, chưa phục hồi ván dở.
 
 ## Nghiệm thu trước khi dùng số liệu
@@ -117,7 +119,7 @@ Sau đó chạy browser regression trong [testing.md](testing.md). Kiểm tra c�
 
 Môi trường: Python 3.14.0, Windows 11, Matplotlib 3.11.2. Đã chạy:
 
-- 36 Python unit/integration tests: pass, gồm test tạo hình với analysis extra.
+- 37 Python unit/integration tests: pass, gồm test tạo hình với analysis extra và trục iteration giữ cả mức ngân sách lỗi.
 - So sánh Minimax: 12 dòng từ preset, điểm các cặp giống nhau; test còn duyệt mọi trạng thái 3×3 ở depth 2.
 - Benchmark rollout: median ba lần trên hai vị trí, Decision giữ nguyên; giảm lần lượt 33,1% và 50,4%.
 - Sweep smoke: 16 ván, đủ cả hai policy, không lỗi kỹ thuật; thêm run 8 ván/2 tổ hợp để kiểm tra sampling thật.
