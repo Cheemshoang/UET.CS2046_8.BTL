@@ -19,9 +19,11 @@ def export_report(directory, matches, metadata):
     (directory / "report.html").write_text(page, encoding="utf-8")
     with (directory / "summary.csv").open("w", encoding="utf-8", newline="") as output:
         writer = csv.writer(output)
-        writer.writerow(["game", "seed", "player_x", "player_o", "winner", "reason", "moves", "elapsed_ms", "nodes"])
+        writer.writerow(["game", "seed", "player_x", "player_o", "winner", "reason", "moves", "elapsed_ms", "nodes", "think_ms", "startup_black_ms", "startup_white_ms"])
         for match in matches:
             writer.writerow([match["game"]["name"], match["seed"], match["players"][0]["name"],
                              match["players"][1]["name"], match["result"], match["reason"], len(match["moves"]),
                              round(sum(m["elapsed_ms"] for m in match["moves"]), 3),
-                             sum(m["metrics"].get("nodes", 0) for m in match["moves"])])
+                             sum(m["metrics"].get("nodes", 0) for m in match["moves"]),
+                             round(sum(m.get("think_ms", m["elapsed_ms"]) for m in match["moves"]), 3),
+                             *match.get("worker_startup_ms", [None, None])])

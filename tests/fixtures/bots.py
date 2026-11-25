@@ -39,3 +39,18 @@ class WrongMetrics(FirstMove):
 class WrongCandidates(FirstMove):
     def select_move(self, *args):
         return Decision((0, 0), {"candidates": {}})
+
+
+class SlowInit(FirstMove):
+    def __init__(self, game):
+        time.sleep(0.2)
+
+
+class InitCrash(FirstMove):
+    def __init__(self, game):
+        raise RuntimeError("fixture init crash")
+
+
+class HungInit(FirstMove):
+    def __init__(self, game):
+        time.sleep(30)

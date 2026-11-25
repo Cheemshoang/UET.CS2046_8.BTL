@@ -140,7 +140,7 @@
         : `depth=${player.budget?.depth ?? (name === "tic_tac_toe" ? 9 : 2)} · alpha-beta`;
       const latest = match?.moves.slice(0, ply).findLast(move => move.player === (i ? -1 : 1));
       $("metrics-" + side).replaceChildren();
-      $("metrics-" + side).append(cell(latest ? (latest.metrics.iterations !== undefined ? `${number(latest.metrics.iterations)} sims` : `${number(latest.metrics.nodes || 0)} nodes`) : "—"), cell(latest ? `${(latest.elapsed_ms / 1000).toFixed(2)}s` : "—"));
+      $("metrics-" + side).append(cell(latest ? (latest.metrics.iterations !== undefined ? `${number(latest.metrics.iterations)} sims` : `${number(latest.metrics.nodes || 0)} nodes`) : "—"), cell(latest ? `${((latest.think_ms ?? latest.elapsed_ms) / 1000).toFixed(2)}s` : "—"));
     }
     const isMcts = turn?.metrics.iterations !== undefined;
     $("search-detail").textContent = !turn ? "Select a saved move to inspect its search." : isMcts
@@ -169,7 +169,7 @@
       const piece = cell("", `history-stone ${move.player === 1 ? "black" : "white"}`);
       piece.setAttribute("aria-hidden", "true");
       position.append(piece, cell(`${colors[move.player]} ${coordinate(move.move)}`));
-      button.append(cell(i + 1), position, cell(`${(move.elapsed_ms / 1000).toFixed(2)}s`));
+      button.append(cell(i + 1), position, cell(`${((move.think_ms ?? move.elapsed_ms) / 1000).toFixed(2)}s`));
       button.addEventListener("click", () => go(i + 1));
       $("history").append(button);
     });
