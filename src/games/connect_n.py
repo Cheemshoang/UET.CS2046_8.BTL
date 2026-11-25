@@ -20,10 +20,13 @@ class ConnectN:
         return [divmod(i, self.size) for i, stone in enumerate(state.board) if not stone]
 
     def winning_line(self, state):
-        if state.last_move is None:
+        return self._winning_line(state.board, state.last_move)
+
+    def _winning_line(self, board, last_move):
+        if last_move is None:
             return []
-        row, col = state.last_move
-        stone = state.board[row * self.size + col]
+        row, col = last_move
+        stone = board[row * self.size + col]
         if not stone:
             return []
         for dr, dc in DIRECTIONS:
@@ -31,13 +34,29 @@ class ConnectN:
             for sign in (-1, 1):
                 r, c = row + dr * sign, col + dc * sign
                 while 0 <= r < self.size and 0 <= c < self.size:
-                    if state.board[r * self.size + c] != stone:
+                    if board[r * self.size + c] != stone:
                         break
                     line.append((r, c))
                     r, c = r + dr * sign, c + dc * sign
             if len(line) >= self.connect:
                 return line
         return []
+
+    def random_rollout(self, state, rng):
+        """Private-board fast path; all moves originate from legal empty cells."""
+        result = self.outcome(state)
+        if result is not None:
+            return result
+        moves = [divmod(i, self.size) for i, stone in enumerate(state.board) if not stone]
+        rng.shuffle(moves)
+        board, player = list(state.board), state.to_move
+        for move in moves:
+            row, col = move
+            board[row * self.size + col] = player
+            if self._winning_line(board, move):
+                return player
+            player = -player
+        return 0
 
     def outcome(self, state):
         if self.winning_line(state):

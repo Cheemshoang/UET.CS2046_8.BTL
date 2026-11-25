@@ -33,18 +33,7 @@ class MCTSAgent:
         self.c = c
 
     def _rollout(self, state, rng):
-        outcome = self.game.outcome(state)
-        if outcome is not None:
-            return outcome
-        moves = self.game.legal_moves(state)
-        # shortcut: one permutation assumes placement games, regenerate moves for games with captures.
-        rng.shuffle(moves)
-        for move in moves:
-            state = self.game.apply_move(state, move)
-            outcome = self.game.outcome(state)
-            if outcome is not None:
-                return outcome
-        raise RuntimeError("Rollout exhausted legal moves without a terminal result")
+        return self.game.random_rollout(state, rng)
 
     def select_move(self, state, legal_moves, budget, rng):
         iterations = budget.get("iterations", 1000)
