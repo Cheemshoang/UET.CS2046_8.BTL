@@ -58,3 +58,62 @@ class StrategyTests(unittest.TestCase):
         self.assertGreater(first.metrics["cutoffs"], 0)
         self.assertEqual(first.metrics["depth"], 9)
         self.assertEqual(len(first.metrics["candidates"]), 9)
+
+    def test_minimax_vs_alphabeta_exact_root_value_and_strictly_fewer_nodes(self):
+        for game, depth in ((ConnectN(), 6), (ConnectN("gomoku", 15, 5), 3)):
+            state = game.initial_state()
+            if game.name == "gomoku":
+                for mv in ((7, 7), (7, 8), (8, 7), (6, 8)):
+                    state = game.apply_move(state, mv)
+            legal = game.legal_moves(state)
+            pure_mm = MinimaxAgent(game, max_candidates=6, alpha_beta=False, move_ordering=True)
+            ab_mm = MinimaxAgent(game, max_candidates=6, alpha_beta=True, move_ordering=True)
+
+            d_pure = pure_mm.select_move(state, legal, {"depth": depth}, random.Random(42))
+            d_ab = ab_mm.select_move(state, legal, {"depth": depth}, random.Random(42))
+
+            best_pure = max(c["score"] for c in d_pure.metrics["candidates"])
+            best_ab = max(c["score"] for c in d_ab.metrics["candidates"])
+            self.assertEqual(best_pure, best_ab)
+            self.assertEqual(d_pure.move, d_ab.move)
+            self.assertEqual(d_pure.metrics["cutoffs"], 0)
+            self.assertGreater(d_ab.metrics["cutoffs"], 0)
+            self.assertLess(d_ab.metrics["nodes"], d_pure.metrics["nodes"])
+
+    def test_transposition_table_and_iterative_deepening(self):
+        game = ConnectN("gomoku", 15, 5)
+        state = game.initial_state()
+        for mv in ((7, 7), (7, 8), (8, 8), (6, 6)):
+            state = game.apply_move(state, mv)
+        bot = MinimaxAgent(game, max_candidates=6, alpha_beta=True, use_tt=True, iterative_deepening=True)
+        d1 = bot.select_move(state, game.legal_moves(state), {"depth": 3, "timeout_seconds": 10}, random.Random(7))
+        d2 = bot.select_move(state, game.legal_moves(state), {"depth": 3, "timeout_seconds": 10}, random.Random(7))
+        self.assertEqual(d1, d2)
+        self.assertEqual(d1.metrics["depth"], 3)
+        self.assertIn(d1.move, game.legal_moves(state))
+
+        # Iterative deepening stops early inside search() when timeout_seconds is tiny
+        early = bot.select_move(state, game.legal_moves(state), {"depth": 10, "timeout_seconds": 0.001}, random.Random(7))
+        self.assertIn(early.move, game.legal_moves(state))
+        self.assertGreaterEqual(early.metrics["depth"], 1)
+        self.assertLess(early.metrics["depth"], 10)
+
+    def test_gapped_pattern_open_ends_distinguishes_blocked_from_open(self):
+        from src.games.evaluation import DEAD_THREE, LIVE_THREE, point_score
+        game = ConnectN("gomoku", 15, 5)
+        # Blocked on left: O at (7, 2), X at (7, 3), (7, 4), gap at (7, 5), move at (7, 6), open at (7, 7)
+        blocked_board = [0] * 225
+        blocked_board[7 * 15 + 2] = -1
+        blocked_board[7 * 15 + 3] = 1
+        blocked_board[7 * 15 + 4] = 1
+
+        # Open on both ends: empty at (7, 2), X at (7, 3), (7, 4), gap at (7, 5), move at (7, 6), open at (7, 7)
+        open_board = [0] * 225
+        open_board[7 * 15 + 3] = 1
+        open_board[7 * 15 + 4] = 1
+
+        s_blocked = point_score(game, tuple(blocked_board), (7, 6), 1)
+        s_open = point_score(game, tuple(open_board), (7, 6), 1)
+        self.assertLess(s_blocked, LIVE_THREE * 3 // 4)
+        self.assertGreaterEqual(s_open, LIVE_THREE * 3 // 4)
+        self.assertGreater(s_open, s_blocked + DEAD_THREE)

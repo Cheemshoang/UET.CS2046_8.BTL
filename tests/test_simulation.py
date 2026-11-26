@@ -68,3 +68,34 @@ class SimulationTests(unittest.TestCase):
             bad["players"][1]["budget"]["iterations"] = iterations
             with self.assertRaises(ValueError):
                 validate_config(bad)
+
+    def test_sweep_config_loading_and_think_ms_recorded(self):
+        from src.simulation.config import load_configs
+        for sweep_file in (
+            "configs/sweeps/minimax_vs_alphabeta.json",
+            "configs/sweeps/mcts_c_iterations_ttt.json",
+            "configs/sweeps/mcts_c_iterations_gomoku.json",
+            "configs/sweeps/rollout_random_vs_heuristic.json",
+            "configs/sweeps/uct_variants_bonus.json",
+            "configs/sweeps/xiangqi_benchmark.json",
+        ):
+            configs = load_configs(sweep_file)
+            self.assertGreater(len(configs), 1)
+            for cfg in configs:
+                self.assertGreaterEqual(cfg["games"], 50)
+                self.assertTrue(cfg["swap_sides"])
+
+        rollout_cfgs = load_configs("configs/sweeps/rollout_random_vs_heuristic.json")
+        self.assertEqual(len(rollout_cfgs), 4)
+        for cfg in rollout_cfgs:
+            self.assertEqual(cfg["players"][0]["budget"]["iterations"], cfg["players"][1]["budget"]["iterations"])
+
+        ttt_sweep = load_configs("configs/sweeps/mcts_c_iterations_ttt.json")
+        self.assertEqual(len(ttt_sweep), 24)
+        self.assertEqual(len({cfg["players"][1]["name"] for cfg in ttt_sweep}), 24)
+
+        match = play_match(default_config("tic_tac_toe"), 0)
+        for turn in match["moves"]:
+            self.assertIn("think_ms", turn)
+            self.assertIn("elapsed_ms", turn)
+            self.assertGreaterEqual(turn["think_ms"], 0.0)

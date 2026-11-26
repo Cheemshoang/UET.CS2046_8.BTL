@@ -8,15 +8,38 @@
     xiangqi: { label: "9×10 Xiangqi", rules: "Starting position · Red plays first." },
   };
   const colors = { 1: "Black", "-1": "White" };
+  const sideName = (gameName, player) => gameName === "xiangqi" ? (player === 1 ? "Red" : "Black") : colors[player];
   const number = value => Number(value).toLocaleString("en-US");
-  const coordinate = move => `${String.fromCharCode(65 + move[1])}${move[0] + 1}`;
+  const ptCoord = (r, c) => `${String.fromCharCode(65 + c)}${r + 1}`;
+  const coordinate = move => move.length === 4
+    ? `${ptCoord(move[0], move[1])}→${ptCoord(move[2], move[3])}`
+    : ptCoord(move[0], move[1]);
+  const sameMove = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
   const cell = (text, className) => {
     const span = document.createElement("span");
     span.textContent = text;
     if (className) span.className = className;
     return span;
   };
-  let match = null, ply = 0, timer = null;
+  const HOSHI_15 = new Set(["3,3", "3,11", "7,7", "11,3", "11,11"]);
+  const XIANGQI_START = [
+    -5, -4, -3, -2, -1, -2, -3, -4, -5,
+     0,  0,  0,  0,  0,  0,  0,  0,  0,
+     0, -6,  0,  0,  0,  0,  0, -6,  0,
+    -7,  0, -7,  0, -7,  0, -7,  0, -7,
+     0,  0,  0,  0,  0,  0,  0,  0,  0,
+     0,  0,  0,  0,  0,  0,  0,  0,  0,
+     7,  0,  7,  0,  7,  0,  7,  0,  7,
+     0,  6,  0,  0,  0,  0,  0,  6,  0,
+     0,  0,  0,  0,  0,  0,  0,  0,  0,
+     5,  4,  3,  2,  1,  2,  3,  4,  5,
+  ];
+  const XIANGQI_INFO = {
+     1: ["帥", "general"],  2: ["仕", "advisor"],  3: ["相", "elephant"],  4: ["傌", "horse"],  5: ["俥", "rook"],  6: ["炮", "cannon"],  7: ["兵", "soldier"],
+    "-1": ["將", "general"], "-2": ["士", "advisor"], "-3": ["象", "elephant"], "-4": ["馬", "horse"], "-5": ["車", "rook"], "-6": ["砲", "cannon"], "-7": ["卒", "soldier"],
+  };
+  let match = null, ply = 0, timer = null, flipped = false;
+
   function pause() {
     if (timer !== null) clearInterval(timer);
     timer = null;
@@ -28,9 +51,47 @@
     ply = Math.max(0, Math.min(position, match?.moves.length || 0));
     render();
   }
+
+  function scoreToWinProb(score, isMcts) {
+    const val = Number(score ?? 0);
+    if (isMcts) return Math.max(0.01, Math.min(0.99, val));
+    if (val >= 5e8) return 0.99;
+    if (val <= -5e8) return 0.01;
+    return Math.max(0.01, Math.min(0.99, 0.5 + 0.49 * Math.tanh(val / 3000)));
+  }
+
+  function updateEvalBar() {
+    let p1Share = 50;
+    if (match && ply > 0) {
+      const count = match.moves.length;
+      if (ply === count && (match.result === 1 || match.result === -1)) {
+        p1Share = match.result === 1 ? 96 : 4;
+      } else if (ply === count && match.result === 0) {
+        p1Share = 50;
+      } else {
+        const turn = match.moves[ply - 1];
+        const isMcts = turn?.metrics?.iterations !== undefined;
+        const cands = turn?.metrics?.candidates || [];
+        if (cands.length) {
+          const best = [...cands].sort((a, b) => isMcts ? (b.visits - a.visits) : (b.score - a.score))[0];
+          const moverWinProb = scoreToWinProb(best.score, isMcts);
+          const p1Prob = turn.player === 1 ? moverWinProb : (1 - moverWinProb);
+          p1Share = Math.round(p1Prob * 100);
+        }
+      }
+    }
+    const topShare = 100 - p1Share;
+    if ($("eval-fill-top")) {
+      $("eval-fill-top").style.height = `${topShare}%`;
+      $("eval-bar-wrap")?.style.setProperty("--eval-top-pct", `${topShare}%`);
+    }
+    if ($("eval-top-label")) $("eval-top-label").textContent = `${topShare}%`;
+    if ($("eval-bottom-label")) $("eval-bottom-label").textContent = `${p1Share}%`;
+  }
+
   function drawXiangqi(grid) {
     grid.className = "board-grid xiangqi-board";
-    grid.setAttribute("aria-label", "Xiangqi starting position, Red at bottom, Black at top");
+    grid.setAttribute("aria-label", `Xiangqi position ${ply}, Red at bottom, Black at top`);
     function line(left, top, width, height) {
       const element = cell("", "x-line");
       Object.assign(element.style, { left: `${left}%`, top: `${top}%`, width, height });
@@ -50,26 +111,41 @@
     }
     for (const row of [0, 7]) {
       const palace = cell("", "x-palace");
-      Object.assign(palace.style, { position: "absolute", left: "40%", top: `${8 + row * 84 / 9}%`, width: "20%", height: `${168 / 9}%`, background: "linear-gradient(to top right, transparent calc(50% - .5px), #796949 50%, transparent calc(50% + .5px)), linear-gradient(to bottom right, transparent calc(50% - .5px), #796949 50%, transparent calc(50% + .5px))" });
+      Object.assign(palace.style, { position: "absolute", left: "40%", top: `${8 + row * 84 / 9}%`, width: "20%", height: `${168 / 9}%`, background: "linear-gradient(to top right, transparent calc(50% - .5px), #6b5331 50%, transparent calc(50% + .5px)), linear-gradient(to bottom right, transparent calc(50% - .5px), #6b5331 50%, transparent calc(50% + .5px))" });
       palace.setAttribute("aria-hidden", "true");
       grid.append(palace);
     }
     grid.append(cell("River", "x-river"));
-    function piece(row, col, glyph, red, name) {
-      const element = cell(glyph, `x-piece${red ? " red" : ""}`);
-      Object.assign(element.style, { left: `${10 + col * 10}%`, top: `${8 + row * 84 / 9}%` });
+    const board = [...XIANGQI_START];
+    const turns = (match?.game.name === "xiangqi" ? match.moves.slice(0, ply) : []) || [];
+    turns.forEach(turn => {
+      const [fr, fc, tr, tc] = turn.move;
+      board[tr * 9 + tc] = board[fr * 9 + fc];
+      board[fr * 9 + fc] = 0;
+    });
+    const mapRow = r => flipped ? (9 - r) : r;
+    const mapCol = c => flipped ? (8 - c) : c;
+    const lastMove = turns.at(-1)?.move;
+    if (lastMove && lastMove.length === 4) {
+      const origin = cell("", "x-origin");
+      Object.assign(origin.style, { left: `${10 + mapCol(lastMove[1]) * 10}%`, top: `${8 + mapRow(lastMove[0]) * 84 / 9}%` });
+      origin.setAttribute("aria-hidden", "true");
+      grid.append(origin);
+    }
+    board.forEach((code, idx) => {
+      if (!code) return;
+      const row = Math.floor(idx / 9), col = idx % 9;
+      const red = code > 0;
+      const [glyph, name] = XIANGQI_INFO[code];
+      const isLastTarget = lastMove && lastMove.length === 4 && lastMove[2] === row && lastMove[3] === col;
+      const element = cell(glyph, `x-piece${red ? " red" : ""}${isLastTarget ? " last-move" : ""}`);
+      Object.assign(element.style, { left: `${10 + mapCol(col) * 10}%`, top: `${8 + mapRow(row) * 84 / 9}%` });
       element.setAttribute("role", "img");
-      element.setAttribute("aria-label", `${red ? "Red" : "Black"} ${name} at ${coordinate([row, col])}`);
+      element.setAttribute("aria-label", `${red ? "Red" : "Black"} ${name} at ${ptCoord(row, col)}`);
       grid.append(element);
-    }
-    const names = ["rook", "horse", "elephant", "advisor", "general", "advisor", "elephant", "horse", "rook"];
-    for (const red of [false, true]) {
-      const back = red ? "俥傌相仕帥仕相傌俥" : "車馬象士將士象馬車";
-      [...back].forEach((glyph, col) => piece(red ? 9 : 0, col, glyph, red, names[col]));
-      for (const col of [1, 7]) piece(red ? 7 : 2, col, red ? "炮" : "砲", red, "cannon");
-      for (const col of [0, 2, 4, 6, 8]) piece(red ? 6 : 3, col, red ? "兵" : "卒", red, "soldier");
-    }
+    });
   }
+
   function drawBoard(name) {
     const grid = $("board");
     grid.replaceChildren();
@@ -85,14 +161,25 @@
     const turns = match?.moves.slice(0, ply) || [];
     turns.forEach(turn => { board[turn.move[0] * size + turn.move[1]] = turn.player; });
     for (let i = 0; i < size; i++) {
-      $("ranks").append(cell(i + 1));
-      $("files").append(cell(String.fromCharCode(65 + i)));
+      const rIdx = flipped ? (size - 1 - i) : i;
+      const cIdx = flipped ? (size - 1 - i) : i;
+      $("ranks").append(cell(rIdx + 1));
+      $("files").append(cell(String.fromCharCode(65 + cIdx)));
     }
-    board.forEach((stone, i) => {
-      const square = document.createElement("div"), row = Math.floor(i / size), col = i % size;
+    for (let disp = 0; disp < size * size; disp++) {
+      const dRow = Math.floor(disp / size), dCol = disp % size;
+      const row = flipped ? (size - 1 - dRow) : dRow;
+      const col = flipped ? (size - 1 - dCol) : dCol;
+      const stone = board[row * size + col];
+      const square = document.createElement("div");
       square.className = `board-cell${(row + col) % 2 ? " dark" : ""}`;
       square.setAttribute("role", "img");
       square.setAttribute("aria-label", `${coordinate([row, col])}: ${colors[stone] || "empty"}`);
+      if (size === 15 && HOSHI_15.has(`${row},${col}`) && !stone) {
+        const dot = cell("", "hoshi-dot");
+        dot.setAttribute("aria-hidden", "true");
+        square.append(dot);
+      }
       if (stone) {
         const piece = cell("", `board-stone ${stone === 1 ? "black" : "white"}`);
         piece.setAttribute("aria-hidden", "true");
@@ -102,22 +189,28 @@
       if (last && last[0] === row && last[1] === col) square.classList.add("last-move");
       if (match && ply === match.moves.length && (match.winning_line || []).some(m => m[0] === row && m[1] === col)) square.classList.add("winning-cell");
       grid.append(square);
-    });
+    }
   }
+
   function render() {
     const name = $("game-select").value;
     const count = match?.moves.length || 0;
     const turn = match?.moves[ply - 1];
     const atEnd = ply === count;
     drawBoard(name);
+    updateEvalBar();
     $("game-label").textContent = games[name].label;
     $("board-position").textContent = match ? `Ply ${ply}` : "Starting position";
     $("rules").textContent = games[name].rules;
     $("preview-notice").hidden = Boolean(match);
     $("preview-notice").textContent = name === "xiangqi" ? "Board preview · Xiangqi engine coming later" : "No saved matches for this game in this report.";
+    const firstSide = sideName(name, 1);
+    const secondSide = sideName(name, -1);
     $("status").textContent = !match ? "Board preview" : atEnd
-      ? (match.result === 0 ? "Draw" : `${colors[match.result]} wins${match.reason === "technical_loss" ? " · technical loss" : ""}`)
-      : `${ply % 2 ? "White" : "Black"} to move`;
+      ? (match.result === null || match.result === undefined
+          ? `${ply % 2 ? secondSide : firstSide} to move · in progress`
+          : (match.result === 0 ? "Draw" : `${sideName(name, match.result)} wins${match.reason === "technical_loss" ? " · technical loss" : ""}`))
+      : `${ply % 2 ? secondSide : firstSide} to move`;
     $("position-label").textContent = `Move ${ply} / ${count}`;
     $("timeline").max = count;
     $("timeline").value = ply;
@@ -129,7 +222,7 @@
     $("pause").disabled = timer === null;
     $("error").hidden = !match?.error;
     $("error").textContent = match?.error || "";
-    $("seed").textContent = match ? `Seed ${match.seed} · ${match.reason === "normal" ? "Normal finish" : "Technical loss"}` : "";
+    $("seed").textContent = match ? `Seed ${match.seed} · ${match.reason === "normal" ? "Normal finish" : (match.reason === "in_progress" ? "In progress" : "Technical loss")}` : "";
     for (const [i, side] of [[0, "black"], [1, "white"]]) {
       const player = match?.players[i];
       $("player-" + side).textContent = player?.name || "Not connected";
@@ -137,23 +230,33 @@
       $("side-" + side).textContent = name === "xiangqi" ? (i ? "BLACK" : "RED") : side.toUpperCase();
       $("config-" + side).textContent = !player ? "Awaiting engine" : player.strategy.endsWith(":MCTSAgent")
         ? `c=${Number(player.params?.c ?? Math.SQRT2).toFixed(2)} · iter=${player.budget?.iterations ?? 1000}`
-        : `depth=${player.budget?.depth ?? (name === "tic_tac_toe" ? 9 : 2)} · alpha-beta`;
+        : player.strategy.endsWith(":RandomAgent")
+        ? "random baseline"
+        : `depth=${player.budget?.depth ?? (name === "tic_tac_toe" ? 9 : 2)} · ${player.params?.alpha_beta === false ? "minimax" : "alpha-beta"}`;
       const latest = match?.moves.slice(0, ply).findLast(move => move.player === (i ? -1 : 1));
       $("metrics-" + side).replaceChildren();
-      $("metrics-" + side).append(cell(latest ? (latest.metrics.iterations !== undefined ? `${number(latest.metrics.iterations)} sims` : `${number(latest.metrics.nodes || 0)} nodes`) : "—"), cell(latest ? `${(latest.elapsed_ms / 1000).toFixed(2)}s` : "—"));
+      $("metrics-" + side).append(cell(latest ? (latest.metrics.iterations !== undefined ? `${number(latest.metrics.iterations)} sims` : `${number(latest.metrics.nodes || 0)} nodes`) : "—"), cell(latest ? `${((latest.think_ms ?? latest.elapsed_ms) / 1000).toFixed(2)}s` : "—"));
     }
     const isMcts = turn?.metrics.iterations !== undefined;
+    const rolloutLabel = turn?.metrics.rollout || "random";
     $("search-detail").textContent = !turn ? "Select a saved move to inspect its search." : isMcts
-      ? `${turn.metrics.iterations} iterations · c ${Number(turn.metrics.c).toFixed(3)} · random rollout · ranked by visits`
+      ? `${turn.metrics.iterations} iterations · c ${Number(turn.metrics.c).toFixed(3)} · ${rolloutLabel} rollout · ranked by visits`
       : `Depth ${turn.metrics.depth ?? "—"} · ${turn.metrics.cutoffs ?? 0} cutoffs`;
-    $("search-limit").textContent = name === "xiangqi" ? "The Xiangqi board is a UI preview. Engine integration is planned separately." : "Minimax uses configured depth and local candidates on Gomoku. MCTS uses finite random rollouts. Values are recorded at search time from the moving player's perspective.";
+    $("search-limit").textContent = (!match && name === "xiangqi") ? "The Xiangqi board is a UI preview. Engine integration is planned separately." : "Minimax uses configured depth and local candidates on Gomoku/Xiangqi. MCTS uses finite rollouts. Values are recorded at search time from the moving player's perspective.";
     $("candidate-value-label").textContent = isMcts ? "Wins (W)" : "Score";
     $("candidates").replaceChildren();
     const candidates = [...(turn?.metrics.candidates || [])].sort((a, b) => isMcts ? b.visits - a.visits : b.score - a.score).slice(0, 5);
+    const maxWeight = candidates.length
+      ? Math.max(1, ...candidates.map(c => isMcts ? (c.visits || 1) : Math.abs(c.score || 1)))
+      : 1;
     candidates.forEach(candidate => {
-      const chosen = candidate.move[0] === turn.move[0] && candidate.move[1] === turn.move[1];
+      const chosen = sameMove(candidate.move, turn.move);
       const row = document.createElement("div");
       row.className = `candidate-row${chosen ? " chosen" : ""}`;
+      const share = isMcts
+        ? Math.round(((candidate.visits || 0) / maxWeight) * 100)
+        : 0;
+      row.style.setProperty("--visit-share", `${share}%`);
       const score = Math.abs(candidate.score) >= 1e6 ? candidate.score.toExponential(2) : number(candidate.score);
       row.append(cell(coordinate(candidate.move)), cell(isMcts ? number(candidate.wins) : score), cell(isMcts ? number(candidate.visits) : "—"), cell(isMcts ? `${(candidate.score * 100).toFixed(1)}%` : "—"));
       $("candidates").append(row);
@@ -163,18 +266,20 @@
     (match?.moves || []).forEach((move, i) => {
       const button = document.createElement("button");
       button.className = `history-row${i + 1 === ply ? " active" : ""}${i + 1 > ply ? " future" : ""}`;
-      button.setAttribute("aria-label", `Position ${i + 1}: ${colors[move.player]} ${coordinate(move.move)}`);
+      const pName = sideName(name, move.player);
+      button.setAttribute("aria-label", `Position ${i + 1}: ${pName} ${coordinate(move.move)}`);
       if (i + 1 === ply) button.setAttribute("aria-current", "step");
       const position = cell("", "move-position");
       const piece = cell("", `history-stone ${move.player === 1 ? "black" : "white"}`);
       piece.setAttribute("aria-hidden", "true");
-      position.append(piece, cell(`${colors[move.player]} ${coordinate(move.move)}`));
-      button.append(cell(i + 1), position, cell(`${(move.elapsed_ms / 1000).toFixed(2)}s`));
+      position.append(piece, cell(`${pName} ${coordinate(move.move)}`));
+      button.append(cell(i + 1), position, cell(`${((move.think_ms ?? move.elapsed_ms) / 1000).toFixed(2)}s`));
       button.addEventListener("click", () => go(i + 1));
       $("history").append(button);
     });
     if (!count) $("history").append(cell("No recorded moves.", "empty-state"));
   }
+
   function selectGame() {
     pause();
     $("match-select").replaceChildren();
@@ -188,7 +293,12 @@
     match = selected.length ? data.matches[Number($("match-select").value)] : null;
     ply = 0;
     $("summary").replaceChildren();
-    const stats = [[selected.length, "MATCHES"], [selected.filter(m => m.reason === "normal" && m.result !== 0).length, "NORMAL WINS"], [selected.filter(m => m.result === 0).length, "DRAWS"], [selected.filter(m => m.reason !== "normal").length, "BOT ERRORS"]];
+    const stats = [
+      [selected.length, "MATCHES"],
+      [selected.filter(m => m.reason === "normal" && (m.result === 1 || m.result === -1)).length, "NORMAL WINS"],
+      [selected.filter(m => m.result === 0).length, "DRAWS"],
+      [selected.filter(m => m.reason === "technical_loss").length, "BOT ERRORS"],
+    ];
     stats.forEach(([value, title]) => {
       const block = document.createElement("div"), strong = document.createElement("strong");
       strong.textContent = value;
@@ -197,6 +307,7 @@
     });
     render();
   }
+
   function play() {
     if (timer !== null || !match?.moves.length) return;
     if (ply === match.moves.length) ply = 0;
@@ -208,6 +319,7 @@
     render();
     $("play").textContent = "Pause";
   }
+
   $("game-select").replaceChildren();
   Object.entries(games).forEach(([name, game]) => $("game-select").add(new Option(game.label, name)));
   $("game-select").value = data.matches[0]?.game.name || "tic_tac_toe";
@@ -225,6 +337,10 @@
   $("play").addEventListener("click", () => timer === null ? play() : pause());
   $("timeline").addEventListener("input", event => go(Number(event.target.value)));
   $("speed").addEventListener("change", () => { if (timer !== null) { pause(); play(); } });
+  $("flip-board")?.addEventListener("click", () => {
+    flipped = !flipped;
+    render();
+  });
   $("export").addEventListener("click", () => {
     const blob = new Blob(["<!doctype html>\n" + document.documentElement.outerHTML], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob), link = document.createElement("a");
