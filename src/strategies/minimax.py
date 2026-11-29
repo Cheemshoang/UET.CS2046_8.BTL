@@ -96,6 +96,8 @@ class MinimaxAgent:
                 cands = sorted(candidates(game, position, self.max_candidates, radius=self.radius))
             else:
                 cands = candidates(game, position, self.max_candidates, radius=self.radius)
+            if not self.move_ordering and getattr(game, "name", "") == "xiangqi":
+                cands = sorted(cands)
             if tt_move is not None and tt_move in cands:
                 cands = [tt_move] + [m for m in cands if m != tt_move]
             return cands
