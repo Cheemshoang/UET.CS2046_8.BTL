@@ -2,7 +2,8 @@ import math
 from dataclasses import dataclass, field
 
 from src.contracts import Decision, Move, State
-from src.games.evaluation import FIVE, candidates, evaluate, point_score
+from src.games.evaluation import evaluate, point_score
+from src.strategies.connect_n_rollout import heuristic_rollout
 
 UCT_VARIANTS = ("standard", "no_sqrt", "no_log", "ucb1_tuned", "progressive_bias")
 ROLLOUT_POLICIES = ("random", "heuristic")
@@ -98,30 +99,6 @@ class MCTSAgent:
         scale = 2000.0 if getattr(self.game, "name", "") == "xiangqi" else 15000.0
         return math.tanh(score_p1 / scale)
 
-    def _heuristic_connect_n_move(self, state: State, rng) -> Move:
-        size = self.game.size
-        board = state.board
-        if size == 3:
-            legal = self.game.legal_moves(state)
-            for m in legal:
-                if point_score(self.game, board, m, state.to_move) >= FIVE:
-                    return m
-            for m in legal:
-                if point_score(self.game, board, m, -state.to_move) >= FIVE:
-                    return m
-            if not board[4]:
-                return (1, 1)
-            return rng.choice(legal)
-        cands = candidates(self.game, state, limit=5, radius=1)
-        if not cands:
-            legal = self.game.legal_moves(state)
-            return rng.choice(legal)
-        if len(cands) == 1:
-            return cands[0]
-        # Top candidates are already prioritized by win/block/tactical pattern
-        top_k = cands[: min(3, len(cands))]
-        return rng.choice(top_k)
-
     def _rollout(self, state, rng):
         outcome = self.game.outcome(state)
         if outcome is not None:
@@ -129,6 +106,9 @@ class MCTSAgent:
 
         name = getattr(self.game, "name", "")
         is_connect_n = name in ("tic_tac_toe", "gomoku")
+
+        if is_connect_n and self.rollout_policy == "heuristic":
+            return heuristic_rollout(self.game, state, rng, self.max_rollout_steps, self._truncated_value)
 
         # Fast exact bitboard rollout for ConnectN with random policy and full board budget
         if is_connect_n and self.rollout_policy == "random" and self.max_rollout_steps >= self.game.size * self.game.size:
@@ -169,18 +149,11 @@ class MCTSAgent:
                 steps += 1
                 continue
 
-            if self.rollout_policy == "random":
-                legal = self.game.legal_moves(state)
-                if not legal:
-                    outcome = self.game.outcome(state)
-                    return 0 if outcome is None else outcome
-                move = rng.choice(legal)
-            else:
-                if is_connect_n:
-                    move = self._heuristic_connect_n_move(state, rng)
-                else:
-                    legal = self.game.legal_moves(state)
-                    move = rng.choice(legal)
+            legal = self.game.legal_moves(state)
+            if not legal:
+                outcome = self.game.outcome(state)
+                return 0 if outcome is None else outcome
+            move = rng.choice(legal)
             state = self.game.apply_move(state, move)
             outcome = self.game.outcome(state)
             if outcome is not None:
