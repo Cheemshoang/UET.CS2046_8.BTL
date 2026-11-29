@@ -116,6 +116,23 @@ def point_score(game, board, move, player):
     return score
 
 
+def winning_cells(game, stones, occupied):
+    """Empty squares that complete a five, including internal gaps."""
+    result = 0
+    size = game.size
+    top_rows = (1 << (size * (size - 4))) - 1
+    for step, starts in ((1, game._horiz_mask), (size, top_rows),
+                         (size + 1, game._horiz_mask & top_rows),
+                         (size - 1, game._anti_mask)):
+        for gap in range(5):
+            matching = starts
+            for offset in range(5):
+                if offset != gap:
+                    matching &= stones >> (offset * step)
+            result |= matching << (gap * step)
+    return result & ~occupied & ((1 << (size * size)) - 1)
+
+
 def candidates(game, state, limit=8, radius=1):
     if getattr(game, "name", "") == "xiangqi":
         from src.games.xiangqi_eval import candidates as xiangqi_candidates
@@ -157,18 +174,32 @@ def candidates(game, state, limit=8, radius=1):
     if blocks:
         return blocks
 
-    # 3. Moves creating LIVE_FOUR or blocking opponent LIVE_FOUR
-    urgent_wins = [m for attack, _, m in scored if attack >= LIVE_FOUR]
-    if urgent_wins:
-        return urgent_wins
-    urgent_blocks = [m for _, defense, m in scored if defense >= LIVE_FOUR]
-    if urgent_blocks:
-        scored.sort(key=lambda item: -(item[1] * 2 + item[0]))
-        return [m for _, _, m in scored[:limit]]
+    black, white = game.to_bitboards(board)
+    own, enemy = (black, white) if state.to_move == 1 else (white, black)
+    occupied = own | enemy
+    ranked = []
+    forks = []
+    defenses = []
+    for attack, defense, move in scored:
+        bit = 1 << (move[0] * size + move[1])
+        # Only a four or stronger can create an immediate winning reply.
+        attacking = (winning_cells(game, own | bit, occupied | bit).bit_count()
+                     if attack >= GAPPED_FOUR else 0)
+        defending = (winning_cells(game, enemy | bit, occupied | bit).bit_count()
+                     if defense >= GAPPED_FOUR else 0)
+        if attacking >= 2:
+            forks.append(move)
+        if defending >= 2:
+            defenses.append(move)
+        ranked.append((attacking > 0, 11 * attack + 10 * defense, move))
+    if forks:
+        return forks
+    ranked.sort(key=lambda row: (-row[0], -row[1], row[2]))
+    # Preserve all fork defenses even under a small cap.
+    priority = set(defenses)
+    ordered = defenses + [move for _, _, move in ranked if move not in priority]
+    return ordered[:max(limit, len(defenses))]
 
-    # 4. Top-k candidates ranked by combined offensive + defensive tactical value
-    scored.sort(key=lambda item: -(item[0] * 1.1 + item[1]))
-    return [m for _, _, m in scored[:limit]]
 
 
 def evaluate(game, state):

@@ -1,7 +1,8 @@
 import time
 
 from src.contracts import Decision
-from src.games.evaluation import candidates, evaluate, point_score
+from src.games.evaluation import candidates, evaluate, point_score, winning_cells
+from src.strategies.connect_n_rollout import tic_choices
 
 WIN = 1_000_000_000
 EXACT = 0
@@ -75,10 +76,14 @@ class MinimaxAgent:
                 if self.move_ordering and len(base) > 1:
                     board = position.board
                     p = position.to_move
+                    black, white = game.to_bitboards(board)
+                    own, enemy = (black, white) if p == 1 else (white, black)
+                    preferred = tic_choices(own, enemy)
                     base = sorted(
                         base,
                         key=lambda m: (
                             0 if m == tt_move else 1,
+                            m[0] * 3 + m[1] not in preferred,
                             -(point_score(game, board, m, p) + point_score(game, board, m, -p)),
                             0 if m == (1, 1) else (1 if m in ((0, 0), (0, 2), (2, 0), (2, 2)) else 2),
                             m,
@@ -104,6 +109,14 @@ class MinimaxAgent:
             if result is not None:
                 return 0 if result == 0 else result * position.to_move * (WIN + remaining)
             if remaining == 0:
+                if game.name == "gomoku":
+                    black, white = game.to_bitboards(position.board)
+                    own, enemy = (black, white) if position.to_move == 1 else (white, black)
+                    occupied = own | enemy
+                    if winning_cells(game, own, occupied):
+                        return WIN - 1
+                    if winning_cells(game, enemy, occupied).bit_count() >= 2:
+                        return -WIN + 2
                 return evaluate(game, position)
 
             orig_alpha = alpha
