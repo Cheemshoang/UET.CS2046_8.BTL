@@ -69,6 +69,13 @@ Xuất bảng LaTeX (`ieee_tables.tex`) và biểu đồ `.pdf`/`.png` (300 DPI)
 uv run python scripts/plot_ieee.py runs/<run-id>
 ```
 
+Đo trực tiếp số nút/nhánh cắt tỉa Minimax thuần vs. Alpha-Beta trên cùng trạng thái bàn cờ và kiểm chứng vét cạn tính không thua trên Tic-tac-toe 3×3:
+
+```powershell
+uv run deletemyai compare-minimax configs/minimax-comparison.json
+uv run deletemyai verify-ttt
+```
+
 ## 5. Thuật toán & Kiểm thử
 
 - **`ConnectN` (3×3 & Gomoku 15×15):** Tối ưu kiểm tra thắng 4 hướng bằng phép dịch **Bitboard** $O(1)$, băm **Zobrist** $O(1)$ và hàm lượng giá mẫu hình chiến thuật (`FIVE`, `LIVE_FOUR`, `DEAD_FOUR`, `GAPPED_FOUR`, `LIVE_THREE`, ...) có trọng số theo lượt đi (`tempo`).

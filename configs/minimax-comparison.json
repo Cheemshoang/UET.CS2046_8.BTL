@@ -1,0 +1,45 @@
+{
+  "seed": 42,
+  "repeats": 3,
+  "cases": [
+    {
+      "label": "ttt_empty_opening",
+      "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+      "moves": [],
+      "depths": [9]
+    },
+    {
+      "label": "ttt_midgame_ply2",
+      "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+      "moves": [[1, 1], [0, 0]],
+      "depths": [7]
+    },
+    {
+      "label": "ttt_tactical_ply4",
+      "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+      "moves": [[1, 1], [0, 0], [0, 2], [2, 0]],
+      "depths": [5]
+    },
+    {
+      "label": "gomoku_opening_ply4",
+      "game": {"name": "gomoku", "size": 15, "connect": 5},
+      "moves": [[7, 7], [7, 8], [8, 7], [6, 8]],
+      "depths": [3, 4],
+      "max_candidates": 8
+    },
+    {
+      "label": "gomoku_tactical_ply8",
+      "game": {"name": "gomoku", "size": 15, "connect": 5},
+      "moves": [[7, 7], [7, 8], [8, 7], [6, 8], [8, 8], [6, 6], [6, 7], [5, 7]],
+      "depths": [3, 4],
+      "max_candidates": 8
+    },
+    {
+      "label": "xiangqi_central_opening_ply4",
+      "game": {"name": "xiangqi"},
+      "moves": [[9, 1, 7, 2], [2, 1, 2, 4], [9, 7, 7, 6], [0, 7, 2, 6]],
+      "depths": [3],
+      "max_candidates": 12
+    }
+  ]
+}

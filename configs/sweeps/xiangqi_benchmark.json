@@ -6,13 +6,13 @@
         "name": "Xiangqi Alpha-Beta",
         "strategy": "src.strategies.minimax:MinimaxAgent",
         "params": {"alpha_beta": true, "move_ordering": true, "use_tt": true, "max_candidates": 16},
-        "budget": {"depth": 3, "timeout_seconds": 30}
+        "budget": {"depth": 3, "timeout_seconds": 60}
       },
       {
         "name": "Xiangqi MCTS Heuristic",
         "strategy": "src.strategies.mcts:MCTSAgent",
         "params": {"c": 1.4, "rollout_policy": "heuristic", "uct_variant": "progressive_bias"},
-        "budget": {"iterations": 300, "timeout_seconds": 30}
+        "budget": {"iterations": 100, "timeout_seconds": 60}
       }
     ],
     "seed": 42,
@@ -26,13 +26,13 @@
         "name": "Xiangqi MCTS Random",
         "strategy": "src.strategies.mcts:MCTSAgent",
         "params": {"c": 1.4, "rollout_policy": "random", "uct_variant": "standard"},
-        "budget": {"iterations": 300, "timeout_seconds": 30}
+        "budget": {"iterations": 100, "timeout_seconds": 60}
       },
       {
         "name": "Xiangqi MCTS Heuristic",
         "strategy": "src.strategies.mcts:MCTSAgent",
         "params": {"c": 1.4, "rollout_policy": "heuristic", "uct_variant": "standard"},
-        "budget": {"iterations": 300, "timeout_seconds": 30}
+        "budget": {"iterations": 100, "timeout_seconds": 60}
       }
     ],
     "seed": 100,
