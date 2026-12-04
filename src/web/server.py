@@ -97,14 +97,18 @@ def _build_player_spec(spec: dict, game_name: str, default_label: str) -> dict:
     budget.setdefault("timeout_seconds", 5.0 if game_name == "xiangqi" else 10.0)
 
     if strat_path.endswith(":MinimaxAgent"):
-        default_depth = 9 if game_name == "tic_tac_toe" else 2
+        pvs_flag = bool(spec.get("pvs", params.get("pvs", False)))
+        default_depth = 9 if game_name == "tic_tac_toe" else (4 if pvs_flag else 2)
         raw_depth = int(spec.get("depth", budget.get("depth", default_depth)))
-        # Prevent accidental depth=9 or depth=1000 from Tic-Tac-Toe/MCTS freezing Gomoku or Xiangqi
-        if game_name in ("gomoku", "xiangqi") and raw_depth > 4:
-            raw_depth = 2
+        max_allowed = 6 if pvs_flag else 4
+        if game_name in ("gomoku", "xiangqi") and raw_depth > max_allowed:
+            raw_depth = default_depth
         budget["depth"] = max(1, raw_depth)
         params.setdefault("alpha_beta", bool(spec.get("alpha_beta", True)))
-        params.setdefault("use_tt", bool(spec.get("use_tt", game_name == "xiangqi")))
+        params.setdefault("pvs", pvs_flag)
+        params.setdefault("quiescence", bool(spec.get("quiescence", pvs_flag)))
+        params.setdefault("eval_mode", str(spec.get("eval_mode", "heuristic")))
+        params.setdefault("use_tt", bool(spec.get("use_tt", game_name == "xiangqi" or pvs_flag)))
         params.setdefault("iterative_deepening", bool(spec.get("iterative_deepening", game_name != "tic_tac_toe")))
         params.setdefault("max_candidates", int(spec.get("max_candidates", 12 if game_name == "xiangqi" else 8)))
     elif strat_path.endswith(":MCTSAgent"):
@@ -458,9 +462,9 @@ LIVE_HTML = """<!doctype html>
           <div id="bot-controls-0" class="bot-card-grid">
             <label class="full-span">Bot 1 Strategy<select id="p0-strategy" class="strat-select"><option value="minimax">Minimax / Alpha-Beta</option><option value="mcts">MCTS + UCT</option><option value="random">Random Baseline</option><option value="external">External HTTP Agent</option></select></label>
             <label>Depth / Iters<input id="p0-budget" type="number" value="9" min="1" max="50000"></label>
-            <label>UCT c / AB<select id="p0-c"><option value="1.4">c=1.4 / AB=On</option><option value="0.5">c=0.5</option><option value="1.0">c=1.0</option><option value="2.0">c=2.0</option><option value="no_ab">Pure Minimax (AB=Off)</option></select></label>
-            <label>Rollout<select id="p0-rollout"><option value="heuristic">Heuristic</option><option value="random">Random</option></select></label>
-            <label>UCT Variant<select id="p0-variant"><option value="standard">standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
+            <label>UCT c / Mode<select id="p0-c"><option value="pvs_nnue">PVS + NNUE (C++ SOTA)</option><option value="pvs">PVS + Quiescence</option><option value="1.4" selected>c=1.4 / AB=On</option><option value="0.5">c=0.5</option><option value="1.0">c=1.0</option><option value="2.0">c=2.0</option><option value="no_ab">Pure Minimax (AB=Off)</option></select></label>
+            <label>Rollout / Net<select id="p0-rollout"><option value="resnet">AlphaZero ResNet (GPU)</option><option value="nnue">NNUE Leaf</option><option value="heuristic" selected>Heuristic</option><option value="random">Random</option></select></label>
+            <label>UCT Variant<select id="p0-variant"><option value="gumbel">gumbel (Seq. Halving)</option><option value="puct">puct (AlphaZero)</option><option value="standard" selected>standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
           </div>
         </div>
         <div class="player-card" id="card-p1">
@@ -470,9 +474,9 @@ LIVE_HTML = """<!doctype html>
           <div id="bot-controls-1" class="bot-card-grid">
             <label class="full-span">Bot 2 Strategy<select id="p1-strategy" class="strat-select"><option value="minimax">Minimax / Alpha-Beta</option><option value="mcts" selected>MCTS + UCT</option><option value="random">Random Baseline</option><option value="external">External HTTP Agent</option></select></label>
             <label>Depth / Iters<input id="p1-budget" type="number" value="1000" min="1" max="50000"></label>
-            <label>UCT c / AB<select id="p1-c"><option value="1.4">c=1.4 / AB=On</option><option value="0.5">c=0.5</option><option value="1.0">c=1.0</option><option value="2.0">c=2.0</option><option value="no_ab">Pure Minimax (AB=Off)</option></select></label>
-            <label>Rollout<select id="p1-rollout"><option value="heuristic">Heuristic</option><option value="random">Random</option></select></label>
-            <label>UCT Variant<select id="p1-variant"><option value="standard">standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
+            <label>UCT c / Mode<select id="p1-c"><option value="pvs_nnue">PVS + NNUE (C++ SOTA)</option><option value="pvs">PVS + Quiescence</option><option value="1.4" selected>c=1.4 / AB=On</option><option value="0.5">c=0.5</option><option value="1.0">c=1.0</option><option value="2.0">c=2.0</option><option value="no_ab">Pure Minimax (AB=Off)</option></select></label>
+            <label>Rollout / Net<select id="p1-rollout"><option value="resnet">AlphaZero ResNet (GPU)</option><option value="nnue">NNUE Leaf</option><option value="heuristic" selected>Heuristic</option><option value="random">Random</option></select></label>
+            <label>UCT Variant<select id="p1-variant"><option value="gumbel">gumbel (Seq. Halving)</option><option value="puct">puct (AlphaZero)</option><option value="standard" selected>standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
           </div>
         </div>
       </div>
@@ -580,22 +584,26 @@ LIVE_HTML = """<!doctype html>
   function readBotSpec(idx) {
     const g = $("cfg-game").value;
     const st = $(`p${idx}-strategy`).value;
+    const cOpt = $(`p${idx}-c`).value;
+    const isPvs = cOpt === "pvs" || cOpt === "pvs_nnue";
     let bVal = Number($(`p${idx}-budget`).value);
-    if (st === "minimax" && g !== "tic_tac_toe" && bVal > 4) {
-      bVal = 2;
-      $(`p${idx}-budget`).value = 2;
+    if (st === "minimax" && g !== "tic_tac_toe" && bVal > (isPvs ? 6 : 4)) {
+      bVal = isPvs ? 4 : 2;
+      $(`p${idx}-budget`).value = bVal;
     } else if (st === "mcts" && bVal <= 9) {
-      bVal = defaultBudgetFor(g, "mcts");
+      bVal = $(`p${idx}-rollout`).value === "resnet" ? 64 : defaultBudgetFor(g, "mcts");
       $(`p${idx}-budget`).value = bVal;
     }
-    const cOpt = $(`p${idx}-c`).value;
     return {
       type: st === "external" ? "external" : "bot",
       strategy: st,
       depth: bVal,
       iterations: bVal,
       alpha_beta: cOpt !== "no_ab",
-      c: cOpt === "no_ab" ? 1.4 : Number(cOpt),
+      pvs: isPvs,
+      quiescence: isPvs,
+      eval_mode: cOpt === "pvs_nnue" ? "nnue" : "heuristic",
+      c: (cOpt === "no_ab" || isPvs) ? 1.4 : Number(cOpt),
       rollout_policy: $(`p${idx}-rollout`).value,
       uct_variant: $(`p${idx}-variant`).value,
     };
@@ -715,7 +723,10 @@ LIVE_HTML = """<!doctype html>
     }
     if (p.strategy.endsWith(":RandomAgent")) return "random baseline";
     if (p.strategy.endsWith(":MinimaxAgent")) {
-      return `depth=${p.budget?.depth ?? (gName === "tic_tac_toe" ? 9 : 2)} · ${p.params?.alpha_beta === false ? "minimax" : "alpha-beta"}`;
+      const modeLabel = p.params?.pvs
+        ? `pvs+quiesce+${p.params?.eval_mode || "heuristic"} (C++)`
+        : (p.params?.alpha_beta === false ? "minimax" : "alpha-beta");
+      return `depth=${p.budget?.depth ?? (gName === "tic_tac_toe" ? 9 : 2)} · ${modeLabel}`;
     }
     return p.strategy;
   }

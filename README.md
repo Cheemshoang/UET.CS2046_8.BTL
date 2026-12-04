@@ -76,6 +76,18 @@ uv run deletemyai compare-minimax configs/minimax-comparison.json
 uv run deletemyai verify-ttt
 ```
 
+Chạy đối đầu hai chế độ SOTA mở rộng (**Đế chế CPU: `PVS + Quiescence + SOTA NNUE (C++17)`** vs. **Đế chế GPU: `Gumbel Sequential Halving + Dual-Head AlphaZero ResNet`**) và huấn luyện **League Self-Play RL** nhiều giờ (hỗ trợ `--hours` và `--resume`):
+
+```powershell
+uv sync --extra nn
+python scripts/build_cpp.py
+python scripts/train_league_rl.py --game all --generations 5
+python scripts/train_league_rl.py --game gomoku --hours 4 --resume
+uv run deletemyai run --game all --opponent pvs_nnue
+uv run deletemyai run --game all --opponent gumbel_resnet
+uv run deletemyai run configs/sweeps/sota_comparison.json --jobs 4
+```
+
 ## 5. Thuật toán & Kiểm thử
 
 - **`ConnectN` (3×3 & Gomoku 15×15):** Tối ưu kiểm tra thắng 4 hướng bằng phép dịch **Bitboard** $O(1)$, băm **Zobrist** $O(1)$ và hàm lượng giá mẫu hình chiến thuật (`FIVE`, `LIVE_FOUR`, `DEAD_FOUR`, `GAPPED_FOUR`, `LIVE_THREE`, ...) có trọng số theo lượt đi (`tempo`).

@@ -1,0 +1,127 @@
+import random
+import tempfile
+import unittest
+from pathlib import Path
+
+from src.contracts import State
+from src.games.connect_n import ConnectN
+from src.games.xiangqi import CANNON, GENERAL, ROOK, SOLDIER, Xiangqi
+from src.neural.cpp_bridge import cpp_eval_nnue_state, get_cpp_lib
+from src.neural.nnue import NNUEEvaluator
+from src.neural.nnue_torch import TorchNNUE
+from src.neural.resnet import ResNetEvaluator
+from src.simulation.match import play_match
+from src.strategies.mcts import MCTSAgent
+from src.strategies.minimax import MinimaxAgent
+
+
+class UnifiedSotaTests(unittest.TestCase):
+    def test_nnue_python_pytorch_and_cpp_exact_parity(self):
+        lib = get_cpp_lib()
+        self.assertIsNotNone(lib, "cpp_engine.dll should be compiled and loadable")
+        with tempfile.TemporaryDirectory() as tmp:
+            for game in (ConnectN("tic_tac_toe", 3, 3), ConnectN("gomoku", 15, 5), Xiangqi()):
+                state = game.initial_state()
+                if game.name == "gomoku":
+                    for mv in ((7, 7), (7, 8), (8, 7), (6, 8)):
+                        state = game.apply_move(state, mv)
+                elif game.name == "xiangqi":
+                    for mv in ((9, 1, 7, 2), (2, 1, 2, 4)):
+                        state = game.apply_move(state, mv)
+
+                ev = NNUEEvaluator.create_initialized(game.name, seed=123)
+                path = Path(tmp) / f"{game.name}.nnue"
+                ev.save(path)
+
+                reloaded = NNUEEvaluator.load(game.name, path)
+                v_py = reloaded.evaluate(state)
+                v_cpp = cpp_eval_nnue_state(game.name, state, path)
+                self.assertIsNotNone(v_cpp)
+                self.assertAlmostEqual(v_py, v_cpp, places=5)
+
+                # Torch round-trip export preserves value
+                t_model = TorchNNUE.from_evaluator(reloaded)
+                path2 = Path(tmp) / f"{game.name}_rt.nnue"
+                t_model.export(path2)
+                self.assertAlmostEqual(v_py, NNUEEvaluator.load(game.name, path2).evaluate(state), places=5)
+
+    def test_quiescence_avoids_horizon_rook_sacrifice_on_xiangqi(self):
+        game = Xiangqi()
+        # Red Rook at (5, 4) can capture Black Soldier at (2, 4), which is defended by Black Rook at (2, 0).
+        # At depth=1 without quiescence, greedy leaf eval thinks capturing Soldier (+100+) is good;
+        # with quiescence=True, it sees Black Rook recapturing Red Rook (-900) and avoids the blunder!
+        board = [0] * 90
+        board[9 * 9 + 4] = GENERAL
+        board[0 * 9 + 3] = -GENERAL
+        board[5 * 9 + 4] = ROOK
+        board[2 * 9 + 4] = -SOLDIER
+        board[2 * 9 + 0] = -ROOK
+        board[7 * 9 + 1] = CANNON
+        state = State(tuple(board), to_move=1)
+
+        for use_cpp in (False, True):
+            pvs_bot = MinimaxAgent(
+                game,
+                max_candidates=16,
+                alpha_beta=True,
+                pvs=True,
+                quiescence=True,
+                eval_mode="heuristic",
+                use_cpp=use_cpp,
+            )
+            dec = pvs_bot.select_move(state, game.legal_moves(state), {"depth": 1, "timeout_seconds": 10}, random.Random(42))
+            self.assertNotEqual(dec.move, (5, 4, 2, 4), f"Failed horizon check (use_cpp={use_cpp})")
+
+    def test_gumbel_and_puct_variants_with_resnet_conserve_visits_and_run_cpu_or_cuda(self):
+        for game in (ConnectN("tic_tac_toe", 3, 3), ConnectN("gomoku", 15, 5), Xiangqi()):
+            state = game.initial_state()
+            legal = game.legal_moves(state)
+
+            # Explicit CPU fallback check (ensures laptops even without CUDA work seamlessly)
+            cpu_eval = ResNetEvaluator(game.name, device="cpu")
+            probs, val = cpu_eval.evaluate_single(state, legal)
+            self.assertAlmostEqual(sum(probs.values()), 1.0, places=4)
+            self.assertGreaterEqual(val, -1.0)
+            self.assertLessEqual(val, 1.0)
+
+            for variant in ("puct", "gumbel"):
+                bot = MCTSAgent(game, c=1.5, rollout_policy="resnet", uct_variant=variant, gumbel_max_actions=6)
+                d1 = bot.select_move(state, legal, {"iterations": 24}, random.Random(7))
+                d2 = bot.select_move(state, legal, {"iterations": 24}, random.Random(7))
+                self.assertEqual(d1.move, d2.move)
+                self.assertIn(d1.move, legal)
+                self.assertEqual(d1.metrics["iterations"], 24)
+                self.assertEqual(sum(c["visits"] for c in d1.metrics["candidates"]), 24)
+                self.assertTrue(d1.metrics.get("policy_target"))
+
+    def test_validated_match_between_pvs_nnue_and_gumbel_resnet(self):
+        from src.analysis.verify_ttt import verify_policy_against_all_replies
+        ttt = ConnectN("tic_tac_toe", 3, 3)
+        for use_cpp in (False, True):
+            pvs_ttt = MinimaxAgent(ttt, alpha_beta=True, pvs=True, quiescence=True, eval_mode="nnue", use_cpp=use_cpp)
+            ver = verify_policy_against_all_replies(pvs_ttt, {"depth": 9}, seed=42, game=ttt)
+            self.assertTrue(ver["never_loses"], f"PVS+NNUE lost on 3x3 (use_cpp={use_cpp})")
+
+        cfg = {
+            "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+            "players": [
+                {
+                    "name": "PVS + NNUE C++",
+                    "strategy": "src.strategies.minimax:MinimaxAgent",
+                    "params": {"alpha_beta": True, "pvs": True, "quiescence": True, "eval_mode": "nnue"},
+                    "budget": {"depth": 9, "timeout_seconds": 15},
+                },
+                {
+                    "name": "Gumbel ResNet",
+                    "strategy": "src.strategies.mcts:MCTSAgent",
+                    "params": {"c": 1.5, "uct_variant": "gumbel", "rollout_policy": "resnet"},
+                    "budget": {"iterations": 32, "timeout_seconds": 15},
+                },
+            ],
+            "seed": 42,
+            "games": 1,
+            "swap_sides": False,
+        }
+        match = play_match(cfg, 0)
+        self.assertEqual(match["reason"], "normal")
+        self.assertIn(match["result"], (-1, 0, 1))

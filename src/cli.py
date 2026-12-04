@@ -19,8 +19,8 @@ def main(argv=None):
     )
     run.add_argument(
         "--opponent",
-        choices=["minimax", "mcts", "random"],
-        help="Minimax opponent (default: minimax)",
+        choices=["minimax", "mcts", "random", "pvs_nnue", "gumbel_resnet"],
+        help="Opponent preset (default: minimax)",
     )
     run.add_argument("--output", default="runs", help="Output parent directory (default: runs)")
     run.add_argument("--jobs", type=int, default=1, help="Number of parallel match workers (default: 1)")

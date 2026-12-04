@@ -9,8 +9,8 @@ STRATEGY = "src.strategies.minimax:MinimaxAgent"
 
 
 def default_config(name, opponent="minimax"):
-    if opponent not in ("minimax", "mcts", "random"):
-        raise ValueError("opponent must be minimax, mcts, or random")
+    if opponent not in ("minimax", "mcts", "random", "pvs_nnue", "gumbel_resnet"):
+        raise ValueError("opponent must be minimax, mcts, random, pvs_nnue, or gumbel_resnet")
     if name == "tic_tac_toe":
         game_cfg = {"name": "tic_tac_toe", "size": 3, "connect": 3}
         default_depth, default_iters, max_cand = 9, 1000, 8
@@ -42,6 +42,18 @@ def default_config(name, opponent="minimax"):
             "name": "Random", "strategy": "src.strategies.random_agent:RandomAgent",
             "params": {},
             "budget": {"timeout_seconds": 10},
+        }
+    elif opponent == "pvs_nnue":
+        config["players"][1] = {
+            "name": "PVS + NNUE (C++ SOTA)", "strategy": STRATEGY,
+            "params": {"max_candidates": max_cand, "alpha_beta": True, "pvs": True, "quiescence": True, "eval_mode": "nnue"},
+            "budget": {"depth": 9 if name == "tic_tac_toe" else 4, "timeout_seconds": 10},
+        }
+    elif opponent == "gumbel_resnet":
+        config["players"][1] = {
+            "name": "Gumbel AlphaZero ResNet", "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {"c": 1.5, "uct_variant": "gumbel", "rollout_policy": "resnet"},
+            "budget": {"iterations": 64, "timeout_seconds": 10},
         }
     return config
 
