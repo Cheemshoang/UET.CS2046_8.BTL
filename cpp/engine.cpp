@@ -1009,7 +1009,7 @@ struct SearchCtx {
                             : cn_evaluate(board, size, connect, to_move);
         if (eval_mode == 1 && g_nnue[game_id].loaded) {
             float nv = eval_nnue_board(game_id, board, to_move);
-            float n_scale = (game_id == GAME_XIANGQI) ? 1800.0f : (game_id == GAME_GOMOKU ? 25000.0f : 600.0f);
+            float n_scale = (game_id == GAME_XIANGQI) ? 1000.0f : (game_id == GAME_GOMOKU ? 3500.0f : 300.0f);
             return h_val + static_cast<int64_t>(std::llround(nv * n_scale));
         }
         return h_val;

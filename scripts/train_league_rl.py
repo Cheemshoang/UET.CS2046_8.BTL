@@ -200,24 +200,38 @@ def augment_trajectory_step(game_name: str, state: State, legal_moves: list, pol
 
 
 def _pvs_candidates_to_policy(game_name: str, candidates: list[dict], legal_moves: list) -> tuple[list, float]:
-    if not candidates:
+    if not candidates or not legal_moves:
         u = 1.0 / max(1, len(legal_moves))
         return [(mv, u) for mv in legal_moves], 0.0
-    scale = 1500.0 if game_name == "xiangqi" else 8000.0
+    val_scale = 1500.0 if game_name == "xiangqi" else 8000.0
     best_sc = max(float(c["score"]) for c in candidates)
-    search_v = math.tanh(best_sc / (scale * 4.0))
-    if best_sc >= 5e8:
+    search_v = math.tanh(best_sc / (val_scale * 4.0))
+    if best_sc >= 5e8 or best_sc >= 500_000:
         search_v = 1.0
-    elif best_sc <= -5e8:
+    elif best_sc <= -5e8 or best_sc <= -500_000:
         search_v = -1.0
 
-    raw_map = {tuple(c["move"]): float(c["score"]) / scale for c in candidates}
-    min_r = min(raw_map.values()) - 2.0
-    logits = [raw_map.get(tuple(mv), min_r) for mv in legal_moves]
-    m_l = max(logits)
-    exps = [math.exp(max(-30.0, l - m_l)) for l in logits]
-    s_e = sum(exps) or 1.0
-    return [(mv, e / s_e) for mv, e in zip(legal_moves, exps)], search_v
+    temp = 250.0 if game_name == "xiangqi" else (1500.0 if game_name == "gomoku" else 200.0)
+    cand_scores = {tuple(c["move"]): float(c["score"]) for c in candidates}
+    cand_exps = {mv: math.exp(max(-20.0, (sc - best_sc) / temp)) for mv, sc in cand_scores.items()}
+    cand_sum = sum(cand_exps.values()) or 1.0
+
+    non_cand_count = sum(1 for mv in legal_moves if tuple(mv) not in cand_exps)
+    if non_cand_count > 0:
+        cand_mass = 0.99
+        tail_prob = 0.01 / non_cand_count
+    else:
+        cand_mass = 1.0
+        tail_prob = 0.0
+
+    pol = []
+    for mv in legal_moves:
+        key = tuple(mv)
+        if key in cand_exps:
+            pol.append((mv, cand_mass * (cand_exps[key] / cand_sum)))
+        else:
+            pol.append((mv, tail_prob))
+    return pol, search_v
 
 
 def play_league_episode(

@@ -93,7 +93,7 @@ class MinimaxAgent:
                 return -WIN + 2
         if self.eval_mode == "nnue":
             nnue_v = self._get_nnue().evaluate(position)
-            nnue_scale = 1800 if game.name == "xiangqi" else (25_000 if game.name == "gomoku" else 600)
+            nnue_scale = 1000 if game.name == "xiangqi" else (3_500 if game.name == "gomoku" else 300)
             return evaluate(game, position) + int(round(nnue_v * nnue_scale))
         return evaluate(game, position)
 

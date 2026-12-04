@@ -150,7 +150,7 @@ class MCTSAgent:
                                 near.add((r, c))
             if not near:
                 near.add((7, 7))
-            raw = [2.5 * self._move_prior(state, mv) if mv in near else -1.5 for mv in legal_moves]
+            raw = [2.5 * self._move_prior(state, mv) if mv in near else -6.0 for mv in legal_moves]
         else:
             raw = [2.5 * self._move_prior(state, mv) for mv in legal_moves]
         m_val = max(raw)
@@ -313,7 +313,7 @@ class MCTSAgent:
                 leaf = leaves[idx]
                 if leaf.child_priors is None:
                     h_probs = self._heuristic_prior_distribution(leaf.state, leaf.untried)
-                    w_nn = 0.75 if resnet.has_trained_weights else 0.35
+                    w_nn = 0.85 if resnet.has_trained_weights else 0.35
                     leaf.child_priors = {
                         m: w_nn * probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0)
                         for m in leaf.untried
@@ -357,12 +357,15 @@ class MCTSAgent:
             resnet = self._get_resnet()
             r_probs, root_val = resnet.evaluate_single(state, legal_moves)
             h_probs = self._heuristic_prior_distribution(state, legal_moves)
-            w_nn = 0.75 if resnet.has_trained_weights else 0.35
+            w_nn = 0.85 if resnet.has_trained_weights else 0.35
             root_priors = {m: w_nn * r_probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0) for m in legal_moves}
-            root_val = float(root_val * state.to_move)
+            root_val = float(root_val)
+        elif self.rollout_policy == "nnue":
+            root_priors = self._heuristic_prior_distribution(state, legal_moves)
+            root_val = float(self._get_nnue().evaluate(state))
         else:
             root_priors = self._heuristic_prior_distribution(state, legal_moves)
-            root_val = self._truncated_value(state)
+            root_val = float(self._truncated_value(state) * state.to_move)
 
         if imm_blocks:
             block_set = set(imm_blocks)
@@ -408,6 +411,23 @@ class MCTSAgent:
             num_phases = max(1, math.ceil(math.log2(len(active)))) if len(active) > 1 else 1
             sims_done = 0
 
+            def _mixed_value_stm() -> float:
+                """Mixed value approximation v_mix (Danihelka et al., ICLR 2022, Eq. 11) in state.to_move's perspective."""
+                vis_n = 0
+                pi_sum = 0.0
+                pi_q_sum = 0.0
+                for mv, ch in root.children.items():
+                    if ch.visits > 0:
+                        q_mv = 2.0 * (ch.wins / ch.visits) - 1.0
+                        p_mv = root_priors.get(mv, 0.0)
+                        vis_n += ch.visits
+                        pi_sum += p_mv
+                        pi_q_sum += p_mv * q_mv
+                if vis_n > 0 and pi_sum > 1e-8:
+                    q_bar = pi_q_sum / pi_sum
+                    return (root_val + vis_n * q_bar) / (1.0 + vis_n)
+                return root_val
+
             for phase_idx in range(num_phases):
                 rem = iterations - sims_done
                 if rem <= 0:
@@ -451,10 +471,11 @@ class MCTSAgent:
 
                 if phase_idx < num_phases - 1 and len(active) > 1:
                     max_n = max((root.children[m].visits for m in active if m in root.children), default=1)
+                    v_mix = _mixed_value_stm()
                     scored_active = []
                     for m in active:
                         ch = root.children.get(m)
-                        q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else root_val
+                        q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix
                         sigma_q = (50.0 + max_n) * 0.1 * q_hat
                         scored_active.append((gumbels[m] + logits[m] + sigma_q, m))
                     scored_active.sort(key=lambda item: (-item[0], item[1]))
@@ -462,12 +483,13 @@ class MCTSAgent:
                     active = [m for _, m in scored_active[:keep]]
 
             max_n_final = max((ch.visits for ch in root.children.values()), default=1)
+            v_mix_final = _mixed_value_stm()
             if len(active) == 1:
                 chosen = active[0]
             else:
                 def _final_gumbel_key(m):
                     ch = root.children.get(m)
-                    q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else root_val
+                    q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix_final
                     sigma_q = (50.0 + max_n_final) * 0.1 * q_hat
                     return (-(gumbels[m] + logits[m] + sigma_q), -(ch.visits if ch else 0), m)
                 chosen = min(active, key=_final_gumbel_key)
@@ -476,7 +498,7 @@ class MCTSAgent:
             completed_logits = []
             for m in legal_moves:
                 ch = root.children.get(m)
-                q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else root_val
+                q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix_final
                 sigma_q = (50.0 + max_n_final) * 0.1 * q_hat
                 completed_logits.append(logits[m] + sigma_q)
             max_cl = max(completed_logits)

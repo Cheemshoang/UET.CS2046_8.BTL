@@ -243,3 +243,76 @@ class UnifiedSotaTests(unittest.TestCase):
             self.assertEqual(len(list(hof_dir.glob("nnue_gen_*.nnue"))), 10)
             self.assertTrue((hof_dir / "resnet_gen_0001.pt").is_file())
             self.assertTrue((hof_dir / "resnet_gen_0040.pt").is_file())
+
+    def test_gumbel_player_minus_one_perspective_and_sharp_pvs_policy(self):
+        import torch
+        from scripts.train_league_rl import _pvs_candidates_to_policy
+        from src.neural.resnet import AlphaZeroResNet
+
+        gomoku = ConnectN("gomoku", 15, 5)
+        # Build a state where to_move == -1 (White) is behind vs Black's strong central open-3
+        state = gomoku.initial_state()
+        for mv in ((7, 7), (0, 0), (7, 8), (0, 1), (7, 9)):
+            state = gomoku.apply_move(state, mv)
+        self.assertEqual(state.to_move, -1)
+        mir_state = State(tuple(-s for s in state.board), -state.to_move, state.last_move)
+        legal = gomoku.legal_moves(state)
+
+        # 1. Exact perspective invariance on heuristic Gumbel (tests root_val & v_mix directly)
+        bot_h = MCTSAgent(
+            gomoku,
+            c=1.5,
+            uct_variant="gumbel",
+            rollout_policy="heuristic",
+            gumbel_max_actions=8,
+            gumbel_scale=0.0,
+        )
+        dh_m1 = bot_h.select_move(state, legal, {"iterations": 24, "timeout_seconds": 15}, random.Random(11))
+        dh_p1 = bot_h.select_move(mir_state, legal, {"iterations": 24, "timeout_seconds": 15}, random.Random(11))
+        vh_m1 = {tuple(c["move"]) for c in dh_m1.metrics["candidates"]}
+        vh_p1 = {tuple(c["move"]) for c in dh_p1.metrics["candidates"]}
+        ph_m1 = {tuple(m): float(p) for m, p in dh_m1.metrics["policy_target"]}
+        ph_p1 = {tuple(m): float(p) for m, p in dh_p1.metrics["policy_target"]}
+        mh_m1 = sum(ph_m1.get(m, 0.0) for m in vh_m1)
+        mh_p1 = sum(ph_p1.get(m, 0.0) for m in vh_p1)
+        self.assertAlmostEqual(mh_m1, mh_p1, places=4)
+        self.assertGreater(mh_m1, 0.65)
+
+        # 2. Isolated fresh ResNet (independent of mutable live weights on disk)
+        with tempfile.TemporaryDirectory() as tmp:
+            pt = Path(tmp) / "fresh_gomoku.pt"
+            torch.manual_seed(77)
+            net = AlphaZeroResNet("gomoku")
+            torch.save({"model": net.state_dict(), "game": "gomoku"}, pt)
+
+            bot = MCTSAgent(
+                gomoku,
+                c=1.5,
+                uct_variant="gumbel",
+                rollout_policy="resnet",
+                weights_path=str(pt),
+                gumbel_max_actions=8,
+                gumbel_scale=0.0,
+            )
+            dec_m1 = bot.select_move(state, legal, {"iterations": 24, "timeout_seconds": 15}, random.Random(11))
+            dec_p1 = bot.select_move(mir_state, legal, {"iterations": 24, "timeout_seconds": 15}, random.Random(11))
+            vis_m1 = {tuple(c["move"]) for c in dec_m1.metrics["candidates"]}
+            vis_p1 = {tuple(c["move"]) for c in dec_p1.metrics["candidates"]}
+            pol_m1 = {tuple(m): float(p) for m, p in dec_m1.metrics["policy_target"]}
+            pol_p1 = {tuple(m): float(p) for m, p in dec_p1.metrics["policy_target"]}
+            mass_m1 = sum(pol_m1.get(m, 0.0) for m in vis_m1)
+            mass_p1 = sum(pol_p1.get(m, 0.0) for m in vis_p1)
+            self.assertLess(abs(mass_m1 - mass_p1), 0.05)
+            avg_vis_m1 = mass_m1 / max(1, len(vis_m1))
+            avg_unvis_m1 = (1.0 - mass_m1) / max(1, len(legal) - len(vis_m1))
+            self.assertGreater(avg_vis_m1, 5.0 * avg_unvis_m1)
+
+        # 3. Verify _pvs_candidates_to_policy concentrates >= 98.5% mass on top searched candidates
+        pvs_pol, _ = _pvs_candidates_to_policy(
+            "gomoku",
+            [{"move": (7, 6), "score": 8000}, {"move": (7, 10), "score": 500}],
+            legal,
+        )
+        pvs_map = {tuple(m): p for m, p in pvs_pol}
+        self.assertGreaterEqual(pvs_map[(7, 6)] + pvs_map[(7, 10)], 0.985)
+        self.assertGreater(pvs_map[(7, 6)], 0.95)
