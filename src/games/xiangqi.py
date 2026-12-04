@@ -273,19 +273,28 @@ class Xiangqi:
         board_list[to_idx] = captured_piece
         return not in_check
 
-    def _has_legal_move(self, board, player: int) -> bool:
-        gen_pos = self._find_general(board, player)
+    def _first_legal_move_on_list(self, board_list: list, player: int, gen_pos=None, currently_in_check=None):
         if gen_pos is None:
-            return False
-        currently_in_check = self.is_in_check(board, player, gen_pos=gen_pos)
-        board_list = list(board)
-        for idx, piece in enumerate(board):
+            gen_pos = self._find_general(board_list, player)
+            if gen_pos is None:
+                return None
+        if currently_in_check is None:
+            currently_in_check = self.is_in_check(board_list, player, gen_pos=gen_pos)
+        indices = range(89, -1, -1) if player == 1 else range(90)
+        for idx in indices:
+            piece = board_list[idx]
             if piece * player > 0:
                 r, c = divmod(idx, 9)
-                for move in self._pseudo_moves_for_piece(board, r, c, piece):
+                for move in self._pseudo_moves_for_piece(board_list, r, c, piece):
                     if self._is_legal_step(board_list, move, player, gen_pos, currently_in_check):
-                        return True
-        return False
+                        return move
+        return None
+
+    def _has_legal_move_on_list(self, board_list: list, player: int, gen_pos=None, currently_in_check=None) -> bool:
+        return self._first_legal_move_on_list(board_list, player, gen_pos, currently_in_check) is not None
+
+    def _has_legal_move(self, board, player: int) -> bool:
+        return self._has_legal_move_on_list(list(board), player)
 
     def _generate_legal_moves(self, board, player: int) -> list[StepMove]:
         gen_pos = self._find_general(board, player)

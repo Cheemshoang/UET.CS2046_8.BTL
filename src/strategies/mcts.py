@@ -74,7 +74,13 @@ class MCTSAgent:
         self.rollout_policy = rollout_policy
         self.uct_variant = uct_variant
         if max_rollout_steps is None:
-            self.max_rollout_steps = 60 if getattr(game, "name", "") == "xiangqi" else 225
+            game_name = getattr(game, "name", "")
+            if game_name == "xiangqi":
+                self.max_rollout_steps = 60
+            elif game_name == "gomoku" and rollout_policy == "heuristic":
+                self.max_rollout_steps = 36
+            else:
+                self.max_rollout_steps = 225
         else:
             self.max_rollout_steps = max_rollout_steps
         self.bias_weight = float(bias_weight)
