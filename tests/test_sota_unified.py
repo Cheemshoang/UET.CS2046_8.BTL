@@ -221,3 +221,25 @@ class UnifiedSotaTests(unittest.TestCase):
             self.assertEqual(rc_fresh, 0)
             fresh_state = json.loads((out_dir / "session_state.json").read_text(encoding="utf-8"))
             self.assertEqual(fresh_state["games"]["tic_tac_toe"]["generation"], 1)
+
+    def test_hof_unpruned_retention_and_custom_cap(self):
+        from scripts.train_league_rl import _prune_hof_directory
+
+        with tempfile.TemporaryDirectory() as tmp:
+            hof_dir = Path(tmp) / "hof"
+            hof_dir.mkdir(parents=True, exist_ok=True)
+            for gen in range(1, 41):
+                (hof_dir / f"resnet_gen_{gen:04d}.pt").write_bytes(b"r")
+                (hof_dir / f"nnue_gen_{gen:04d}.nnue").write_bytes(b"n")
+
+            # Default max_keep=0 preserves 100% of saved generations
+            _prune_hof_directory(hof_dir, max_keep=0)
+            self.assertEqual(len(list(hof_dir.glob("resnet_gen_*.pt"))), 40)
+            self.assertEqual(len(list(hof_dir.glob("nnue_gen_*.nnue"))), 40)
+
+            # Explicit positive cap trims oldest intermediate entries while keeping gen 1 and newest
+            _prune_hof_directory(hof_dir, max_keep=10)
+            self.assertEqual(len(list(hof_dir.glob("resnet_gen_*.pt"))), 10)
+            self.assertEqual(len(list(hof_dir.glob("nnue_gen_*.nnue"))), 10)
+            self.assertTrue((hof_dir / "resnet_gen_0001.pt").is_file())
+            self.assertTrue((hof_dir / "resnet_gen_0040.pt").is_file())

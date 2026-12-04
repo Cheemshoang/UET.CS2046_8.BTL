@@ -466,8 +466,10 @@ def _score_to_elo_delta(score_rate: float) -> float:
     return round(-400.0 * math.log10(1.0 / clipped - 1.0), 1)
 
 
-def _prune_hof_directory(hof_dir: Path, max_keep: int = 32):
-    """Bound Hall-of-Fame disk usage (<150MB) over 24h runs while retaining gen 1 and diverse recent checkpoints."""
+def _prune_hof_directory(hof_dir: Path, max_keep: int = 0):
+    """Optionally bound Hall-of-Fame checkpoint count; `max_keep <= 0` keeps 100% of saved generations."""
+    if max_keep is None or max_keep <= 0:
+        return
     res_files = sorted(hof_dir.glob("resnet_gen_*.pt"))
     if len(res_files) <= max_keep:
         return
@@ -504,6 +506,8 @@ class LeagueGameTrainer:
         warm_start: bool = True,
         seed: int = 42,
         restored_meta: dict | None = None,
+        hof_every: int = 5,
+        hof_max_keep: int = 0,
     ):
         self.game_name = game_name
         self.device = device
@@ -513,6 +517,8 @@ class LeagueGameTrainer:
         self.resume = resume
         self.warm_start = warm_start
         self.seed = seed
+        self.hof_every = max(1, int(hof_every))
+        self.hof_max_keep = int(hof_max_keep)
 
         self.game = create_game(_game_spec(game_name))
         game_seed = seed + {"tic_tac_toe": 101, "gomoku": 202, "xiangqi": 303}[game_name]
@@ -656,8 +662,13 @@ class LeagueGameTrainer:
 
         hof_res = sorted(self.hof_dir.glob("resnet_gen_*.pt"))
         hof_nnue = sorted(self.hof_dir.glob("nnue_gen_*.nnue"))
+        def _sample_hof(pool):
+            if len(pool) > 24 and self.rng.random() < 0.75:
+                return self.rng.choice(pool[-24:])
+            return self.rng.choice(pool)
+
         if hof_res and hof_nnue and self.rng.random() < 0.5:
-            hof_pick = self.rng.choice(hof_nnue)
+            hof_pick = _sample_hof(hof_nnue)
             opp_bot = MinimaxAgent(
                 self.game,
                 max_candidates=12 if self.game_name == "xiangqi" else 8,
@@ -669,7 +680,7 @@ class LeagueGameTrainer:
                 use_cpp=True,
             )
         elif hof_res:
-            hof_pick = self.rng.choice(hof_res)
+            hof_pick = _sample_hof(hof_res)
             opp_bot = MCTSAgent(self.game, c=1.5, rollout_policy="resnet", uct_variant="gumbel", weights_path=str(hof_pick))
         else:
             opp_bot = MCTSAgent(self.game, c=1.4, rollout_policy="heuristic", uct_variant="standard")
@@ -728,10 +739,10 @@ class LeagueGameTrainer:
         self.resnet_model.to(self.device)
         self.nnue_model.export(self.nnue_out)
 
-        if self.gen == 1 or self.gen % 5 == 0:
+        if self.gen == 1 or self.gen % self.hof_every == 0:
             _safe_copy2(self.resnet_out, self.hof_dir / f"resnet_gen_{self.gen:04d}.pt")
             _safe_copy2(self.nnue_out, self.hof_dir / f"nnue_gen_{self.gen:04d}.nnue")
-            _prune_hof_directory(self.hof_dir, max_keep=32)
+            _prune_hof_directory(self.hof_dir, max_keep=self.hof_max_keep)
 
         clear_resnet_cache()
         clear_nnue_cache()
@@ -956,7 +967,7 @@ def main(argv=None) -> int:
         dest="hours",
         type=float,
         default=None,
-        help="Dedicated 100%-GPU training hours per major game, stepped across milestones",
+        help="Dedicated 100%%-GPU training hours per major game, stepped across milestones",
     )
     parser.add_argument(
         "--milestones",
@@ -973,6 +984,8 @@ def main(argv=None) -> int:
     parser.add_argument("--output-dir", default="runs/league_rl", help="Directory for milestones, logs, and Elo tables")
     parser.add_argument("--weights-dir", default=None, help="Optional custom directory for active weights (default: src/neural/weights)")
     parser.add_argument("--gauntlet-games", type=int, default=2, help="Side-balanced games per anchor in live milestone Elo check")
+    parser.add_argument("--hof-every", type=int, default=5, help="Save generation checkpoint pair into hof/ every N generations (default: 5; set 1 or 2 for denser curves)")
+    parser.add_argument("--hof-max-keep", type=int, default=0, help="Max generation checkpoints kept per game in hof/ (default: 0 = keep ALL generations without pruning)")
     parser.add_argument("--skip-milestone-eval", action="store_true", help="Freeze milestone snapshots without running live Elo gauntlet")
     parser.add_argument("--resume", action="store_true", help="Resume from existing weights & session_state.json")
     parser.add_argument("--tabula-rasa", action="store_true", help="Disable Gen-1 tactical warm-start")
@@ -1032,6 +1045,8 @@ def main(argv=None) -> int:
             warm_start=not args.tabula_rasa,
             seed=args.seed,
             restored_meta=restored_games.get(g),
+            hof_every=args.hof_every,
+            hof_max_keep=args.hof_max_keep,
         )
 
     milestones_raw = _parse_milestones_arg(args.milestones, has_hours=(args.hours is not None))
