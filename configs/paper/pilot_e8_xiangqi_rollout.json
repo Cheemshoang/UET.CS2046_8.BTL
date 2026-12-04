@@ -1,0 +1,41 @@
+{
+  "game": {
+    "name": "xiangqi",
+    "max_halfmoves": 120
+  },
+  "players": [
+    {
+      "name": "Xiangqi MCTS Random",
+      "strategy": "src.strategies.mcts:MCTSAgent",
+      "params": {
+        "c": 1.4,
+        "uct_variant": "standard",
+        "rollout_policy": "random",
+        "max_rollout_steps": 8,
+        "bias_weight": 1.0
+      },
+      "budget": {
+        "iterations": 64,
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "name": "Xiangqi MCTS Heuristic",
+      "strategy": "src.strategies.mcts:MCTSAgent",
+      "params": {
+        "c": 1.4,
+        "uct_variant": "standard",
+        "rollout_policy": "heuristic",
+        "max_rollout_steps": 8,
+        "bias_weight": 1.0
+      },
+      "budget": {
+        "iterations": 64,
+        "timeout_seconds": 120
+      }
+    }
+  ],
+  "games": 2,
+  "seed": 920142,
+  "swap_sides": true
+}

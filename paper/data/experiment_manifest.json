@@ -1,0 +1,145 @@
+[
+  {
+    "dataset": "e12_gomoku",
+    "summary": "paper/data/experiments/e12_gomoku/summary.json",
+    "source_run": "runs/paper/e12-gomoku/20261130-151751-fff99268",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 100,
+    "cohorts": 2,
+    "technical_games": 0,
+    "wall_seconds": 1032.3763689,
+    "raw_sha256": "9b06d2031c45d2472005e7eab465a39305dfc491205b717bd134230302e92900"
+  },
+  {
+    "dataset": "e12_ttt",
+    "summary": "paper/data/experiments/e12_ttt/summary.json",
+    "source_run": "runs/paper/e12-ttt/20261130-151738-37734251",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 100,
+    "cohorts": 2,
+    "technical_games": 0,
+    "wall_seconds": 10.6200431,
+    "raw_sha256": "e9424fa414c9e9b97f1369a2294b9ad5ac523abff6be4150c03eff088d6219b9"
+  },
+  {
+    "dataset": "e1_gomoku",
+    "summary": "paper/data/experiments/e1_gomoku/summary.json",
+    "source_run": "runs/paper/e1-gomoku/20261130-111053-65619c22",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 55.215,
+    "raw_sha256": "f35dccdb430a7786e652c97064cad5e05850901dfbcfc18098a60ec0e90a991b"
+  },
+  {
+    "dataset": "e1_ttt",
+    "summary": "paper/data/experiments/e1_ttt/summary.json",
+    "source_run": "runs/paper/e1-ttt/20261130-110611-4534ffaf",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 281.975,
+    "raw_sha256": "bddd7bde306292c407ca2c00cacf107633fbe7b453bb4c67ef1d65a0f8cee614"
+  },
+  {
+    "dataset": "e2_ttt",
+    "summary": "paper/data/experiments/e2_ttt/summary.json",
+    "source_run": "runs/paper/e2/20261130-105805-5651d7eb",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 600,
+    "cohorts": 12,
+    "technical_games": 0,
+    "wall_seconds": 74.213,
+    "raw_sha256": "25eee8f93ced25a00e3c1a7ade3646f401e60210826af0ad59845615479ac6a4"
+  },
+  {
+    "dataset": "e3_gomoku",
+    "summary": "paper/data/experiments/e3_gomoku/summary.json",
+    "source_run": "runs/paper/e3/20261130-111208-87b8b315",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 600,
+    "cohorts": 12,
+    "technical_games": 0,
+    "wall_seconds": 1366.617,
+    "raw_sha256": "f7e473f2ec948f67931c4566b0779175a3ed73d9e85e8758ec9f4fceeb09263e"
+  },
+  {
+    "dataset": "e4_ttt",
+    "summary": "paper/data/experiments/e4_ttt/summary.json",
+    "source_run": "runs/paper/e4/20261130-110120-6f70b3f5",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 250,
+    "cohorts": 5,
+    "technical_games": 0,
+    "wall_seconds": 26.734,
+    "raw_sha256": "42436c4c59129308bb5d96c7d526087bc2e86a08a3bd1917b6296e02c69af09c"
+  },
+  {
+    "dataset": "e5_gomoku",
+    "summary": "paper/data/experiments/e5_gomoku/summary.json",
+    "source_run": "runs/paper/e5/20261130-113607-9b164745",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 250,
+    "cohorts": 5,
+    "technical_games": 0,
+    "wall_seconds": 26.493,
+    "raw_sha256": "a8c46ee7d5c52bdab9e9e7f6b51c5314323754f5e7b74ad45e3a4cdd10f551a0"
+  },
+  {
+    "dataset": "e5s_gomoku",
+    "summary": "paper/data/experiments/e5s_gomoku/summary.json",
+    "source_run": "runs/paper/e5s/20261130-114419-876fc1a2",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 250,
+    "cohorts": 5,
+    "technical_games": 0,
+    "wall_seconds": 266.4505922,
+    "raw_sha256": "2e879490d078d56b40e72bc53d79734097539f228c46cf19cc0d97dc473d7518"
+  },
+  {
+    "dataset": "e6_gomoku",
+    "summary": "paper/data/experiments/e6_gomoku/summary.json",
+    "source_run": "runs/paper/e6-gomoku/20261130-114857-497667b1",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 2564.6883223,
+    "raw_sha256": "37e3d2710683ef9c09913ef70552faf9b5a080687b3daf0533deeaf934031c52"
+  },
+  {
+    "dataset": "e6_ttt",
+    "summary": "paper/data/experiments/e6_ttt/summary.json",
+    "source_run": "runs/paper/e6-ttt/20261130-110147-a07048cf",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 4.302,
+    "raw_sha256": "5f9d5a0775650ef9304609a13fcad0976bd642e935e482c58485faad2fd7f9bf"
+  },
+  {
+    "dataset": "e7_xiangqi",
+    "summary": "paper/data/experiments/e7_xiangqi/summary.json",
+    "source_run": "runs/paper/e7-xiangqi/20261201-152720-483e4fe0",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 5598.1237813,
+    "raw_sha256": "6ce0c2e6af57d03afd9538b8f538add4400a9ff26ef3058f283876f575af6a47"
+  },
+  {
+    "dataset": "e8_xiangqi",
+    "summary": "paper/data/experiments/e8_xiangqi/summary.json",
+    "source_run": "runs/paper/e8-xiangqi/20261201-134442-43f860f0",
+    "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 5169.11144,
+    "raw_sha256": "71244122bfaabff5de5f93300ef96b2561d31e0ef2a5bcd999148ab9a55fad46"
+  }
+]

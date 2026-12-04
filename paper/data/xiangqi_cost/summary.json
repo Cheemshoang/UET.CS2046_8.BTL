@@ -1,0 +1,37 @@
+{
+  "models": [
+    {
+      "model": "alpha_beta_d3",
+      "positions": 3,
+      "repeats": 3,
+      "mean_median_ms": 19897.41363333451,
+      "min_position_median_ms": 17596.834399999352,
+      "max_position_median_ms": 21528.650300002482
+    },
+    {
+      "model": "random_i64_r8",
+      "positions": 3,
+      "repeats": 3,
+      "mean_median_ms": 149.73983333281163,
+      "min_position_median_ms": 133.80440000037197,
+      "max_position_median_ms": 161.57109999767272
+    },
+    {
+      "model": "heuristic_i64_r8",
+      "positions": 3,
+      "repeats": 3,
+      "mean_median_ms": 6791.34619999968,
+      "min_position_median_ms": 5783.056200001738,
+      "max_position_median_ms": 8329.626399994595
+    },
+    {
+      "model": "heuristic_i30_r60",
+      "positions": 3,
+      "repeats": 3,
+      "mean_median_ms": 19004.273833333475,
+      "min_position_median_ms": 16131.956299999729,
+      "max_position_median_ms": 21569.79280000087
+    }
+  ],
+  "raw_sha256": "35d577ae051828f3b9acf836341162b9c13eeab097e6e38a5dcccef61e842660"
+}

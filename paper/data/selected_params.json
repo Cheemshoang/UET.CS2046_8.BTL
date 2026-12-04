@@ -1,0 +1,20 @@
+{
+  "tic_tac_toe": {
+    "c": 0.5,
+    "iterations": 1000,
+    "rollout_policy": "random",
+    "tuning_dataset": "e2_ttt",
+    "source_run": "runs/paper/e2/20261130-105805-5651d7eb",
+    "selection_rule": "max score, min iterations, nearest c to 1.4, min c",
+    "tuning_score": 0.5
+  },
+  "gomoku": {
+    "c": 1.4,
+    "iterations": 100,
+    "rollout_policy": "random",
+    "tuning_dataset": "e3_gomoku",
+    "source_run": "runs/paper/e3/20261130-111208-87b8b315",
+    "selection_rule": "max score, min iterations, nearest c to 1.4, min c",
+    "tuning_score": 0.0
+  }
+}

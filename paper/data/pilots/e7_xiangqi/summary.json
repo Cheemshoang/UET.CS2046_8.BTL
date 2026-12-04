@@ -1,0 +1,158 @@
+{
+  "role": "pilot_excluded_from_main_cohorts",
+  "source_run": "runs/paper/pilot-e7-xiangqi/20261201-151319-09e02840",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-12-01T15:13:19.732458+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "src.strategies.mcts:MCTSAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 468.9867376,
+  "raw_sha256": "7fcfc1eefdb5784ddf7540cb7c5c38f3697c2c045150421a696d20dad7cec168",
+  "cohort": {
+    "config": {
+      "game": {
+        "name": "xiangqi",
+        "max_halfmoves": 120
+      },
+      "players": [
+        {
+          "name": "Xiangqi Alpha-Beta",
+          "strategy": "src.strategies.minimax:MinimaxAgent",
+          "params": {
+            "alpha_beta": true,
+            "move_ordering": true,
+            "iterative_deepening": false,
+            "use_tt": true,
+            "max_candidates": 16
+          },
+          "budget": {
+            "depth": 3,
+            "timeout_seconds": 120
+          }
+        },
+        {
+          "name": "Xiangqi MCTS Heuristic",
+          "strategy": "src.strategies.mcts:MCTSAgent",
+          "params": {
+            "c": 1.4,
+            "uct_variant": "standard",
+            "rollout_policy": "heuristic",
+            "max_rollout_steps": 8,
+            "bias_weight": 1.0
+          },
+          "budget": {
+            "iterations": 64,
+            "timeout_seconds": 120
+          }
+        }
+      ],
+      "games": 2,
+      "seed": 920042,
+      "swap_sides": true
+    },
+    "games": 2,
+    "technical_games": 0,
+    "mean_game_length": 37.5,
+    "players": [
+      {
+        "player": {
+          "name": "Xiangqi Alpha-Beta",
+          "strategy": "src.strategies.minimax:MinimaxAgent",
+          "params": {
+            "alpha_beta": true,
+            "move_ordering": true,
+            "iterative_deepening": false,
+            "use_tt": true,
+            "max_candidates": 16
+          },
+          "budget": {
+            "depth": 3,
+            "timeout_seconds": 120
+          }
+        },
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "first_games": 1,
+        "second_games": 1,
+        "technical_losses": 0,
+        "mcts_decisions": 0,
+        "root_revisit_decisions": 0,
+        "by_side": {
+          "first": {
+            "wins": 1,
+            "draws": 0,
+            "losses": 0
+          },
+          "second": {
+            "wins": 1,
+            "draws": 0,
+            "losses": 0
+          }
+        },
+        "normal_games": 2,
+        "win_rate": 1.0,
+        "loss_rate": 0.0,
+        "score_rate": 1.0,
+        "moves": 38,
+        "mean_think_ms": 10831.810526315789,
+        "median_think_ms": 10918.444,
+        "mean_nodes": 1077.6052631578948,
+        "mean_cutoffs": 195.42105263157896
+      },
+      {
+        "player": {
+          "name": "Xiangqi MCTS Heuristic",
+          "strategy": "src.strategies.mcts:MCTSAgent",
+          "params": {
+            "c": 1.4,
+            "uct_variant": "standard",
+            "rollout_policy": "heuristic",
+            "max_rollout_steps": 8,
+            "bias_weight": 1.0
+          },
+          "budget": {
+            "iterations": 64,
+            "timeout_seconds": 120
+          }
+        },
+        "wins": 0,
+        "draws": 0,
+        "losses": 2,
+        "first_games": 1,
+        "second_games": 1,
+        "technical_losses": 0,
+        "mcts_decisions": 37,
+        "root_revisit_decisions": 37,
+        "by_side": {
+          "first": {
+            "wins": 0,
+            "draws": 0,
+            "losses": 1
+          },
+          "second": {
+            "wins": 0,
+            "draws": 0,
+            "losses": 1
+          }
+        },
+        "normal_games": 2,
+        "win_rate": 0.0,
+        "loss_rate": 1.0,
+        "score_rate": 0.0,
+        "moves": 37,
+        "mean_think_ms": 4021.3342702702703,
+        "median_think_ms": 4099.579,
+        "mean_nodes": 65,
+        "mean_cutoffs": 0
+      }
+    ]
+  },
+  "source_commit": "ca8401b27033a72dda493281494a350d0575b493"
+}

@@ -1,0 +1,735 @@
+{
+  "dataset": "e5s_gomoku",
+  "source_run": "runs/paper/e5s/20261130-114419-876fc1a2",
+  "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-11-30T11:44:19.551153+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "src.strategies.mcts:MCTSAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 266.4505922,
+  "raw_sha256": "2e879490d078d56b40e72bc53d79734097539f228c46cf19cc0d97dc473d7518",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "MCTS Challenger (uct_variant=standard)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "seed": 10042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 10.26,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 50,
+          "draws": 0,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            },
+            "second": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 1.0,
+          "loss_rate": 0.0,
+          "score_rate": 1.0,
+          "moves": 269,
+          "mean_think_ms": 6.770721189591078,
+          "median_think_ms": 5.906,
+          "mean_nodes": 39.319702602230485,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "MCTS Challenger (uct_variant=standard)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 0,
+          "losses": 50,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 244,
+          "root_revisit_decisions": 244,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            },
+            "second": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 1.0,
+          "score_rate": 0.0,
+          "moves": 244,
+          "mean_think_ms": 701.4429057377049,
+          "median_think_ms": 691.433,
+          "mean_nodes": 1001,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "MCTS Challenger (uct_variant=no_sqrt)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "no_sqrt",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "seed": 10042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 10.9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 50,
+          "draws": 0,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            },
+            "second": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 1.0,
+          "loss_rate": 0.0,
+          "score_rate": 1.0,
+          "moves": 285,
+          "mean_think_ms": 6.895838596491228,
+          "median_think_ms": 6.833,
+          "mean_nodes": 40.56140350877193,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "MCTS Challenger (uct_variant=no_sqrt)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "no_sqrt",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 0,
+          "losses": 50,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 260,
+          "root_revisit_decisions": 260,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            },
+            "second": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 1.0,
+          "score_rate": 0.0,
+          "moves": 260,
+          "mean_think_ms": 687.5890576923077,
+          "median_think_ms": 673.3645,
+          "mean_nodes": 1001,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "MCTS Challenger (uct_variant=no_log)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "no_log",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "seed": 10042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9.9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 50,
+          "draws": 0,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            },
+            "second": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 1.0,
+          "loss_rate": 0.0,
+          "score_rate": 1.0,
+          "moves": 260,
+          "mean_think_ms": 7.882242307692308,
+          "median_think_ms": 6.3765,
+          "mean_nodes": 38.85769230769231,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "MCTS Challenger (uct_variant=no_log)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "no_log",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 0,
+          "losses": 50,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 235,
+          "root_revisit_decisions": 235,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            },
+            "second": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 1.0,
+          "score_rate": 0.0,
+          "moves": 235,
+          "mean_think_ms": 933.6829787234043,
+          "median_think_ms": 858.283,
+          "mean_nodes": 1001,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "MCTS Challenger (uct_variant=ucb1_tuned)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "ucb1_tuned",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "seed": 10042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9.9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 50,
+          "draws": 0,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            },
+            "second": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 1.0,
+          "loss_rate": 0.0,
+          "score_rate": 1.0,
+          "moves": 260,
+          "mean_think_ms": 8.028576923076923,
+          "median_think_ms": 7.393,
+          "mean_nodes": 38.90769230769231,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "MCTS Challenger (uct_variant=ucb1_tuned)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "ucb1_tuned",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 0,
+          "losses": 50,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 235,
+          "root_revisit_decisions": 235,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            },
+            "second": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 1.0,
+          "score_rate": 0.0,
+          "moves": 235,
+          "mean_think_ms": 1063.063259574468,
+          "median_think_ms": 1103.173,
+          "mean_nodes": 1001,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "MCTS Challenger (uct_variant=progressive_bias)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "progressive_bias",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "seed": 10042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 10.5,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 50,
+          "draws": 0,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            },
+            "second": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 1.0,
+          "loss_rate": 0.0,
+          "score_rate": 1.0,
+          "moves": 275,
+          "mean_think_ms": 7.129498181818182,
+          "median_think_ms": 6.388,
+          "mean_nodes": 40.058181818181815,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "MCTS Challenger (uct_variant=progressive_bias)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "progressive_bias",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 0,
+          "losses": 50,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 250,
+          "root_revisit_decisions": 250,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            },
+            "second": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 1.0,
+          "score_rate": 0.0,
+          "moves": 250,
+          "mean_think_ms": 805.53114,
+          "median_think_ms": 798.394,
+          "mean_nodes": 1001,
+          "mean_cutoffs": 0
+        }
+      ]
+    }
+  ]
+}

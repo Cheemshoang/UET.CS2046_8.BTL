@@ -1,0 +1,42 @@
+{
+  "game": {
+    "name": "gomoku",
+    "size": 15,
+    "connect": 5
+  },
+  "players": [
+    {
+      "name": "MCTS Random",
+      "strategy": "src.strategies.mcts:MCTSAgent",
+      "params": {
+        "c": 1.4,
+        "uct_variant": "standard",
+        "rollout_policy": "random",
+        "max_rollout_steps": 225,
+        "bias_weight": 1.0
+      },
+      "budget": {
+        "iterations": 300,
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "name": "MCTS Heuristic",
+      "strategy": "src.strategies.mcts:MCTSAgent",
+      "params": {
+        "c": 1.4,
+        "uct_variant": "standard",
+        "rollout_policy": "heuristic",
+        "max_rollout_steps": 225,
+        "bias_weight": 1.0
+      },
+      "budget": {
+        "iterations": 300,
+        "timeout_seconds": 120
+      }
+    }
+  ],
+  "seed": 900042,
+  "games": 2,
+  "swap_sides": true
+}

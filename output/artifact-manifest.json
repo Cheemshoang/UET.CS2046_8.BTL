@@ -1,0 +1,26 @@
+{
+  "engine_commit": "ca8401b27033a72dda493281494a350d0575b493",
+  "match_counts": {
+    "main": 2450,
+    "preliminary": 50,
+    "cohorts": 49,
+    "datasets": 13
+  },
+  "files": [
+    {
+      "path": "paper/main.pdf",
+      "bytes": 328591,
+      "sha256": "d152024aaa13575e2c6b4b76c468f72ae49bfd8ca1c41d837be8eef42f56cf68"
+    },
+    {
+      "path": "output/paper-source.zip",
+      "bytes": 148941,
+      "sha256": "edb6626390932ed23ff13443e99b1c68a847cbf96dfc039fbe74fab7d6b2af40"
+    },
+    {
+      "path": "output/paper-data.zip",
+      "bytes": 12040546,
+      "sha256": "071ee7b1a4312ce9ede804bb0b6cb62308f1f89758d5a94eb7e7dedc7d5ce10d"
+    }
+  ]
+}

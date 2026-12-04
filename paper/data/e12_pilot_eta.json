@@ -1,0 +1,12 @@
+{
+  "pilot_run": "runs/paper/pilot-e12-gomoku/20261130-151601-8852cb27",
+  "pilot_games": 4,
+  "pilot_wall_seconds": 77.6009614,
+  "summed_thinking_seconds": 92.480752,
+  "main_games": 100,
+  "main_jobs": 4,
+  "thinking_based_estimate_seconds": 578.0047,
+  "conservative_estimate_seconds": 1156.0094,
+  "wall_limit_seconds": 3600,
+  "note": "Pilot uses two games per rollout, independent seeds; forecast only, not a guaranteed duration."
+}

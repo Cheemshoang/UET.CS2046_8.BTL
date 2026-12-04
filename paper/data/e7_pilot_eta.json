@@ -1,0 +1,16 @@
+{
+  "source_run": "runs/paper/pilot-e7-xiangqi/20261201-151319-09e02840",
+  "pilot_games": 2,
+  "pilot_wall_seconds": 468.98673759999656,
+  "sum_elapsed_seconds": 560.485751,
+  "main_games": 50,
+  "main_jobs": 4,
+  "base_estimate_seconds": 3503.03594375,
+  "conservative_estimate_seconds": 5254.553915625,
+  "experiment_stop_utc": "2026-12-01T22:15:00+00:00",
+  "available_seconds": 24532,
+  "main_limit_seconds": 24459,
+  "selection_rule": "Both complete side-swapped pilots; elapsed-based ETA x1.5; no tuning by game outcome. Reserve >=45 minutes before 06:00 local.",
+  "main_limit_rule": "Use the remaining authorized measurement window, ending 22:15 UTC / 05:15 local; reserve 45 minutes for final QA.",
+  "main_run": "runs/paper/e7-xiangqi/20261201-152720-483e4fe0"
+}
