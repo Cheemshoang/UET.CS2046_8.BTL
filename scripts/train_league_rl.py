@@ -239,6 +239,9 @@ def play_league_episode(
     max_plies = 9 if game.name == "tic_tac_toe" else (70 if game.name == "gomoku" else 90)
     swap = rng.random() < 0.5
 
+    eff_pvs_depth = pvs_depth if game.name == "tic_tac_toe" else (min(4, pvs_depth + 1) if mode == "pvs_selfplay" else pvs_depth)
+    eff_explore_plies = min(max_plies, explore_plies + 2) if mode == "pvs_selfplay" else explore_plies
+
     while game.outcome(state) is None and ply < max_plies:
         legal = game.legal_moves(state)
         if not legal:
@@ -247,6 +250,9 @@ def play_league_episode(
         if mode == "az_selfplay":
             active_bot = az_bot
             is_mcts = True
+        elif mode == "pvs_selfplay":
+            active_bot = pvs_bot
+            is_mcts = False
         elif mode == "cross_duel":
             use_az = (state.to_move == 1) ^ swap
             active_bot = az_bot if use_az else pvs_bot
@@ -268,12 +274,13 @@ def play_league_episode(
             best_c = max(dec.metrics["candidates"], key=lambda c: c["visits"])
             search_v = 2.0 * float(best_c["score"]) - 1.0
         else:
-            dec = active_bot.select_move(state, legal, {"depth": pvs_depth, "timeout_seconds": 30}, rng)
+            dec = active_bot.select_move(state, legal, {"depth": eff_pvs_depth, "timeout_seconds": 30}, rng)
             pol_pairs, search_v = _pvs_candidates_to_policy(game.name, dec.metrics["candidates"], legal)
 
         chosen_move = dec.move
-        if ply < explore_plies and len(pol_pairs) > 1:
-            if rng.random() < 0.15:
+        if ply < eff_explore_plies and len(pol_pairs) > 1:
+            rand_prob = 0.20 if (mode == "pvs_selfplay" and ply < 2) else 0.15
+            if rng.random() < rand_prob:
                 chosen_move = rng.choice(legal)
             else:
                 moves_only = [m for m, _ in pol_pairs]
@@ -591,6 +598,11 @@ class LeagueGameTrainer:
         self.last_pvs_score = float(meta.get("last_pvs_score", 0.5))
 
         self.csv_path = self.ckpt_dir / "rl_history.csv"
+        if not resume and self.csv_path.is_file():
+            try:
+                self.csv_path.unlink()
+            except OSError:
+                pass
         self._write_header = not (resume and self.csv_path.is_file())
 
     def set_lr_progress(self, progress: float):
@@ -642,9 +654,22 @@ class LeagueGameTrainer:
             use_cpp=True,
         )
 
-        hof_files = sorted(self.hof_dir.glob("resnet_gen_*.pt"))
-        if hof_files:
-            hof_pick = self.rng.choice(hof_files)
+        hof_res = sorted(self.hof_dir.glob("resnet_gen_*.pt"))
+        hof_nnue = sorted(self.hof_dir.glob("nnue_gen_*.nnue"))
+        if hof_res and hof_nnue and self.rng.random() < 0.5:
+            hof_pick = self.rng.choice(hof_nnue)
+            opp_bot = MinimaxAgent(
+                self.game,
+                max_candidates=12 if self.game_name == "xiangqi" else 8,
+                alpha_beta=True,
+                pvs=True,
+                quiescence=True,
+                eval_mode="nnue",
+                nnue_weights=str(hof_pick),
+                use_cpp=True,
+            )
+        elif hof_res:
+            hof_pick = self.rng.choice(hof_res)
             opp_bot = MCTSAgent(self.game, c=1.5, rollout_policy="resnet", uct_variant="gumbel", weights_path=str(hof_pick))
         else:
             opp_bot = MCTSAgent(self.game, c=1.4, rollout_policy="heuristic", uct_variant="standard")
@@ -652,8 +677,10 @@ class LeagueGameTrainer:
         new_positions = 0
         for g_idx in range(self.games_per_gen):
             r_pick = g_idx % 10
-            if r_pick < 5:
+            if r_pick < 4:
                 mode = "az_selfplay"
+            elif r_pick < 6:
+                mode = "pvs_selfplay"
             elif r_pick < 8:
                 mode = "cross_duel"
             else:
@@ -954,6 +981,23 @@ def main(argv=None) -> int:
 
     games = ["tic_tac_toe", "gomoku", "xiangqi"] if args.game == "all" else [args.game]
     output_dir = Path(args.output_dir)
+    if not args.resume and output_dir.exists():
+        cleaned_any = False
+        for sub_dir in ("checkpoints", "milestones"):
+            p_sub = output_dir / sub_dir
+            if p_sub.exists():
+                shutil.rmtree(p_sub, ignore_errors=True)
+                cleaned_any = True
+        for stale_file in ("session_state.json", "milestones_summary.csv", "milestones_table.md", "cross_milestone_elo.md"):
+            p_f = output_dir / stale_file
+            if p_f.is_file():
+                try:
+                    p_f.unlink()
+                    cleaned_any = True
+                except OSError:
+                    pass
+        if cleaned_any:
+            print(f"[Reset] Starting fresh session (cleared previous artifacts in {output_dir.resolve()})", flush=True)
     output_dir.mkdir(parents=True, exist_ok=True)
     weights_dir = Path(args.weights_dir) if args.weights_dir is not None else None
     state_path = output_dir / "session_state.json"

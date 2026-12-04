@@ -196,3 +196,28 @@ class UnifiedSotaTests(unittest.TestCase):
             cross_md = out_dir / "cross_milestone_elo.md"
             self.assertTrue(cross_md.is_file() and cross_md.stat().st_size > 0)
             self.assertIn("Bradley-Terry", cross_md.read_text(encoding="utf-8"))
+
+            # Verify pvs_selfplay episode mode & clean fresh-start reset (without --resume)
+            ttt = ConnectN("tic_tac_toe", 3, 3)
+            az_b = MCTSAgent(ttt, c=1.5, uct_variant="gumbel", rollout_policy="resnet", weights_path=str(w_dir / "resnet_ttt.pt"))
+            pvs_b = MinimaxAgent(ttt, alpha_beta=True, pvs=True, quiescence=True, eval_mode="nnue", nnue_weights=str(w_dir / "nnue_ttt.nnue"), use_cpp=True)
+            traj, out_p1 = train_league_rl.play_league_episode(
+                ttt, "pvs_selfplay", az_b, pvs_b, az_b, az_iters=16, pvs_depth=9, explore_plies=4, rng=random.Random(7)
+            )
+            self.assertGreater(len(traj), 0)
+            self.assertIn(out_p1, (-1, 0, 1))
+
+            rc_fresh = train_league_rl.main([
+                "--game", "tic_tac_toe",
+                "--generations", "1",
+                "--games-per-gen", "6",
+                "--epochs", "1",
+                "--milestones", "0,0.00001",
+                "--skip-milestone-eval",
+                "--output-dir", str(out_dir),
+                "--weights-dir", str(w_dir),
+                "--seed", "456",
+            ])
+            self.assertEqual(rc_fresh, 0)
+            fresh_state = json.loads((out_dir / "session_state.json").read_text(encoding="utf-8"))
+            self.assertEqual(fresh_state["games"]["tic_tac_toe"]["generation"], 1)
