@@ -23,6 +23,7 @@ import csv
 from datetime import datetime, timezone
 import json
 import math
+import os
 from pathlib import Path
 import random
 import shutil
@@ -65,6 +66,73 @@ from src.strategies.mcts import MCTSAgent
 from src.strategies.minimax import MinimaxAgent
 
 DEFAULT_24H_MILESTONES = "0,0.5,1,2,3,6,12,24"
+
+
+def _atomic_replace_with_retry(tmp_path: Path, dst_path: Path, retries: int = 6):
+    last_err = None
+    for attempt in range(retries):
+        try:
+            os.replace(tmp_path, dst_path)
+            return
+        except (OSError, PermissionError) as exc:
+            last_err = exc
+            time.sleep(0.05 * (2 ** attempt))
+    if last_err is not None:
+        raise last_err
+
+
+def _atomic_torch_save(payload, target: Path, retries: int = 6):
+    dst = Path(target)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        torch.save(payload, tmp)
+        _atomic_replace_with_retry(tmp, dst, retries=retries)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
+def _atomic_write_text(target: Path, content: str, retries: int = 6):
+    dst = Path(target)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        tmp.write_text(content, encoding="utf-8")
+        _atomic_replace_with_retry(tmp, dst, retries=retries)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
+def _safe_copy2(src: Path, dst: Path, retries: int = 6):
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        last_err = None
+        for attempt in range(retries):
+            try:
+                shutil.copy2(src, tmp)
+                _atomic_replace_with_retry(tmp, dst, retries=retries)
+                return
+            except (OSError, PermissionError) as exc:
+                last_err = exc
+                time.sleep(0.05 * (2 ** attempt))
+        if last_err is not None:
+            raise last_err
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 def _game_spec(name: str) -> dict:
@@ -462,6 +530,9 @@ class LeagueGameTrainer:
         if resume and self.resnet_out.is_file():
             ck = torch.load(self.resnet_out, map_location=device, weights_only=True)
             self.resnet_model.load_state_dict(ck["model"] if isinstance(ck, dict) and "model" in ck else ck)
+        else:
+            _atomic_torch_save({"model": self.resnet_model.cpu().state_dict(), "game": game_name, "generation": 0}, self.resnet_out)
+            self.resnet_model.to(device)
 
         if resume and self.nnue_out.is_file():
             nnue_ev = NNUEEvaluator.load(game_name, self.nnue_out)
@@ -504,10 +575,7 @@ class LeagueGameTrainer:
         )
         self.base_mm_budget = {"depth": 9 if game_name == "tic_tac_toe" else 2, "timeout_seconds": 20}
 
-        # Export initial weights so actors & 0h milestone snapshot can read them immediately
-        torch.save({"model": self.resnet_model.cpu().state_dict(), "game": game_name, "generation": 0}, self.resnet_out)
-        self.resnet_model.to(device)
-        self.nnue_model.export(self.nnue_out)
+        # Refresh caches after initial weight setup (no redundant double-write)
         clear_resnet_cache()
         clear_nnue_cache()
         reload_cpp_lib()
@@ -628,14 +696,14 @@ class LeagueGameTrainer:
         self.last_p_loss = p_loss
         self.last_n_loss = n_loss
 
-        # Export updated FP32 portable checkpoints and refresh caches
-        torch.save({"model": self.resnet_model.cpu().state_dict(), "game": self.game_name, "generation": self.gen}, self.resnet_out)
+        # Export updated FP32 portable checkpoints atomically and refresh caches
+        _atomic_torch_save({"model": self.resnet_model.cpu().state_dict(), "game": self.game_name, "generation": self.gen}, self.resnet_out)
         self.resnet_model.to(self.device)
         self.nnue_model.export(self.nnue_out)
 
         if self.gen == 1 or self.gen % 5 == 0:
-            shutil.copy2(self.resnet_out, self.hof_dir / f"resnet_gen_{self.gen:04d}.pt")
-            shutil.copy2(self.nnue_out, self.hof_dir / f"nnue_gen_{self.gen:04d}.nnue")
+            _safe_copy2(self.resnet_out, self.hof_dir / f"resnet_gen_{self.gen:04d}.pt")
+            _safe_copy2(self.nnue_out, self.hof_dir / f"nnue_gen_{self.gen:04d}.nnue")
             _prune_hof_directory(self.hof_dir, max_keep=32)
 
         clear_resnet_cache()
@@ -753,16 +821,16 @@ def freeze_game_milestone_snapshot(
 
     milestone_dir.mkdir(parents=True, exist_ok=True)
     if trainer.resnet_out.is_file():
-        shutil.copy2(trainer.resnet_out, r_dst)
+        _safe_copy2(trainer.resnet_out, r_dst)
     if trainer.nnue_out.is_file():
-        shutil.copy2(trainer.nnue_out, n_dst)
+        _safe_copy2(trainer.nnue_out, n_dst)
 
     meta.setdefault("games", {})[g_name] = trainer.snapshot_metadata()
     meta["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
     meta["files"] = sorted(
-        p.name for p in milestone_dir.iterdir() if p.is_file() and p.name != "milestone_meta.json"
+        p.name for p in milestone_dir.iterdir() if p.is_file() and p.name != "milestone_meta.json" and not p.name.endswith(".tmp")
     )
-    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(meta_path, json.dumps(meta, indent=2, ensure_ascii=False))
     print(
         f"\n>>> [Milestone {tag} | {g_name}] Froze dedicated {trainer.game_train_seconds/3600.0:.3f}h snapshot -> {milestone_dir}",
         flush=True,
@@ -802,7 +870,7 @@ def _save_session_state(
         "games": {g: t.snapshot_metadata() for g, t in trainers.items()},
     }
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(state_path, json.dumps(payload, indent=2, ensure_ascii=False))
 
 
 def run_training_for_game(
@@ -1016,45 +1084,72 @@ def main(argv=None) -> int:
             for g in games:
                 trigger_game_milestone(g, m)
 
-    ttt_cap_logged = False
     if args.hours is not None:
-        max_major_hours = max(sec / 3600.0 for sec in game_target_sec.values())
-        stage_hours_list = sorted(set([m for m in active_milestones if m > 1e-12] + [round(max_major_hours, 6)]))
+        has_ttt_phase = ("tic_tac_toe" in games) and (len(games) > 1)
+        major_games = [g for g in games if not (has_ttt_phase and g == "tic_tac_toe")]
 
-        for stage_h in stage_hours_list:
-            stage_sec = stage_h * 3600.0
-            print(f"\n--- [Stage -> {format_milestone_tag(stage_h)} dedicated GPU/game] ---", flush=True)
-            for g in games:
-                t = trainers[g]
-                eff_target = min(stage_sec, game_target_sec[g])
-                while t.game_train_seconds < eff_target - 1e-6:
-                    t.set_lr_progress(t.game_train_seconds / max(1.0, game_target_sec[g]))
-                    res = t.run_one_generation(periodic_arena_every=5, cumulative_train_sec=cumulative_train_sec)
+        # Phase 1: Finish 3x3 Tic-Tac-Toe upfront (e.g. 15m dedicated budget), then free buffers
+        if has_ttt_phase:
+            ttt = trainers["tic_tac_toe"]
+            ttt_target = game_target_sec["tic_tac_toe"]
+            if ttt.game_train_seconds < ttt_target - 1e-6:
+                print(
+                    f"\n=== [Phase 1/2] Running tic_tac_toe upfront for {ttt_target/60.0:.1f}m dedicated budget ===",
+                    flush=True,
+                )
+                while ttt.game_train_seconds < ttt_target - 1e-6:
+                    ttt.set_lr_progress(ttt.game_train_seconds / max(1.0, ttt_target))
+                    res = ttt.run_one_generation(periodic_arena_every=5, cumulative_train_sec=cumulative_train_sec)
                     cumulative_train_sec += res["gen_sec"]
                     _save_session_state(state_path, cumulative_train_sec, completed_game_milestones, eval_rows, trainers)
 
-                    g_hours = t.game_train_seconds / 3600.0
+                    t_hours = ttt.game_train_seconds / 3600.0
                     for m in active_milestones:
-                        if 1e-12 < m <= stage_h + 1e-9 and g_hours >= m - 1e-9:
-                            trigger_game_milestone(g, m)
+                        if 1e-12 < m <= (ttt_target / 3600.0) + 1e-9 and t_hours >= m - 1e-9:
+                            trigger_game_milestone("tic_tac_toe", m)
+            print(
+                f">>> [Phase 1/2 Complete] tic_tac_toe finished ({ttt.game_train_seconds/60.0:.1f}m, Gen {ttt.gen}) — "
+                f"freeing TTT buffers and switching to {major_games}.\n",
+                flush=True,
+            )
+            ttt.az_buffer.clear()
+            ttt.nnue_buffer.clear()
 
-                # Once 3x3 Tic-Tac-Toe completes its capped budget, bundle converged weights into each stage milestone
-                if len(games) > 1 and g == "tic_tac_toe" and t.game_train_seconds >= game_target_sec[g] - 1e-6:
-                    if not ttt_cap_logged:
-                        print(
-                            f"\n>>> [Scheduler] tic_tac_toe completed {args.ttt_cap_minutes:.1f}m dedicated budget "
-                            f"(Gen {t.gen}) — reusing converged snapshot for subsequent stages.\n",
-                            flush=True,
-                        )
-                        ttt_cap_logged = True
+        # Phase 2: Alternate milestone-by-milestone across major games (e.g. gomoku -> xiangqi -> gomoku -> xiangqi)
+        if major_games:
+            max_major_hours = max(game_target_sec[g] / 3600.0 for g in major_games)
+            stage_hours_list = sorted(set([m for m in active_milestones if m > 1e-12] + [round(max_major_hours, 6)]))
+            print(
+                f"=== [Phase 2/2] Alternating milestone-by-milestone across {major_games}: "
+                f"{[format_milestone_tag(s) for s in stage_hours_list]} ===",
+                flush=True,
+            )
+
+            for stage_h in stage_hours_list:
+                stage_sec = stage_h * 3600.0
+                print(f"\n--- [Phase 2 Stage -> {format_milestone_tag(stage_h)} dedicated GPU/game] ---", flush=True)
+                if has_ttt_phase:
                     for m in active_milestones:
                         if 1e-12 < m <= stage_h + 1e-9:
-                            trigger_game_milestone(g, m)
+                            trigger_game_milestone("tic_tac_toe", m)
 
-                # Guarantee stage milestone is triggered when game finishes its dedicated stage target
-                if any(abs(m - stage_h) <= 1e-6 for m in active_milestones):
-                    if t.game_train_seconds >= eff_target - 1e-6:
-                        trigger_game_milestone(g, stage_h)
+                for g in major_games:
+                    t = trainers[g]
+                    eff_target = min(stage_sec, game_target_sec[g])
+                    while t.game_train_seconds < eff_target - 1e-6:
+                        t.set_lr_progress(t.game_train_seconds / max(1.0, game_target_sec[g]))
+                        res = t.run_one_generation(periodic_arena_every=5, cumulative_train_sec=cumulative_train_sec)
+                        cumulative_train_sec += res["gen_sec"]
+                        _save_session_state(state_path, cumulative_train_sec, completed_game_milestones, eval_rows, trainers)
+
+                        g_hours = t.game_train_seconds / 3600.0
+                        for m in active_milestones:
+                            if 1e-12 < m <= stage_h + 1e-9 and g_hours >= m - 1e-9:
+                                trigger_game_milestone(g, m)
+
+                    if any(abs(m - stage_h) <= 1e-6 for m in active_milestones):
+                        if t.game_train_seconds >= eff_target - 1e-6:
+                            trigger_game_milestone(g, stage_h)
     else:
         start_gens = {g: t.gen for g, t in trainers.items()}
         while not all((trainers[g].gen - start_gens[g]) >= args.generations for g in games):

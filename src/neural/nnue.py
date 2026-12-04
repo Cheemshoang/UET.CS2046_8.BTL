@@ -8,9 +8,11 @@ and the C++17 native search engine (`cpp/engine.cpp`).
 from array import array
 from functools import lru_cache
 import math
+import os
 from pathlib import Path
 import random
 import struct
+import time
 
 WEIGHTS_DIR = Path(__file__).resolve().parent / "weights"
 
@@ -23,6 +25,37 @@ NNUE_SPECS = {
 
 MAGIC = b"NNUE"
 VERSION = 1
+
+
+def atomic_write_bytes(target: Path | str, data: bytes, retries: int = 6) -> Path:
+    """Atomically write binary payload via unique `.tmp` sibling + `os.replace` with Windows lock retry."""
+    dst = Path(target)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        with tmp.open("wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        last_err = None
+        for attempt in range(retries):
+            try:
+                os.replace(tmp, dst)
+                return dst
+            except (OSError, PermissionError) as exc:
+                last_err = exc
+                time.sleep(0.05 * (2 ** attempt))
+        # Final fallback direct write after backoff if replace still contended
+        with dst.open("wb") as f:
+            f.write(data)
+            f.flush()
+        return dst
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 def default_nnue_path(game_name: str) -> Path:
@@ -236,22 +269,21 @@ class NNUEEvaluator:
 
     def save(self, path: Path | str | None = None) -> Path:
         target = Path(path) if path is not None else default_nnue_path(self.game_name)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("wb") as f:
-            f.write(struct.pack("<4s4i", MAGIC, VERSION, self.num_features, self.h1, self.num_buckets))
-            w1_arr = self.w1 if isinstance(self.w1, array) and self.w1.typecode == "f" else array("f", self.w1)
-            f.write(w1_arr.tobytes())
-            f.write(array("f", self.b1).tobytes())
-            for head in self.heads:
-                w2_flat = [v for row in head["w2"] for v in row]
-                w3_flat = [v for row in head["w3"] for v in row]
-                f.write(array("f", w2_flat).tobytes())
-                f.write(array("f", head["b2"]).tobytes())
-                f.write(array("f", w3_flat).tobytes())
-                f.write(array("f", head["b3"]).tobytes())
-                f.write(array("f", head["w4"]).tobytes())
-                f.write(struct.pack("<f", float(head["b4"])))
-        return target
+        buf = bytearray()
+        buf += struct.pack("<4s4i", MAGIC, VERSION, self.num_features, self.h1, self.num_buckets)
+        w1_arr = self.w1 if isinstance(self.w1, array) and self.w1.typecode == "f" else array("f", self.w1)
+        buf += w1_arr.tobytes()
+        buf += array("f", self.b1).tobytes()
+        for head in self.heads:
+            w2_flat = [v for row in head["w2"] for v in row]
+            w3_flat = [v for row in head["w3"] for v in row]
+            buf += array("f", w2_flat).tobytes()
+            buf += array("f", head["b2"]).tobytes()
+            buf += array("f", w3_flat).tobytes()
+            buf += array("f", head["b3"]).tobytes()
+            buf += array("f", head["w4"]).tobytes()
+            buf += struct.pack("<f", float(head["b4"]))
+        return atomic_write_bytes(target, bytes(buf))
 
     @classmethod
     def load(cls, game_name: str, path: Path | str | None = None) -> "NNUEEvaluator":

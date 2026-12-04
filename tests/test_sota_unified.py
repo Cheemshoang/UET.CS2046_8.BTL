@@ -39,10 +39,11 @@ class UnifiedSotaTests(unittest.TestCase):
                 self.assertIsNotNone(v_cpp)
                 self.assertAlmostEqual(v_py, v_cpp, places=5)
 
-                # Torch round-trip export preserves value
+                # Torch round-trip export preserves value and survives rapid consecutive overwrites on Windows
                 t_model = TorchNNUE.from_evaluator(reloaded)
                 path2 = Path(tmp) / f"{game.name}_rt.nnue"
-                t_model.export(path2)
+                for _ in range(10):
+                    t_model.export(path2)
                 self.assertAlmostEqual(v_py, NNUEEvaluator.load(game.name, path2).evaluate(state), places=5)
 
     def test_quiescence_avoids_horizon_rook_sacrifice_on_xiangqi(self):

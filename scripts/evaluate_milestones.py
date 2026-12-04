@@ -15,8 +15,10 @@ Usage:
 
 import argparse
 import csv
+import io
 import json
 import math
+import os
 from pathlib import Path
 import random
 import sys
@@ -519,8 +521,32 @@ def evaluate_single_milestone_gauntlet(
     return {"milestone": tag, "rows": rows, "rows_by_game": rows_by_game}
 
 
+def _atomic_write_text(target: Path, content: str, retries: int = 6):
+    dst = Path(target)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        tmp.write_text(content, encoding="utf-8")
+        last_err = None
+        for attempt in range(retries):
+            try:
+                os.replace(tmp, dst)
+                return
+            except (OSError, PermissionError) as exc:
+                last_err = exc
+                time.sleep(0.05 * (2 ** attempt))
+        if last_err is not None:
+            raise last_err
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
 def write_milestone_reports(summary_rows: list[dict], out_dir: Path) -> tuple[Path, Path]:
-    """Export `milestones_summary.csv` and publication-ready `milestones_table.md`."""
+    """Export `milestones_summary.csv` and publication-ready `milestones_table.md` atomically."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -534,11 +560,12 @@ def write_milestone_reports(summary_rows: list[dict], out_dir: Path) -> tuple[Pa
     )
 
     csv_path = out_dir / "milestones_summary.csv"
-    with csv_path.open("w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
-        writer.writeheader()
-        for r in ordered:
-            writer.writerow({k: r.get(k, "") for k in CSV_FIELDS})
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=CSV_FIELDS, lineterminator="\n")
+    writer.writeheader()
+    for r in ordered:
+        writer.writerow({k: r.get(k, "") for k in CSV_FIELDS})
+    _atomic_write_text(csv_path, buf.getvalue())
 
     md_lines = [
         "# League Self-Play RL — Milestone Progression & Elo Summary",
@@ -621,7 +648,7 @@ def write_milestone_reports(summary_rows: list[dict], out_dir: Path) -> tuple[Pa
         md_lines.append("")
 
     md_path = out_dir / "milestones_table.md"
-    md_path.write_text("\n".join(md_lines), encoding="utf-8")
+    _atomic_write_text(md_path, "\n".join(md_lines))
     return csv_path, md_path
 
 
@@ -810,7 +837,7 @@ def run_cross_milestone_tournament(
 
     write_milestone_reports(summary_rows, out_dir)
     cross_path = out_dir / "cross_milestone_elo.md"
-    cross_path.write_text("\n".join(cross_md), encoding="utf-8")
+    _atomic_write_text(cross_path, "\n".join(cross_md))
     return cross_path
 
 
