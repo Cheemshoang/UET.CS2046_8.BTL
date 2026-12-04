@@ -489,13 +489,15 @@ def evaluate_single_milestone_gauntlet(
         if g_name == "tic_tac_toe" and ttt_pvs_losses == 0:
             pvs_elo = max(pvs_elo, ANCHOR_ELOS["tic_tac_toe"]["ab"])
 
+        game_sec = float(g_meta.get("game_train_seconds", 0.0))
+        game_hours = (game_sec / 3600.0) if g_meta else target_hours
         row = {
             "milestone": tag,
             "target_hours": round(target_hours, 6),
-            "actual_train_hours": round(actual_hours, 4),
+            "actual_train_hours": round(game_hours, 4),
             "game": g_name,
             "generation": int(g_meta.get("generation", 0)),
-            "game_train_min": round(float(g_meta.get("game_train_seconds", 0.0)) / 60.0, 2),
+            "game_train_min": round(game_sec / 60.0, 2),
             "total_positions": int(g_meta.get("total_positions", 0)),
             "resnet_v_loss": round(float(g_meta.get("resnet_v_loss", 0.0)), 4),
             "resnet_p_loss": round(float(g_meta.get("resnet_p_loss", 0.0)), 4),
@@ -562,14 +564,20 @@ def write_milestone_reports(summary_rows: list[dict], out_dir: Path) -> tuple[Pa
         md_lines.extend([
             "## Compact IEEE Paper Table (Gomoku & Xiangqi Progression)",
             "",
-            "| Milestone | Train Time | Gomoku `Gumbel+ResNet` Elo | Gomoku `C++17 PVS+NNUE` Elo | Xiangqi `Gumbel+ResNet` Elo | Xiangqi `C++17 PVS+NNUE` Elo |",
+            "| Milestone | Dedicated GPU Time (Gomoku / Xiangqi) | Gomoku `Gumbel+ResNet` Elo | Gomoku `C++17 PVS+NNUE` Elo | Xiangqi `Gumbel+ResNet` Elo | Xiangqi `C++17 PVS+NNUE` Elo |",
             "| :---: | :---: | :---: | :---: | :---: | :---: |",
         ])
         for m in milestones_seen:
             rg = by_mg.get((m, "gomoku"))
             rx = by_mg.get((m, "xiangqi"))
-            actual_h = (rg or rx or {}).get("actual_train_hours", "")
-            t_str = f"{actual_h:.2f}h" if isinstance(actual_h, (int, float)) else "-"
+            if rg and rx:
+                t_str = f"{rg['actual_train_hours']:.2f}h / {rx['actual_train_hours']:.2f}h"
+            elif rg:
+                t_str = f"{rg['actual_train_hours']:.2f}h / -"
+            elif rx:
+                t_str = f"- / {rx['actual_train_hours']:.2f}h"
+            else:
+                t_str = "-"
             g_az = f"{rg['az_elo']:.1f} ({rg['az_vs_uct_pct']:.0f}%)" if rg else "-"
             g_pvs = f"{rg['pvs_elo']:.1f} ({rg['pvs_vs_ab_pct']:.0f}%)" if rg else "-"
             x_az = f"{rx['az_elo']:.1f} ({rx['az_vs_uct_pct']:.0f}%)" if rx else "-"
@@ -601,13 +609,13 @@ def write_milestone_reports(summary_rows: list[dict], out_dir: Path) -> tuple[Pa
                 )
         else:
             md_lines.extend([
-                "| Milestone | Game Min | Gen | Positions | Loss (V / P / NNUE) | `Gumbel+ResNet` vs UCT | `Gumbel+ResNet` Elo | `C++17 PVS+NNUE` vs AB | `C++17 PVS+NNUE` Elo |",
+                "| Milestone | Dedicated Hours | Gen | Positions | Loss (V / P / NNUE) | `Gumbel+ResNet` vs UCT | `Gumbel+ResNet` Elo | `C++17 PVS+NNUE` vs AB | `C++17 PVS+NNUE` Elo |",
                 "| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
             ])
             for r in g_rows:
                 losses = f"{r['resnet_v_loss']:.3f} / {r['resnet_p_loss']:.3f} / {r['nnue_loss']:.3f}"
                 md_lines.append(
-                    f"| `{r['milestone']}` | {r['game_train_min']:.1f}m | {r['generation']} | {r['total_positions']:,} | "
+                    f"| `{r['milestone']}` | {r['actual_train_hours']:.2f}h | {r['generation']} | {r['total_positions']:,} | "
                     f"{losses} | {r['az_vs_uct_pct']:.1f}% | **{r['az_elo']:.1f}** | {r['pvs_vs_ab_pct']:.1f}% | **{r['pvs_elo']:.1f}** |"
                 )
         md_lines.append("")
@@ -766,7 +774,8 @@ def run_cross_milestone_tournament(
             g_meta = meta.get("games", {}).get(g_name, {})
             tag = meta.get("tag", md.name)
             t_hrs = float(meta.get("target_hours", parse_milestone_hours(tag)))
-            a_hrs = float(meta.get("actual_train_hours", t_hrs))
+            g_sec = float(g_meta.get("game_train_seconds", 0.0))
+            a_hrs = (g_sec / 3600.0) if g_meta else t_hrs
 
             az_i = az_indices.get(md.name)
             pvs_i = pvs_indices.get(md.name)
@@ -781,7 +790,7 @@ def run_cross_milestone_tournament(
                 "actual_train_hours": round(a_hrs, 4),
                 "game": g_name,
                 "generation": int(g_meta.get("generation", 0)),
-                "game_train_min": round(float(g_meta.get("game_train_seconds", 0.0)) / 60.0, 2),
+                "game_train_min": round(g_sec / 60.0, 2),
                 "total_positions": int(g_meta.get("total_positions", 0)),
                 "resnet_v_loss": round(float(g_meta.get("resnet_v_loss", 0.0)), 4),
                 "resnet_p_loss": round(float(g_meta.get("resnet_p_loss", 0.0)), 4),

@@ -153,6 +153,11 @@ class UnifiedSotaTests(unittest.TestCase):
                 self.assertTrue((d / "nnue_ttt.nnue").is_file(), f"Missing nnue_ttt.nnue in {d}")
                 self.assertTrue((d / "milestone_meta.json").is_file(), f"Missing milestone_meta.json in {d}")
 
+            import json
+            m1_meta = json.loads((m1_dir / "milestone_meta.json").read_text(encoding="utf-8"))
+            self.assertGreater(m1_meta["games"]["tic_tac_toe"]["game_train_seconds"], 0.0)
+            self.assertGreater(m1_meta["games"]["tic_tac_toe"]["game_train_hours"], 0.0)
+
             csv_path = out_dir / "milestones_summary.csv"
             md_path = out_dir / "milestones_table.md"
             self.assertTrue(csv_path.is_file() and csv_path.stat().st_size > 0)

@@ -540,6 +540,7 @@ class LeagueGameTrainer:
         return {
             "generation": self.gen,
             "game_train_seconds": round(self.game_train_seconds, 2),
+            "game_train_hours": round(self.game_train_seconds / 3600.0, 5),
             "total_positions": self.total_positions,
             "resnet_v_loss": round(self.last_v_loss, 4),
             "resnet_p_loss": round(self.last_p_loss, 4),
@@ -718,55 +719,52 @@ class LeagueGameTrainer:
         return {"gen_sec": gen_sec, "row": row}
 
 
-def freeze_milestone_snapshot(
+def freeze_game_milestone_snapshot(
     output_dir: Path,
     tag: str,
     target_hours: float,
-    actual_train_hours: float,
-    trainers: dict[str, LeagueGameTrainer],
-    weights_dir: Path | None = None,
+    trainer: LeagueGameTrainer,
 ) -> tuple[Path, bool]:
-    """Freeze an immutable snapshot of all `resnet_*.pt` and `nnue_*.nnue` weights + metadata.
+    """Freeze an immutable per-game snapshot (`resnet_<short>.pt` + `nnue_<short>.nnue`) + metadata.
 
-    Returns:
-        `(milestone_dir, newly_created)` — if `milestone_meta.json` already exists, never overwrites it.
+    Immutability is enforced per `(tag, game_name)`: once a game is frozen at a milestone,
+    its weights and metadata in that milestone folder are never overwritten, while other games
+    reaching the same milestone can still be added cleanly into the same milestone folder.
     """
     milestone_dir = Path(output_dir) / "milestones" / tag
     meta_path = milestone_dir / "milestone_meta.json"
     if meta_path.is_file():
-        print(f"[Milestone {tag}] Already frozen at {milestone_dir} — preserving immutable snapshot.", flush=True)
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    else:
+        meta = {
+            "tag": tag,
+            "target_hours": round(target_hours, 6),
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+            "files": [],
+            "games": {},
+        }
+
+    g_name = trainer.game_name
+    r_dst = milestone_dir / trainer.resnet_out.name
+    n_dst = milestone_dir / trainer.nnue_out.name
+    if g_name in meta.get("games", {}) and r_dst.is_file() and n_dst.is_file():
+        print(f"[Milestone {tag} | {g_name}] Already frozen — preserving immutable snapshot.", flush=True)
         return milestone_dir, False
 
     milestone_dir.mkdir(parents=True, exist_ok=True)
-    copied: set[str] = set()
-    for trainer in trainers.values():
-        if trainer.resnet_out.is_file():
-            shutil.copy2(trainer.resnet_out, milestone_dir / trainer.resnet_out.name)
-            copied.add(trainer.resnet_out.name)
-        if trainer.nnue_out.is_file():
-            shutil.copy2(trainer.nnue_out, milestone_dir / trainer.nnue_out.name)
-            copied.add(trainer.nnue_out.name)
+    if trainer.resnet_out.is_file():
+        shutil.copy2(trainer.resnet_out, r_dst)
+    if trainer.nnue_out.is_file():
+        shutil.copy2(trainer.nnue_out, n_dst)
 
-    # Also archive any companion game weights sitting in weights_dir (e.g., already-converged ttt)
-    w_scan = Path(weights_dir) if weights_dir is not None else default_resnet_path("gomoku").parent
-    if w_scan.is_dir():
-        for ext in ("resnet_*.pt", "nnue_*.nnue"):
-            for fp in w_scan.glob(ext):
-                if fp.name not in copied and fp.is_file():
-                    shutil.copy2(fp, milestone_dir / fp.name)
-                    copied.add(fp.name)
-
-    meta = {
-        "tag": tag,
-        "target_hours": round(target_hours, 6),
-        "actual_train_hours": round(actual_train_hours, 5),
-        "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        "files": sorted(copied),
-        "games": {g: t.snapshot_metadata() for g, t in trainers.items()},
-    }
+    meta.setdefault("games", {})[g_name] = trainer.snapshot_metadata()
+    meta["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
+    meta["files"] = sorted(
+        p.name for p in milestone_dir.iterdir() if p.is_file() and p.name != "milestone_meta.json"
+    )
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     print(
-        f"\n>>> [Milestone {tag}] Froze {len(copied)} weight files at {actual_train_hours:.3f}h -> {milestone_dir}",
+        f"\n>>> [Milestone {tag} | {g_name}] Froze dedicated {trainer.game_train_seconds/3600.0:.3f}h snapshot -> {milestone_dir}",
         flush=True,
     )
     return milestone_dir, True
@@ -792,14 +790,14 @@ def _parse_milestones_arg(raw: str | None, has_hours: bool) -> list[float]:
 def _save_session_state(
     state_path: Path,
     cumulative_train_sec: float,
-    completed_milestones: list[str],
+    completed_game_milestones: dict[str, list[str]],
     eval_rows: list[dict],
     trainers: dict[str, LeagueGameTrainer],
 ):
     payload = {
         "updated_at_utc": datetime.now(timezone.utc).isoformat(),
         "cumulative_train_sec": round(cumulative_train_sec, 3),
-        "completed_milestones": completed_milestones,
+        "completed_game_milestones": completed_game_milestones,
         "eval_rows": eval_rows,
         "games": {g: t.snapshot_metadata() for g, t in trainers.items()},
     }
@@ -857,17 +855,24 @@ def main(argv=None) -> int:
     parser.add_argument("--generations", type=int, default=4, help="Number of RL generations per game (when --hours is omitted)")
     parser.add_argument("--games-per-gen", type=int, default=16, help="Self-play & cross-engine games per generation")
     parser.add_argument("--epochs", type=int, default=4, help="GPU training epochs per generation")
-    parser.add_argument("--hours", type=float, default=None, help="Total wall-clock training budget in hours (interleaved across games)")
+    parser.add_argument(
+        "--hours",
+        "--hours-per-game",
+        dest="hours",
+        type=float,
+        default=None,
+        help="Dedicated 100%-GPU training hours per major game, stepped across milestones",
+    )
     parser.add_argument(
         "--milestones",
         default=None,
-        help="Comma-separated hour milestones to freeze & evaluate (default '0,0.5,1,2,3,6,12,24' with --hours; 'none' disables)",
+        help="Comma-separated per-game hour milestones to freeze & evaluate (default '0,0.5,1,2,3,6,12,24' with --hours; 'none' disables)",
     )
     parser.add_argument(
         "--ttt-cap-minutes",
         type=float,
         default=15.0,
-        help="Max training minutes for 3x3 Tic-Tac-Toe in multi-game --hours mode (default: 15.0)",
+        help="Max dedicated training minutes for 3x3 Tic-Tac-Toe in multi-game --hours mode (default: 15.0)",
     )
     parser.add_argument("--mcts-sims", type=int, default=None, help="Optional override for self-play MCTS simulations")
     parser.add_argument("--output-dir", default="runs/league_rl", help="Directory for milestones, logs, and Elo tables")
@@ -890,24 +895,13 @@ def main(argv=None) -> int:
         prev_state = json.loads(state_path.read_text(encoding="utf-8"))
 
     cumulative_train_sec = float(prev_state.get("cumulative_train_sec", 0.0)) if args.resume else 0.0
-    completed_milestones: list[str] = list(prev_state.get("completed_milestones", [])) if args.resume else []
+    prev_cgm = prev_state.get("completed_game_milestones", {}) if args.resume else {}
+    legacy_cm = prev_state.get("completed_milestones", []) if args.resume else []
+    completed_game_milestones: dict[str, list[str]] = {
+        g: list(prev_cgm.get(g, legacy_cm)) for g in games
+    }
     eval_rows: list[dict] = list(prev_state.get("eval_rows", [])) if args.resume else []
     restored_games: dict = prev_state.get("games", {}) if args.resume else {}
-
-    target_total_sec: float | None = None
-    if args.hours is not None:
-        req_sec = args.hours * 3600.0
-        if args.resume and cumulative_train_sec >= req_sec - 1e-6:
-            target_total_sec = cumulative_train_sec + req_sec
-        else:
-            target_total_sec = req_sec
-
-    milestones_raw = _parse_milestones_arg(args.milestones, has_hours=(args.hours is not None))
-    if target_total_sec is not None:
-        target_hours = target_total_sec / 3600.0
-        active_milestones = [m for m in milestones_raw if m <= target_hours + 1e-6]
-    else:
-        active_milestones = milestones_raw
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(args.seed)
@@ -928,137 +922,158 @@ def main(argv=None) -> int:
             restored_meta=restored_games.get(g),
         )
 
+    milestones_raw = _parse_milestones_arg(args.milestones, has_hours=(args.hours is not None))
+    game_target_sec: dict[str, float] = {}
+    if args.hours is not None:
+        req_sec = args.hours * 3600.0
+        for g in games:
+            if len(games) > 1 and g == "tic_tac_toe":
+                game_target_sec[g] = min(req_sec, args.ttt_cap_minutes * 60.0)
+            else:
+                if args.resume and trainers[g].game_train_seconds >= req_sec - 1e-6:
+                    game_target_sec[g] = trainers[g].game_train_seconds + req_sec
+                else:
+                    game_target_sec[g] = req_sec
+        max_major_hours = max(sec / 3600.0 for sec in game_target_sec.values())
+        active_milestones = [m for m in milestones_raw if m <= max_major_hours + 1e-6]
+    else:
+        active_milestones = milestones_raw
+
     print(f"\n=== League Self-Play RL Session on {device} ===", flush=True)
     print(f"Games: {games} | Output: {output_dir.resolve()}", flush=True)
-    if target_total_sec is not None:
-        rem_h = max(0.0, (target_total_sec - cumulative_train_sec) / 3600.0)
+    if args.hours is not None:
+        budget_desc = ", ".join(
+            f"{g}: {trainers[g].game_train_seconds/3600.0:.2f}h/{game_target_sec[g]/3600.0:.2f}h"
+            for g in games
+        )
         print(
-            f"Budget: cumulative target {target_total_sec/3600.0:.2f}h (elapsed {cumulative_train_sec/3600.0:.2f}h, remaining {rem_h:.2f}h) | "
-            f"TTT cap: {args.ttt_cap_minutes:.1f}m | Milestones: {[format_milestone_tag(m) for m in active_milestones]}",
+            f"Mode: Milestone-Stepped Dedicated GPU Clock | Budgets: [{budget_desc}] | "
+            f"Milestones: {[format_milestone_tag(m) for m in active_milestones]}",
             flush=True,
         )
     else:
         print(
-            f"Budget: {args.generations} generations/game | Milestones: {[format_milestone_tag(m) for m in active_milestones]}",
+            f"Mode: Generations ({args.generations}/game) | Milestones: {[format_milestone_tag(m) for m in active_milestones]}",
             flush=True,
         )
 
-    # Track last evaluated milestone for consecutive milestone calibration
-    last_eval_dir: Path | None = None
-    last_rows_by_game: dict[str, dict] = {}
-    if eval_rows and completed_milestones:
-        last_tag = completed_milestones[-1]
-        cand_dir = output_dir / "milestones" / last_tag
-        if cand_dir.is_dir():
-            last_eval_dir = cand_dir
-            last_rows_by_game = {r["game"]: r for r in eval_rows if r.get("milestone") == last_tag}
+    # Track last evaluated milestone per game for consecutive calibration
+    last_eval_dir_by_game: dict[str, Path] = {}
+    last_row_by_game: dict[str, dict] = {}
+    for g in games:
+        g_done = completed_game_milestones.get(g, [])
+        if g_done:
+            last_tag = g_done[-1]
+            cand_dir = output_dir / "milestones" / last_tag
+            if cand_dir.is_dir():
+                last_eval_dir_by_game[g] = cand_dir
+                for r in reversed(eval_rows):
+                    if r.get("milestone") == last_tag and r.get("game") == g:
+                        last_row_by_game[g] = r
+                        break
 
-    def trigger_milestone(m_hours: float):
-        nonlocal last_eval_dir, last_rows_by_game
+    def trigger_game_milestone(g: str, m_hours: float):
         tag = format_milestone_tag(m_hours)
-        if tag in completed_milestones:
+        if tag in completed_game_milestones[g]:
             return
-        m_dir, newly_frozen = freeze_milestone_snapshot(
+        m_dir, _ = freeze_game_milestone_snapshot(
             output_dir=output_dir,
             tag=tag,
             target_hours=m_hours,
-            actual_train_hours=cumulative_train_sec / 3600.0,
-            trainers=trainers,
-            weights_dir=weights_dir,
+            trainer=trainers[g],
         )
         # Training clock is paused while gauntlet evaluation runs
         if not args.skip_milestone_eval:
             ev_t0 = time.perf_counter()
             res = evaluate_single_milestone_gauntlet(
                 milestone_dir=m_dir,
-                games=games,
+                games=[g],
                 games_per_anchor=args.gauntlet_games,
-                prev_rows_by_game=last_rows_by_game if last_rows_by_game else None,
-                prev_milestone_dir=last_eval_dir,
-                seed=7000 + len(completed_milestones) * 500,
+                prev_rows_by_game={g: last_row_by_game[g]} if g in last_row_by_game else None,
+                prev_milestone_dir=last_eval_dir_by_game.get(g),
+                seed=7000 + len(completed_game_milestones[g]) * 500 + games.index(g) * 97,
             )
             eval_rows.extend(res["rows"])
             csv_p, md_p = write_milestone_reports(eval_rows, output_dir)
-            last_eval_dir = m_dir
-            last_rows_by_game = res["rows_by_game"]
-            ev_sec = time.perf_counter() - ev_t0
-            summary_bits = []
-            for g_name, r in res["rows_by_game"].items():
-                summary_bits.append(f"{g_name}: AZ={r['az_elo']:.0f} / PVS={r['pvs_elo']:.0f}")
-            print(
-                f">>> [Milestone {tag} Evaluated in {ev_sec:.1f}s] {' | '.join(summary_bits)}\n"
-                f"    Updated tables -> {csv_p} & {md_p}",
-                flush=True,
-            )
+            if g in res["rows_by_game"]:
+                last_eval_dir_by_game[g] = m_dir
+                last_row_by_game[g] = res["rows_by_game"][g]
+                r = res["rows_by_game"][g]
+                ev_sec = time.perf_counter() - ev_t0
+                print(
+                    f">>> [Milestone {tag} | {g} Evaluated in {ev_sec:.1f}s] "
+                    f"Dedicated={r['actual_train_hours']:.2f}h | AZ={r['az_elo']:.0f} / PVS={r['pvs_elo']:.0f}\n"
+                    f"    Updated tables -> {csv_p} & {md_p}",
+                    flush=True,
+                )
 
-        completed_milestones.append(tag)
-        _save_session_state(state_path, cumulative_train_sec, completed_milestones, eval_rows, trainers)
+        completed_game_milestones[g].append(tag)
+        _save_session_state(state_path, cumulative_train_sec, completed_game_milestones, eval_rows, trainers)
 
-    # Trigger 0h baseline milestone BEFORE Gen 1
+    # Trigger 0h baseline milestone BEFORE Gen 1 for every game
     for m in active_milestones:
         if m <= 1e-12:
-            trigger_milestone(m)
+            for g in games:
+                trigger_game_milestone(g, m)
 
-    ttt_cap_sec = args.ttt_cap_minutes * 60.0
     ttt_cap_logged = False
-    periodic_arena = 5 if target_total_sec is not None else 1
-    start_gens = {g: t.gen for g, t in trainers.items()}
+    if args.hours is not None:
+        max_major_hours = max(sec / 3600.0 for sec in game_target_sec.values())
+        stage_hours_list = sorted(set([m for m in active_milestones if m > 1e-12] + [round(max_major_hours, 6)]))
 
-    while True:
-        if target_total_sec is not None:
-            if cumulative_train_sec >= target_total_sec:
-                break
-        else:
-            if all((trainers[g].gen - start_gens[g]) >= args.generations for g in games):
-                break
+        for stage_h in stage_hours_list:
+            stage_sec = stage_h * 3600.0
+            print(f"\n--- [Stage -> {format_milestone_tag(stage_h)} dedicated GPU/game] ---", flush=True)
+            for g in games:
+                t = trainers[g]
+                eff_target = min(stage_sec, game_target_sec[g])
+                while t.game_train_seconds < eff_target - 1e-6:
+                    t.set_lr_progress(t.game_train_seconds / max(1.0, game_target_sec[g]))
+                    res = t.run_one_generation(periodic_arena_every=5, cumulative_train_sec=cumulative_train_sec)
+                    cumulative_train_sec += res["gen_sec"]
+                    _save_session_state(state_path, cumulative_train_sec, completed_game_milestones, eval_rows, trainers)
 
-        round_games = []
-        for g in games:
-            t = trainers[g]
-            if target_total_sec is not None:
-                if len(games) > 1 and g == "tic_tac_toe" and t.gen >= 1 and t.game_train_seconds >= ttt_cap_sec:
+                    g_hours = t.game_train_seconds / 3600.0
+                    for m in active_milestones:
+                        if 1e-12 < m <= stage_h + 1e-9 and g_hours >= m - 1e-9:
+                            trigger_game_milestone(g, m)
+
+                # Once 3x3 Tic-Tac-Toe completes its capped budget, bundle converged weights into each stage milestone
+                if len(games) > 1 and g == "tic_tac_toe" and t.game_train_seconds >= game_target_sec[g] - 1e-6:
                     if not ttt_cap_logged:
                         print(
-                            f"\n>>> [Scheduler] tic_tac_toe reached {args.ttt_cap_minutes:.1f}m cap (Gen {t.gen}) — "
-                            f"dedicating 100% compute to {[x for x in games if x != 'tic_tac_toe']}.\n",
+                            f"\n>>> [Scheduler] tic_tac_toe completed {args.ttt_cap_minutes:.1f}m dedicated budget "
+                            f"(Gen {t.gen}) — reusing converged snapshot for subsequent stages.\n",
                             flush=True,
                         )
                         ttt_cap_logged = True
+                    for m in active_milestones:
+                        if 1e-12 < m <= stage_h + 1e-9:
+                            trigger_game_milestone(g, m)
+
+                # Guarantee stage milestone is triggered when game finishes its dedicated stage target
+                if any(abs(m - stage_h) <= 1e-6 for m in active_milestones):
+                    if t.game_train_seconds >= eff_target - 1e-6:
+                        trigger_game_milestone(g, stage_h)
+    else:
+        start_gens = {g: t.gen for g, t in trainers.items()}
+        while not all((trainers[g].gen - start_gens[g]) >= args.generations for g in games):
+            for g in games:
+                t = trainers[g]
+                if (t.gen - start_gens[g]) >= args.generations:
                     continue
-                round_games.append(g)
-            else:
-                if (t.gen - start_gens[g]) < args.generations:
-                    round_games.append(g)
+                res = t.run_one_generation(periodic_arena_every=1, cumulative_train_sec=cumulative_train_sec)
+                cumulative_train_sec += res["gen_sec"]
+                _save_session_state(state_path, cumulative_train_sec, completed_game_milestones, eval_rows, trainers)
 
-        if not round_games:
-            break
+                g_hours = t.game_train_seconds / 3600.0
+                for m in active_milestones:
+                    if m > 1e-12 and g_hours >= m - 1e-9:
+                        trigger_game_milestone(g, m)
 
-        for g in round_games:
-            t = trainers[g]
-            if target_total_sec is not None:
-                if cumulative_train_sec >= target_total_sec:
-                    break
-                t.set_lr_progress(cumulative_train_sec / max(1.0, target_total_sec))
-
-            res = t.run_one_generation(periodic_arena_every=periodic_arena, cumulative_train_sec=cumulative_train_sec)
-            cumulative_train_sec += res["gen_sec"]
-            _save_session_state(state_path, cumulative_train_sec, completed_milestones, eval_rows, trainers)
-
-            # Check if any milestone threshold was crossed
-            cur_hours = cumulative_train_sec / 3600.0
-            for m in active_milestones:
-                if m > 1e-12 and cur_hours >= m - 1e-9:
-                    trigger_milestone(m)
-
-    # Guarantee final milestone(s) up to target_hours are frozen when --hours completes
-    if target_total_sec is not None:
-        target_hours = target_total_sec / 3600.0
-        for m in active_milestones:
-            if m <= target_hours + 1e-6:
-                trigger_milestone(m)
-
-    _save_session_state(state_path, cumulative_train_sec, completed_milestones, eval_rows, trainers)
-    print(f"\n=== Training Complete | Cumulative train time: {cumulative_train_sec/3600.0:.3f}h ===", flush=True)
+    _save_session_state(state_path, cumulative_train_sec, completed_game_milestones, eval_rows, trainers)
+    per_game_summary = ", ".join(f"{g}={trainers[g].game_train_seconds/3600.0:.3f}h" for g in games)
+    print(f"\n=== Training Complete | Dedicated hours: {per_game_summary} (Total: {cumulative_train_sec/3600.0:.3f}h) ===", flush=True)
     return 0
 
 
