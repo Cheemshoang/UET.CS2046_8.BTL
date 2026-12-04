@@ -4,14 +4,24 @@ Co-trains both SOTA empires simultaneously across generations:
   1. Dual-Head AlphaZero ResNet (`src/neural/weights/resnet_<game>.pt`, FP32 portable)
   2. SOTA Sparse NNUE (`src/neural/weights/nnue_<game>.nnue`, C++17 compatible)
 
-Supports multi-hour resumable runs:
-  python scripts/train_league_rl.py --game all --generations 5
-  python scripts/train_league_rl.py --game gomoku --hours 4 --resume
+Supports single-command 24h multi-game runs with:
+  - Automatic 15-minute cap on 3x3 Tic-Tac-Toe, dedicating remaining GPU+CPU compute
+    interleaved across Gomoku (15x15) and Xiangqi (9x10).
+  - Immutable milestone freezing (`0h, 0.5h, 1h, 2h, 3h, 6h, 12h, 24h`) of both
+    `resnet_*.pt` and `nnue_*.nnue` into `runs/league_rl/milestones/<tag>/`.
+  - Automatic live milestone Elo evaluation & CSV/Markdown table export.
+  - Seamless `--resume` via `runs/league_rl/session_state.json`.
+
+Usage:
+  python scripts/train_league_rl.py --game all --hours 24
+  python scripts/train_league_rl.py --game all --hours 24 --resume
 """
 
 import argparse
 from collections import deque
 import csv
+from datetime import datetime, timezone
+import json
 import math
 from pathlib import Path
 import random
@@ -26,6 +36,11 @@ if str(ROOT) not in sys.path:
 import torch
 import torch.nn.functional as F
 
+from scripts.evaluate_milestones import (
+    evaluate_single_milestone_gauntlet,
+    format_milestone_tag,
+    write_milestone_reports,
+)
 from src.contracts import State
 from src.games.evaluation import evaluate as heuristic_evaluate
 from src.games.registry import create_game
@@ -48,6 +63,8 @@ from src.neural.resnet import (
 )
 from src.strategies.mcts import MCTSAgent
 from src.strategies.minimax import MinimaxAgent
+
+DEFAULT_24H_MILESTONES = "0,0.5,1,2,3,6,12,24"
 
 
 def _game_spec(name: str) -> dict:
@@ -167,7 +184,6 @@ def play_league_episode(
             active_bot = az_bot if use_az else pvs_bot
             is_mcts = use_az
         else:
-            # Hall-of-fame / challenger duel
             use_main = (state.to_move == 1) ^ swap
             active_bot = (az_bot if ply % 2 == 0 else pvs_bot) if use_main else opp_bot
             is_mcts = isinstance(active_bot, MCTSAgent)
@@ -187,7 +203,6 @@ def play_league_episode(
             dec = active_bot.select_move(state, legal, {"depth": pvs_depth, "timeout_seconds": 30}, rng)
             pol_pairs, search_v = _pvs_candidates_to_policy(game.name, dec.metrics["candidates"], legal)
 
-        # Exploratory opening move selection to diversify self-play coverage
         chosen_move = dec.move
         if ply < explore_plies and len(pol_pairs) > 1:
             if rng.random() < 0.15:
@@ -203,7 +218,6 @@ def play_league_episode(
 
     final_out = game.outcome(state)
     if final_out is None:
-        # Adjudicate truncated long game smoothly in [-1, 1] from Player 1's perspective
         scale = 2500.0 if game.name == "xiangqi" else 15000.0
         raw_p1 = heuristic_evaluate(game, state) * state.to_move
         z_p1 = math.tanh(raw_p1 / scale)
@@ -377,119 +391,197 @@ def _score_to_elo_delta(score_rate: float) -> float:
     return round(-400.0 * math.log10(1.0 / clipped - 1.0), 1)
 
 
-def run_training_for_game(
-    game_name: str,
-    generations: int = 4,
-    games_per_gen: int = 16,
-    epochs_per_gen: int = 4,
-    max_hours: float | None = None,
-    resume: bool = False,
-    warm_start: bool = True,
-    seed: int = 42,
-):
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    game = create_game(_game_spec(game_name))
-    rng = random.Random(seed)
-    torch.manual_seed(seed)
+def _prune_hof_directory(hof_dir: Path, max_keep: int = 32):
+    """Bound Hall-of-Fame disk usage (<150MB) over 24h runs while retaining gen 1 and diverse recent checkpoints."""
+    res_files = sorted(hof_dir.glob("resnet_gen_*.pt"))
+    if len(res_files) <= max_keep:
+        return
+    # Preserve gen 0001 and the newest (max_keep // 2) checkpoints; drop oldest intermediate entries
+    protected = {res_files[0]} | set(res_files[-(max_keep // 2) :])
+    removable = [p for p in res_files if p not in protected]
+    excess = len(res_files) - max_keep
+    for target in removable[:excess]:
+        try:
+            target.unlink()
+        except OSError:
+            pass
+        nnue_pair = hof_dir / target.name.replace("resnet_", "nnue_").replace(".pt", ".nnue")
+        if nnue_pair.is_file():
+            try:
+                nnue_pair.unlink()
+            except OSError:
+                pass
 
-    ckpt_dir = ROOT / "runs" / "rl_checkpoints" / game_name
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
-    hof_dir = ckpt_dir / "hof"
-    hof_dir.mkdir(parents=True, exist_ok=True)
 
-    resnet_out = default_resnet_path(game_name)
-    nnue_out = default_nnue_path(game_name)
-    resnet_out.parent.mkdir(parents=True, exist_ok=True)
+class LeagueGameTrainer:
+    """Stateful per-game co-trainer supporting interleaved multi-game scheduling & clean resumption."""
 
-    resnet_model = AlphaZeroResNet(game_name).to(device)
-    if resume and resnet_out.is_file():
-        ck = torch.load(resnet_out, map_location=device, weights_only=True)
-        resnet_model.load_state_dict(ck["model"] if isinstance(ck, dict) and "model" in ck else ck)
+    def __init__(
+        self,
+        game_name: str,
+        device: torch.device,
+        output_dir: Path,
+        weights_dir: Path | None = None,
+        games_per_gen: int = 16,
+        epochs_per_gen: int = 4,
+        mcts_sims: int | None = None,
+        resume: bool = False,
+        warm_start: bool = True,
+        seed: int = 42,
+        restored_meta: dict | None = None,
+    ):
+        self.game_name = game_name
+        self.device = device
+        self.output_dir = Path(output_dir)
+        self.games_per_gen = games_per_gen
+        self.epochs_per_gen = epochs_per_gen
+        self.resume = resume
+        self.warm_start = warm_start
+        self.seed = seed
 
-    if resume and nnue_out.is_file():
-        nnue_ev = NNUEEvaluator.load(game_name, nnue_out)
-    else:
-        nnue_ev = NNUEEvaluator.create_initialized(game_name, seed=seed)
-        nnue_ev.save(nnue_out)
-    nnue_model = TorchNNUE.from_evaluator(nnue_ev).to(device)
+        self.game = create_game(_game_spec(game_name))
+        game_seed = seed + {"tic_tac_toe": 101, "gomoku": 202, "xiangqi": 303}[game_name]
+        self.rng = random.Random(game_seed)
 
-    opt_resnet = torch.optim.AdamW(resnet_model.parameters(), lr=1.2e-3, weight_decay=1e-4)
-    opt_nnue = torch.optim.AdamW(nnue_model.parameters(), lr=1.8e-3, weight_decay=1e-5)
+        self.ckpt_dir = self.output_dir / "checkpoints" / game_name
+        self.ckpt_dir.mkdir(parents=True, exist_ok=True)
+        self.hof_dir = self.ckpt_dir / "hof"
+        self.hof_dir.mkdir(parents=True, exist_ok=True)
 
-    az_buffer = deque(maxlen=40000)
-    nnue_buffer = deque(maxlen=40000)
+        if weights_dir is None:
+            self.resnet_out = default_resnet_path(game_name)
+            self.nnue_out = default_nnue_path(game_name)
+        else:
+            w_root = Path(weights_dir)
+            w_root.mkdir(parents=True, exist_ok=True)
+            self.resnet_out = w_root / default_resnet_path(game_name).name
+            self.nnue_out = w_root / default_nnue_path(game_name).name
+        self.resnet_out.parent.mkdir(parents=True, exist_ok=True)
 
-    # Game-appropriate training search budgets
-    if game_name == "tic_tac_toe":
-        az_iters, pvs_depth, explore_plies, arena_games = 36, 9, 4, 10
-        base_mcts = MCTSAgent(game, c=1.4, rollout_policy="random", uct_variant="standard")
-        base_mcts_budget = {"iterations": 64, "timeout_seconds": 10}
-    elif game_name == "gomoku":
-        az_iters, pvs_depth, explore_plies, arena_games = 32, 3, 6, 8
-        base_mcts = MCTSAgent(game, c=1.4, rollout_policy="random", uct_variant="standard")
-        base_mcts_budget = {"iterations": 120, "timeout_seconds": 20}
-    else:
-        az_iters, pvs_depth, explore_plies, arena_games = 24, 3, 6, 6
-        base_mcts = MCTSAgent(game, c=1.4, rollout_policy="random", uct_variant="standard")
-        base_mcts_budget = {"iterations": 64, "timeout_seconds": 20}
+        self.resnet_model = AlphaZeroResNet(game_name).to(device)
+        if resume and self.resnet_out.is_file():
+            ck = torch.load(self.resnet_out, map_location=device, weights_only=True)
+            self.resnet_model.load_state_dict(ck["model"] if isinstance(ck, dict) and "model" in ck else ck)
 
-    base_mm = MinimaxAgent(game, max_candidates=12 if game_name == "xiangqi" else 8, alpha_beta=True, pvs=False)
-    base_mm_budget = {"depth": 9 if game_name == "tic_tac_toe" else 2, "timeout_seconds": 20}
+        if resume and self.nnue_out.is_file():
+            nnue_ev = NNUEEvaluator.load(game_name, self.nnue_out)
+        else:
+            nnue_ev = NNUEEvaluator.create_initialized(game_name, seed=game_seed)
+            nnue_ev.save(self.nnue_out)
+        self.nnue_model = TorchNNUE.from_evaluator(nnue_ev).to(device)
 
-    # Save initial weights so actors can load them immediately
-    torch.save({"model": resnet_model.state_dict(), "game": game_name}, resnet_out)
-    nnue_model.export(nnue_out)
-    clear_resnet_cache()
-    clear_nnue_cache()
-    reload_cpp_lib()
+        self.resnet_lr_max = 1.2e-3
+        self.resnet_lr_min = 3.0e-4
+        self.nnue_lr_max = 1.8e-3
+        self.nnue_lr_min = 4.0e-4
+        self.opt_resnet = torch.optim.AdamW(self.resnet_model.parameters(), lr=self.resnet_lr_max, weight_decay=1e-4)
+        self.opt_nnue = torch.optim.AdamW(self.nnue_model.parameters(), lr=self.nnue_lr_max, weight_decay=1e-5)
 
-    csv_path = ckpt_dir / "rl_history.csv"
-    write_header = not (resume and csv_path.is_file())
-    start_time = time.perf_counter()
-    deadline = (start_time + max_hours * 3600.0) if max_hours is not None else None
+        self.az_buffer = deque(maxlen=50000)
+        self.nnue_buffer = deque(maxlen=50000)
 
-    print(f"\n=== League Self-Play RL [{game_name}] on {device} ===")
-    gen = 0
-    while True:
-        if max_hours is not None:
-            if time.perf_counter() >= deadline and gen >= 1:
-                break
-        elif gen >= generations:
-            break
-        gen += 1
+        if game_name == "tic_tac_toe":
+            self.az_iters, self.pvs_depth, self.explore_plies, self.arena_games = 36, 9, 4, 10
+            self.base_mcts = MCTSAgent(self.game, c=1.4, rollout_policy="random", uct_variant="standard")
+            self.base_mcts_budget = {"iterations": 64, "timeout_seconds": 10}
+        elif game_name == "gomoku":
+            self.az_iters, self.pvs_depth, self.explore_plies, self.arena_games = 32, 3, 6, 8
+            self.base_mcts = MCTSAgent(self.game, c=1.4, rollout_policy="random", uct_variant="standard")
+            self.base_mcts_budget = {"iterations": 120, "timeout_seconds": 20}
+        else:
+            self.az_iters, self.pvs_depth, self.explore_plies, self.arena_games = 24, 3, 6, 6
+            self.base_mcts = MCTSAgent(self.game, c=1.4, rollout_policy="random", uct_variant="standard")
+            self.base_mcts_budget = {"iterations": 64, "timeout_seconds": 20}
+
+        if mcts_sims is not None and mcts_sims > 0:
+            self.az_iters = int(mcts_sims)
+
+        self.base_mm = MinimaxAgent(
+            self.game,
+            max_candidates=12 if game_name == "xiangqi" else 8,
+            alpha_beta=True,
+            pvs=False,
+        )
+        self.base_mm_budget = {"depth": 9 if game_name == "tic_tac_toe" else 2, "timeout_seconds": 20}
+
+        # Export initial weights so actors & 0h milestone snapshot can read them immediately
+        torch.save({"model": self.resnet_model.cpu().state_dict(), "game": game_name, "generation": 0}, self.resnet_out)
+        self.resnet_model.to(device)
+        self.nnue_model.export(self.nnue_out)
+        clear_resnet_cache()
+        clear_nnue_cache()
+        reload_cpp_lib()
+
+        meta = restored_meta or {}
+        self.gen = int(meta.get("generation", 0))
+        self.game_train_seconds = float(meta.get("game_train_seconds", 0.0))
+        self.total_positions = int(meta.get("total_positions", 0))
+        self.last_v_loss = float(meta.get("resnet_v_loss", 0.0))
+        self.last_p_loss = float(meta.get("resnet_p_loss", 0.0))
+        self.last_n_loss = float(meta.get("nnue_loss", 0.0))
+        self.last_az_score = float(meta.get("last_az_score", 0.5))
+        self.last_pvs_score = float(meta.get("last_pvs_score", 0.5))
+
+        self.csv_path = self.ckpt_dir / "rl_history.csv"
+        self._write_header = not (resume and self.csv_path.is_file())
+
+    def set_lr_progress(self, progress: float):
+        """Smooth cosine annealing over multi-hour training progress in [0.0, 1.0]."""
+        p = max(0.0, min(1.0, progress))
+        cos_factor = 0.5 * (1.0 + math.cos(math.pi * p))
+        r_lr = self.resnet_lr_min + (self.resnet_lr_max - self.resnet_lr_min) * cos_factor
+        n_lr = self.nnue_lr_min + (self.nnue_lr_max - self.nnue_lr_min) * cos_factor
+        for pg in self.opt_resnet.param_groups:
+            pg["lr"] = r_lr
+        for pg in self.opt_nnue.param_groups:
+            pg["lr"] = n_lr
+
+    def snapshot_metadata(self) -> dict:
+        return {
+            "generation": self.gen,
+            "game_train_seconds": round(self.game_train_seconds, 2),
+            "total_positions": self.total_positions,
+            "resnet_v_loss": round(self.last_v_loss, 4),
+            "resnet_p_loss": round(self.last_p_loss, 4),
+            "nnue_loss": round(self.last_n_loss, 4),
+            "last_az_score": round(self.last_az_score, 4),
+            "last_pvs_score": round(self.last_pvs_score, 4),
+        }
+
+    def run_one_generation(self, periodic_arena_every: int = 1, cumulative_train_sec: float = 0.0) -> dict:
+        self.gen += 1
         gen_t0 = time.perf_counter()
 
         az_actor = MCTSAgent(
-            game,
+            self.game,
             c=1.5,
             rollout_policy="resnet",
             uct_variant="gumbel",
-            weights_path=str(resnet_out),
+            weights_path=str(self.resnet_out),
             gumbel_max_actions=8,
             gumbel_scale=1.0,
         )
-        # Warm-start Gen 1 cross-duel uses fast tactical PVS teacher if requested, then switches to full NNUE PVS
-        pvs_eval_mode = "heuristic" if (warm_start and gen == 1) else "nnue"
+        pvs_eval_mode = "heuristic" if (self.warm_start and self.gen == 1) else "nnue"
         pvs_actor = MinimaxAgent(
-            game,
-            max_candidates=12 if game_name == "xiangqi" else 8,
+            self.game,
+            max_candidates=12 if self.game_name == "xiangqi" else 8,
             alpha_beta=True,
             pvs=True,
             quiescence=True,
             eval_mode=pvs_eval_mode,
-            nnue_weights=str(nnue_out),
+            nnue_weights=str(self.nnue_out),
             use_cpp=True,
         )
 
-        hof_files = sorted(hof_dir.glob("resnet_gen_*.pt"))
+        hof_files = sorted(self.hof_dir.glob("resnet_gen_*.pt"))
         if hof_files:
-            hof_pick = rng.choice(hof_files)
-            opp_bot = MCTSAgent(game, c=1.5, rollout_policy="resnet", uct_variant="gumbel", weights_path=str(hof_pick))
+            hof_pick = self.rng.choice(hof_files)
+            opp_bot = MCTSAgent(self.game, c=1.5, rollout_policy="resnet", uct_variant="gumbel", weights_path=str(hof_pick))
         else:
-            opp_bot = MCTSAgent(game, c=1.4, rollout_policy="heuristic", uct_variant="standard")
+            opp_bot = MCTSAgent(self.game, c=1.4, rollout_policy="heuristic", uct_variant="standard")
 
         new_positions = 0
-        for g_idx in range(games_per_gen):
+        for g_idx in range(self.games_per_gen):
             r_pick = g_idx % 10
             if r_pick < 5:
                 mode = "az_selfplay"
@@ -499,143 +591,474 @@ def run_training_for_game(
                 mode = "hof_duel"
 
             traj, _ = play_league_episode(
-                game=game,
+                game=self.game,
                 mode=mode,
                 az_bot=az_actor,
                 pvs_bot=pvs_actor,
                 opp_bot=opp_bot,
-                az_iters=az_iters,
-                pvs_depth=pvs_depth,
-                explore_plies=explore_plies,
-                rng=rng,
+                az_iters=self.az_iters,
+                pvs_depth=self.pvs_depth,
+                explore_plies=self.explore_plies,
+                rng=self.rng,
             )
             for st, legal, pol_pairs, y_val in traj:
-                for aug_st, aug_legal, aug_pol, aug_y in augment_trajectory_step(game_name, st, legal, pol_pairs, y_val):
-                    planes = encode_state_planes(game_name, aug_st)
-                    legal_ids = [move_to_action_id(game_name, mv, aug_st.to_move) for mv in aug_legal]
-                    pol_ids = [(move_to_action_id(game_name, mv, aug_st.to_move), pr) for mv, pr in aug_pol]
-                    az_buffer.append((planes, legal_ids, pol_ids, aug_y))
+                for aug_st, aug_legal, aug_pol, aug_y in augment_trajectory_step(self.game_name, st, legal, pol_pairs, y_val):
+                    planes = encode_state_planes(self.game_name, aug_st)
+                    legal_ids = [move_to_action_id(self.game_name, mv, aug_st.to_move) for mv in aug_legal]
+                    pol_ids = [(move_to_action_id(self.game_name, mv, aug_st.to_move), pr) for mv, pr in aug_pol]
+                    self.az_buffer.append((planes, legal_ids, pol_ids, aug_y))
 
-                    fu = extract_features(game_name, aug_st.board, aug_st.to_move)
-                    ft = extract_features(game_name, aug_st.board, -aug_st.to_move)
-                    bkt = phase_bucket(game_name, aug_st.board)
-                    nnue_buffer.append((fu, ft, bkt, aug_y))
+                    fu = extract_features(self.game_name, aug_st.board, aug_st.to_move)
+                    ft = extract_features(self.game_name, aug_st.board, -aug_st.to_move)
+                    bkt = phase_bucket(self.game_name, aug_st.board)
+                    self.nnue_buffer.append((fu, ft, bkt, aug_y))
                     new_positions += 1
 
-        az_samples = list(az_buffer)
-        nnue_samples = list(nnue_buffer)
+        self.total_positions += new_positions
+
+        az_samples = list(self.az_buffer)
+        nnue_samples = list(self.nnue_buffer)
         v_loss, p_loss, n_loss = 0.0, 0.0, 0.0
-        for _ in range(epochs_per_gen):
-            v_loss, p_loss = train_resnet_epoch(resnet_model, opt_resnet, az_samples, device, batch_size=128, rng=rng)
-            n_loss = train_nnue_epoch(nnue_model, opt_nnue, nnue_samples, device, batch_size=256, rng=rng)
+        for _ in range(self.epochs_per_gen):
+            v_loss, p_loss = train_resnet_epoch(self.resnet_model, self.opt_resnet, az_samples, self.device, batch_size=128, rng=self.rng)
+            n_loss = train_nnue_epoch(self.nnue_model, self.opt_nnue, nnue_samples, self.device, batch_size=256, rng=self.rng)
+
+        self.last_v_loss = v_loss
+        self.last_p_loss = p_loss
+        self.last_n_loss = n_loss
 
         # Export updated FP32 portable checkpoints and refresh caches
-        torch.save({"model": resnet_model.cpu().state_dict(), "game": game_name, "generation": gen}, resnet_out)
-        resnet_model.to(device)
-        nnue_model.export(nnue_out)
-        shutil.copy2(resnet_out, hof_dir / f"resnet_gen_{gen:03d}.pt")
+        torch.save({"model": self.resnet_model.cpu().state_dict(), "game": self.game_name, "generation": self.gen}, self.resnet_out)
+        self.resnet_model.to(self.device)
+        self.nnue_model.export(self.nnue_out)
+
+        if self.gen == 1 or self.gen % 5 == 0:
+            shutil.copy2(self.resnet_out, self.hof_dir / f"resnet_gen_{self.gen:04d}.pt")
+            shutil.copy2(self.nnue_out, self.hof_dir / f"nnue_gen_{self.gen:04d}.nnue")
+            _prune_hof_directory(self.hof_dir, max_keep=32)
+
         clear_resnet_cache()
         clear_nnue_cache()
         reload_cpp_lib()
 
-        # Arena evaluation (deterministic low-noise Gumbel & C++ PVS+NNUE vs baselines)
-        az_eval_bot = MCTSAgent(
-            game,
-            c=1.5,
-            rollout_policy="resnet",
-            uct_variant="gumbel",
-            weights_path=str(resnet_out),
-            gumbel_max_actions=8,
-            gumbel_scale=0.15,
-        )
-        pvs_eval_bot = MinimaxAgent(
-            game,
-            max_candidates=12 if game_name == "xiangqi" else 8,
-            alpha_beta=True,
-            pvs=True,
-            quiescence=True,
-            eval_mode="nnue",
-            nnue_weights=str(nnue_out),
-            use_cpp=True,
-        )
-        az_score = evaluate_arena(
-            game,
-            az_eval_bot,
-            {"iterations": max(32, az_iters * 2), "timeout_seconds": 20},
-            base_mcts,
-            base_mcts_budget,
-            games=arena_games,
-            seed=9000 + gen * 100,
-        )
-        pvs_score = evaluate_arena(
-            game,
-            pvs_eval_bot,
-            {"depth": 9 if game_name == "tic_tac_toe" else 3, "timeout_seconds": 20},
-            base_mm,
-            base_mm_budget,
-            games=arena_games,
-            seed=9500 + gen * 100,
-        )
+        # Quick arena check (every gen early on, then every `periodic_arena_every` gens during long runs)
+        ran_arena = (self.gen <= 3) or (periodic_arena_every <= 1) or (self.gen % periodic_arena_every == 0)
+        if ran_arena:
+            az_eval_bot = MCTSAgent(
+                self.game,
+                c=1.5,
+                rollout_policy="resnet",
+                uct_variant="gumbel",
+                weights_path=str(self.resnet_out),
+                gumbel_max_actions=8,
+                gumbel_scale=0.15,
+            )
+            pvs_eval_bot = MinimaxAgent(
+                self.game,
+                max_candidates=12 if self.game_name == "xiangqi" else 8,
+                alpha_beta=True,
+                pvs=True,
+                quiescence=True,
+                eval_mode="nnue",
+                nnue_weights=str(self.nnue_out),
+                use_cpp=True,
+            )
+            self.last_az_score = evaluate_arena(
+                self.game,
+                az_eval_bot,
+                {"iterations": max(32, self.az_iters * 2), "timeout_seconds": 20},
+                self.base_mcts,
+                self.base_mcts_budget,
+                games=self.arena_games,
+                seed=9000 + self.gen * 100,
+            )
+            self.last_pvs_score = evaluate_arena(
+                self.game,
+                pvs_eval_bot,
+                {"depth": 9 if self.game_name == "tic_tac_toe" else 3, "timeout_seconds": 20},
+                self.base_mm,
+                self.base_mm_budget,
+                games=self.arena_games,
+                seed=9500 + self.gen * 100,
+            )
 
-        elapsed_total = round(time.perf_counter() - start_time, 1)
-        gen_sec = round(time.perf_counter() - gen_t0, 1)
-        az_elo = 1500.0 + _score_to_elo_delta(az_score)
-        pvs_elo = 1500.0 + _score_to_elo_delta(pvs_score)
+        gen_sec = time.perf_counter() - gen_t0
+        self.game_train_seconds += gen_sec
+        az_elo = 1500.0 + _score_to_elo_delta(self.last_az_score)
+        pvs_elo = 1500.0 + _score_to_elo_delta(self.last_pvs_score)
 
         row = {
-            "generation": gen,
-            "elapsed_sec": elapsed_total,
-            "buffer_positions": len(az_buffer),
+            "generation": self.gen,
+            "elapsed_sec": round(cumulative_train_sec + gen_sec, 1),
+            "game_elapsed_sec": round(self.game_train_seconds, 1),
+            "buffer_positions": len(self.az_buffer),
+            "total_positions": self.total_positions,
             "resnet_v_loss": round(v_loss, 4),
             "resnet_p_loss": round(p_loss, 4),
             "nnue_loss": round(n_loss, 4),
-            "gumbel_resnet_score_pct": round(100.0 * az_score, 1),
-            "pvs_nnue_score_pct": round(100.0 * pvs_score, 1),
+            "gumbel_resnet_score_pct": round(100.0 * self.last_az_score, 1),
+            "pvs_nnue_score_pct": round(100.0 * self.last_pvs_score, 1),
             "gumbel_est_elo": round(az_elo, 1),
             "pvs_est_elo": round(pvs_elo, 1),
         }
-        with csv_path.open("a", encoding="utf-8", newline="") as f:
+        with self.csv_path.open("a", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=list(row.keys()))
-            if write_header:
+            if self._write_header:
                 writer.writeheader()
-                write_header = False
+                self._write_header = False
             writer.writerow(row)
 
+        arena_note = "" if ran_arena else " [cached arena]"
         print(
-            f"[Gen {gen:02d} | {gen_sec:.1f}s] +{new_positions} pos (buf={len(az_buffer)}) | "
-            f"AZ_loss=(v:{v_loss:.4f}, p:{p_loss:.4f}) NNUE_loss={n_loss:.4f} | "
-            f"GumbelResNet={100*az_score:.1f}% (Elo~{az_elo:.0f}) | "
-            f"PVS+NNUE={100*pvs_score:.1f}% (Elo~{pvs_elo:.0f})",
+            f"[{self.game_name:11s} | Gen {self.gen:04d} | {gen_sec:5.1f}s] +{new_positions} pos (tot={self.total_positions:,}) | "
+            f"AZ=(v:{v_loss:.4f}, p:{p_loss:.4f}) NNUE={n_loss:.4f} | "
+            f"Gumbel={100*self.last_az_score:.1f}% PVS+NNUE={100*self.last_pvs_score:.1f}%{arena_note}",
             flush=True,
         )
+        return {"gen_sec": gen_sec, "row": row}
 
 
-def main(argv=None):
+def freeze_milestone_snapshot(
+    output_dir: Path,
+    tag: str,
+    target_hours: float,
+    actual_train_hours: float,
+    trainers: dict[str, LeagueGameTrainer],
+    weights_dir: Path | None = None,
+) -> tuple[Path, bool]:
+    """Freeze an immutable snapshot of all `resnet_*.pt` and `nnue_*.nnue` weights + metadata.
+
+    Returns:
+        `(milestone_dir, newly_created)` — if `milestone_meta.json` already exists, never overwrites it.
+    """
+    milestone_dir = Path(output_dir) / "milestones" / tag
+    meta_path = milestone_dir / "milestone_meta.json"
+    if meta_path.is_file():
+        print(f"[Milestone {tag}] Already frozen at {milestone_dir} — preserving immutable snapshot.", flush=True)
+        return milestone_dir, False
+
+    milestone_dir.mkdir(parents=True, exist_ok=True)
+    copied: set[str] = set()
+    for trainer in trainers.values():
+        if trainer.resnet_out.is_file():
+            shutil.copy2(trainer.resnet_out, milestone_dir / trainer.resnet_out.name)
+            copied.add(trainer.resnet_out.name)
+        if trainer.nnue_out.is_file():
+            shutil.copy2(trainer.nnue_out, milestone_dir / trainer.nnue_out.name)
+            copied.add(trainer.nnue_out.name)
+
+    # Also archive any companion game weights sitting in weights_dir (e.g., already-converged ttt)
+    w_scan = Path(weights_dir) if weights_dir is not None else default_resnet_path("gomoku").parent
+    if w_scan.is_dir():
+        for ext in ("resnet_*.pt", "nnue_*.nnue"):
+            for fp in w_scan.glob(ext):
+                if fp.name not in copied and fp.is_file():
+                    shutil.copy2(fp, milestone_dir / fp.name)
+                    copied.add(fp.name)
+
+    meta = {
+        "tag": tag,
+        "target_hours": round(target_hours, 6),
+        "actual_train_hours": round(actual_train_hours, 5),
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "files": sorted(copied),
+        "games": {g: t.snapshot_metadata() for g, t in trainers.items()},
+    }
+    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(
+        f"\n>>> [Milestone {tag}] Froze {len(copied)} weight files at {actual_train_hours:.3f}h -> {milestone_dir}",
+        flush=True,
+    )
+    return milestone_dir, True
+
+
+def _parse_milestones_arg(raw: str | None, has_hours: bool) -> list[float]:
+    if raw is None:
+        raw = DEFAULT_24H_MILESTONES if has_hours else ""
+    clean = raw.strip().lower()
+    if not clean or clean == "none":
+        return []
+    vals = []
+    for tok in clean.split(","):
+        tok = tok.strip()
+        if not tok:
+            continue
+        if tok.endswith("h"):
+            tok = tok[:-1]
+        vals.append(float(tok))
+    return sorted(set(vals))
+
+
+def _save_session_state(
+    state_path: Path,
+    cumulative_train_sec: float,
+    completed_milestones: list[str],
+    eval_rows: list[dict],
+    trainers: dict[str, LeagueGameTrainer],
+):
+    payload = {
+        "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "cumulative_train_sec": round(cumulative_train_sec, 3),
+        "completed_milestones": completed_milestones,
+        "eval_rows": eval_rows,
+        "games": {g: t.snapshot_metadata() for g, t in trainers.items()},
+    }
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def run_training_for_game(
+    game_name: str,
+    generations: int = 4,
+    games_per_gen: int = 16,
+    epochs_per_gen: int = 4,
+    max_hours: float | None = None,
+    resume: bool = False,
+    warm_start: bool = True,
+    seed: int = 42,
+    output_dir: str | Path = "runs/league_rl",
+    weights_dir: str | Path | None = None,
+    mcts_sims: int | None = None,
+):
+    """Backward-compatible single-game training entrypoint."""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    torch.manual_seed(seed)
+    trainer = LeagueGameTrainer(
+        game_name=game_name,
+        device=device,
+        output_dir=Path(output_dir),
+        weights_dir=Path(weights_dir) if weights_dir is not None else None,
+        games_per_gen=games_per_gen,
+        epochs_per_gen=epochs_per_gen,
+        mcts_sims=mcts_sims,
+        resume=resume,
+        warm_start=warm_start,
+        seed=seed,
+    )
+    print(f"\n=== League Self-Play RL [{game_name}] on {device} ===", flush=True)
+    target_sec = max_hours * 3600.0 if max_hours is not None else None
+    elapsed = 0.0
+    ran = 0
+    while True:
+        if target_sec is not None:
+            if elapsed >= target_sec and ran >= 1:
+                break
+            trainer.set_lr_progress(elapsed / max(1.0, target_sec))
+        elif ran >= generations:
+            break
+        res = trainer.run_one_generation(periodic_arena_every=5 if target_sec is not None else 1, cumulative_train_sec=elapsed)
+        elapsed += res["gen_sec"]
+        ran += 1
+
+
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="League Self-Play RL Trainer for AlphaZero ResNet & SOTA NNUE")
     parser.add_argument("--game", choices=["tic_tac_toe", "gomoku", "xiangqi", "all"], default="all")
-    parser.add_argument("--generations", type=int, default=4, help="Number of RL generations per game")
+    parser.add_argument("--generations", type=int, default=4, help="Number of RL generations per game (when --hours is omitted)")
     parser.add_argument("--games-per-gen", type=int, default=16, help="Self-play & cross-engine games per generation")
     parser.add_argument("--epochs", type=int, default=4, help="GPU training epochs per generation")
-    parser.add_argument("--hours", type=float, default=None, help="Optional wall-clock training budget in hours")
-    parser.add_argument("--resume", action="store_true", help="Resume from existing saved weights")
+    parser.add_argument("--hours", type=float, default=None, help="Total wall-clock training budget in hours (interleaved across games)")
+    parser.add_argument(
+        "--milestones",
+        default=None,
+        help="Comma-separated hour milestones to freeze & evaluate (default '0,0.5,1,2,3,6,12,24' with --hours; 'none' disables)",
+    )
+    parser.add_argument(
+        "--ttt-cap-minutes",
+        type=float,
+        default=15.0,
+        help="Max training minutes for 3x3 Tic-Tac-Toe in multi-game --hours mode (default: 15.0)",
+    )
+    parser.add_argument("--mcts-sims", type=int, default=None, help="Optional override for self-play MCTS simulations")
+    parser.add_argument("--output-dir", default="runs/league_rl", help="Directory for milestones, logs, and Elo tables")
+    parser.add_argument("--weights-dir", default=None, help="Optional custom directory for active weights (default: src/neural/weights)")
+    parser.add_argument("--gauntlet-games", type=int, default=2, help="Side-balanced games per anchor in live milestone Elo check")
+    parser.add_argument("--skip-milestone-eval", action="store_true", help="Freeze milestone snapshots without running live Elo gauntlet")
+    parser.add_argument("--resume", action="store_true", help="Resume from existing weights & session_state.json")
     parser.add_argument("--tabula-rasa", action="store_true", help="Disable Gen-1 tactical warm-start")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
 
     games = ["tic_tac_toe", "gomoku", "xiangqi"] if args.game == "all" else [args.game]
-    per_game_hours = (args.hours / len(games)) if args.hours is not None else None
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    weights_dir = Path(args.weights_dir) if args.weights_dir is not None else None
+    state_path = output_dir / "session_state.json"
 
+    prev_state = {}
+    if args.resume and state_path.is_file():
+        prev_state = json.loads(state_path.read_text(encoding="utf-8"))
+
+    cumulative_train_sec = float(prev_state.get("cumulative_train_sec", 0.0)) if args.resume else 0.0
+    completed_milestones: list[str] = list(prev_state.get("completed_milestones", [])) if args.resume else []
+    eval_rows: list[dict] = list(prev_state.get("eval_rows", [])) if args.resume else []
+    restored_games: dict = prev_state.get("games", {}) if args.resume else {}
+
+    target_total_sec: float | None = None
+    if args.hours is not None:
+        req_sec = args.hours * 3600.0
+        if args.resume and cumulative_train_sec >= req_sec - 1e-6:
+            target_total_sec = cumulative_train_sec + req_sec
+        else:
+            target_total_sec = req_sec
+
+    milestones_raw = _parse_milestones_arg(args.milestones, has_hours=(args.hours is not None))
+    if target_total_sec is not None:
+        target_hours = target_total_sec / 3600.0
+        active_milestones = [m for m in milestones_raw if m <= target_hours + 1e-6]
+    else:
+        active_milestones = milestones_raw
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    torch.manual_seed(args.seed)
+
+    trainers: dict[str, LeagueGameTrainer] = {}
     for g in games:
-        run_training_for_game(
+        trainers[g] = LeagueGameTrainer(
             game_name=g,
-            generations=args.generations,
+            device=device,
+            output_dir=output_dir,
+            weights_dir=weights_dir,
             games_per_gen=args.games_per_gen,
             epochs_per_gen=args.epochs,
-            max_hours=per_game_hours,
+            mcts_sims=args.mcts_sims,
             resume=args.resume,
             warm_start=not args.tabula_rasa,
             seed=args.seed,
+            restored_meta=restored_games.get(g),
         )
+
+    print(f"\n=== League Self-Play RL Session on {device} ===", flush=True)
+    print(f"Games: {games} | Output: {output_dir.resolve()}", flush=True)
+    if target_total_sec is not None:
+        rem_h = max(0.0, (target_total_sec - cumulative_train_sec) / 3600.0)
+        print(
+            f"Budget: cumulative target {target_total_sec/3600.0:.2f}h (elapsed {cumulative_train_sec/3600.0:.2f}h, remaining {rem_h:.2f}h) | "
+            f"TTT cap: {args.ttt_cap_minutes:.1f}m | Milestones: {[format_milestone_tag(m) for m in active_milestones]}",
+            flush=True,
+        )
+    else:
+        print(
+            f"Budget: {args.generations} generations/game | Milestones: {[format_milestone_tag(m) for m in active_milestones]}",
+            flush=True,
+        )
+
+    # Track last evaluated milestone for consecutive milestone calibration
+    last_eval_dir: Path | None = None
+    last_rows_by_game: dict[str, dict] = {}
+    if eval_rows and completed_milestones:
+        last_tag = completed_milestones[-1]
+        cand_dir = output_dir / "milestones" / last_tag
+        if cand_dir.is_dir():
+            last_eval_dir = cand_dir
+            last_rows_by_game = {r["game"]: r for r in eval_rows if r.get("milestone") == last_tag}
+
+    def trigger_milestone(m_hours: float):
+        nonlocal last_eval_dir, last_rows_by_game
+        tag = format_milestone_tag(m_hours)
+        if tag in completed_milestones:
+            return
+        m_dir, newly_frozen = freeze_milestone_snapshot(
+            output_dir=output_dir,
+            tag=tag,
+            target_hours=m_hours,
+            actual_train_hours=cumulative_train_sec / 3600.0,
+            trainers=trainers,
+            weights_dir=weights_dir,
+        )
+        # Training clock is paused while gauntlet evaluation runs
+        if not args.skip_milestone_eval:
+            ev_t0 = time.perf_counter()
+            res = evaluate_single_milestone_gauntlet(
+                milestone_dir=m_dir,
+                games=games,
+                games_per_anchor=args.gauntlet_games,
+                prev_rows_by_game=last_rows_by_game if last_rows_by_game else None,
+                prev_milestone_dir=last_eval_dir,
+                seed=7000 + len(completed_milestones) * 500,
+            )
+            eval_rows.extend(res["rows"])
+            csv_p, md_p = write_milestone_reports(eval_rows, output_dir)
+            last_eval_dir = m_dir
+            last_rows_by_game = res["rows_by_game"]
+            ev_sec = time.perf_counter() - ev_t0
+            summary_bits = []
+            for g_name, r in res["rows_by_game"].items():
+                summary_bits.append(f"{g_name}: AZ={r['az_elo']:.0f} / PVS={r['pvs_elo']:.0f}")
+            print(
+                f">>> [Milestone {tag} Evaluated in {ev_sec:.1f}s] {' | '.join(summary_bits)}\n"
+                f"    Updated tables -> {csv_p} & {md_p}",
+                flush=True,
+            )
+
+        completed_milestones.append(tag)
+        _save_session_state(state_path, cumulative_train_sec, completed_milestones, eval_rows, trainers)
+
+    # Trigger 0h baseline milestone BEFORE Gen 1
+    for m in active_milestones:
+        if m <= 1e-12:
+            trigger_milestone(m)
+
+    ttt_cap_sec = args.ttt_cap_minutes * 60.0
+    ttt_cap_logged = False
+    periodic_arena = 5 if target_total_sec is not None else 1
+    start_gens = {g: t.gen for g, t in trainers.items()}
+
+    while True:
+        if target_total_sec is not None:
+            if cumulative_train_sec >= target_total_sec:
+                break
+        else:
+            if all((trainers[g].gen - start_gens[g]) >= args.generations for g in games):
+                break
+
+        round_games = []
+        for g in games:
+            t = trainers[g]
+            if target_total_sec is not None:
+                if len(games) > 1 and g == "tic_tac_toe" and t.gen >= 1 and t.game_train_seconds >= ttt_cap_sec:
+                    if not ttt_cap_logged:
+                        print(
+                            f"\n>>> [Scheduler] tic_tac_toe reached {args.ttt_cap_minutes:.1f}m cap (Gen {t.gen}) — "
+                            f"dedicating 100% compute to {[x for x in games if x != 'tic_tac_toe']}.\n",
+                            flush=True,
+                        )
+                        ttt_cap_logged = True
+                    continue
+                round_games.append(g)
+            else:
+                if (t.gen - start_gens[g]) < args.generations:
+                    round_games.append(g)
+
+        if not round_games:
+            break
+
+        for g in round_games:
+            t = trainers[g]
+            if target_total_sec is not None:
+                if cumulative_train_sec >= target_total_sec:
+                    break
+                t.set_lr_progress(cumulative_train_sec / max(1.0, target_total_sec))
+
+            res = t.run_one_generation(periodic_arena_every=periodic_arena, cumulative_train_sec=cumulative_train_sec)
+            cumulative_train_sec += res["gen_sec"]
+            _save_session_state(state_path, cumulative_train_sec, completed_milestones, eval_rows, trainers)
+
+            # Check if any milestone threshold was crossed
+            cur_hours = cumulative_train_sec / 3600.0
+            for m in active_milestones:
+                if m > 1e-12 and cur_hours >= m - 1e-9:
+                    trigger_milestone(m)
+
+    # Guarantee final milestone(s) up to target_hours are frozen when --hours completes
+    if target_total_sec is not None:
+        target_hours = target_total_sec / 3600.0
+        for m in active_milestones:
+            if m <= target_hours + 1e-6:
+                trigger_milestone(m)
+
+    _save_session_state(state_path, cumulative_train_sec, completed_milestones, eval_rows, trainers)
+    print(f"\n=== Training Complete | Cumulative train time: {cumulative_train_sec/3600.0:.3f}h ===", flush=True)
     return 0
 
 

@@ -81,8 +81,13 @@ Chạy đối đầu hai chế độ SOTA mở rộng (**Đế chế CPU: `PVS +
 ```powershell
 uv sync --extra nn
 python scripts/build_cpp.py
-python scripts/train_league_rl.py --game all --generations 5
-python scripts/train_league_rl.py --game gomoku --hours 4 --resume
+# Treo máy 1 lệnh duy nhất 24h (tự dừng 3x3 sau 15p, dồn GPU+C++ cho Gomoku & Cờ Tướng,
+# tự đóng băng cặp resnet+nnue tại 0h,0.5h,1h,2h,3h,6h,12h,24h và xuất bảng Elo CSV/Markdown):
+python scripts/train_league_rl.py --game all --hours 24
+# Nếu tạm dừng giữa chừng, chạy nối tiếp không mất tiến độ và không ghi đè mốc cũ:
+python scripts/train_league_rl.py --game all --hours 24 --resume
+# Chấm giải vòng tròn Cross-Milestone Bradley-Terry Elo sau khi train xong:
+python scripts/evaluate_milestones.py --cross-milestone --games all --games-per-pair 4
 uv run deletemyai run --game all --opponent pvs_nnue
 uv run deletemyai run --game all --opponent gumbel_resnet
 uv run deletemyai run configs/sweeps/sota_comparison.json --jobs 4

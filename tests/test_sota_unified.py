@@ -125,3 +125,68 @@ class UnifiedSotaTests(unittest.TestCase):
         match = play_match(cfg, 0)
         self.assertEqual(match["reason"], "normal")
         self.assertIn(match["result"], (-1, 0, 1))
+
+    def test_milestone_freezing_immutability_and_elo_table_export(self):
+        from scripts import evaluate_milestones, train_league_rl
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "league_out"
+            w_dir = Path(tmp) / "weights"
+
+            rc = train_league_rl.main([
+                "--game", "tic_tac_toe",
+                "--generations", "1",
+                "--games-per-gen", "2",
+                "--epochs", "1",
+                "--milestones", "0,0.00001",
+                "--gauntlet-games", "2",
+                "--output-dir", str(out_dir),
+                "--weights-dir", str(w_dir),
+                "--seed", "123",
+            ])
+            self.assertEqual(rc, 0)
+
+            m0_dir = out_dir / "milestones" / "0h"
+            m1_dir = out_dir / "milestones" / "1e-05h"
+            for d in (m0_dir, m1_dir):
+                self.assertTrue((d / "resnet_ttt.pt").is_file(), f"Missing resnet_ttt.pt in {d}")
+                self.assertTrue((d / "nnue_ttt.nnue").is_file(), f"Missing nnue_ttt.nnue in {d}")
+                self.assertTrue((d / "milestone_meta.json").is_file(), f"Missing milestone_meta.json in {d}")
+
+            csv_path = out_dir / "milestones_summary.csv"
+            md_path = out_dir / "milestones_table.md"
+            self.assertTrue(csv_path.is_file() and csv_path.stat().st_size > 0)
+            self.assertTrue(md_path.is_file() and md_path.stat().st_size > 0)
+            self.assertIn("0h", md_path.read_text(encoding="utf-8"))
+
+            # Verify immutability on --resume: 0h frozen weights must NEVER be overwritten
+            m0_resnet_bytes = (m0_dir / "resnet_ttt.pt").read_bytes()
+            m0_nnue_bytes = (m0_dir / "nnue_ttt.nnue").read_bytes()
+            rc_resume = train_league_rl.main([
+                "--game", "tic_tac_toe",
+                "--generations", "1",
+                "--games-per-gen", "2",
+                "--epochs", "1",
+                "--milestones", "0,0.00001",
+                "--gauntlet-games", "2",
+                "--output-dir", str(out_dir),
+                "--weights-dir", str(w_dir),
+                "--resume",
+                "--seed", "123",
+            ])
+            self.assertEqual(rc_resume, 0)
+            self.assertEqual((m0_dir / "resnet_ttt.pt").read_bytes(), m0_resnet_bytes)
+            self.assertEqual((m0_dir / "nnue_ttt.nnue").read_bytes(), m0_nnue_bytes)
+
+            # Verify standalone cross-milestone Bradley-Terry Elo evaluator
+            rc_eval = evaluate_milestones.main([
+                "--milestones-dir", str(out_dir / "milestones"),
+                "--output-dir", str(out_dir),
+                "--games", "tic_tac_toe",
+                "--games-per-pair", "2",
+                "--cross-milestone",
+            ])
+            self.assertEqual(rc_eval, 0)
+            cross_md = out_dir / "cross_milestone_elo.md"
+            self.assertTrue(cross_md.is_file() and cross_md.stat().st_size > 0)
+            self.assertIn("Bradley-Terry", cross_md.read_text(encoding="utf-8"))
