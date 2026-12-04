@@ -11,11 +11,25 @@
       <span class="arena-icon" aria-label="Bot Arena">♜</span>
       <label class="sr-only" for="game-select">Game</label><select id="game-select"></select>
       <label class="sr-only" for="match-select">Match</label><select id="match-select"></select>
+      <div class="toolbar-actions">
+        <button id="flip-board" type="button" title="Flip board orientation">⇅ Flip</button>
+      </div>
       <span id="status" class="status" role="status" aria-live="polite"></span>
     </header>
     <section class="board-panel panel" aria-label="Match replay">
       <div class="board-heading"><span id="game-label"></span><span id="board-position"></span></div>
-      <div class="board-stage" id="board-stage"><div id="ranks" class="ranks" aria-hidden="true"></div><div id="board" class="board-grid" role="group" aria-label="Game board"></div><div id="files" class="files" aria-hidden="true"></div></div>
+      <div class="board-arena-row">
+        <div class="eval-bar-wrap" id="eval-bar-wrap" aria-label="Position evaluation advantage">
+          <span id="eval-top-label" class="eval-pct top">50%</span>
+          <div class="eval-track">
+            <div id="eval-fill-top" class="eval-fill-top" style="height:50%"></div>
+            <div class="eval-midline"></div>
+            <div class="eval-fill-bottom"></div>
+          </div>
+          <span id="eval-bottom-label" class="eval-pct bottom">50%</span>
+        </div>
+        <div class="board-stage" id="board-stage"><div id="ranks" class="ranks" aria-hidden="true"></div><div id="board" class="board-grid" role="group" aria-label="Game board"></div><div id="files" class="files" aria-hidden="true"></div></div>
+      </div>
       <p id="preview-notice" class="preview-notice" hidden></p>
       <p id="rules" class="muted board-rules"></p>
     </section>

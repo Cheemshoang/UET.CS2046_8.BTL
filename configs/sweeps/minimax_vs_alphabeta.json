@@ -1,0 +1,42 @@
+[
+  {
+    "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+    "players": [
+      {
+        "name": "Alpha-Beta (3x3)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "move_ordering": true},
+        "budget": {"depth": 9, "timeout_seconds": 30}
+      },
+      {
+        "name": "Pure Minimax (3x3)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": false, "move_ordering": true},
+        "budget": {"depth": 9, "timeout_seconds": 30}
+      }
+    ],
+    "seed": 42,
+    "games": 50,
+    "swap_sides": true
+  },
+  {
+    "game": {"name": "gomoku", "size": 15, "connect": 5},
+    "players": [
+      {
+        "name": "Alpha-Beta (Gomoku d=3)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "move_ordering": true, "max_candidates": 8},
+        "budget": {"depth": 3, "timeout_seconds": 30}
+      },
+      {
+        "name": "Pure Minimax (Gomoku d=3)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": false, "move_ordering": true, "max_candidates": 8},
+        "budget": {"depth": 3, "timeout_seconds": 30}
+      }
+    ],
+    "seed": 100,
+    "games": 50,
+    "swap_sides": true
+  }
+]

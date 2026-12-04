@@ -1,0 +1,24 @@
+{
+  "game": {"name": "gomoku", "size": 15, "connect": 5},
+  "players": [
+    {
+      "name": "Alpha-Beta Baseline",
+      "strategy": "src.strategies.minimax:MinimaxAgent",
+      "params": {"alpha_beta": true, "max_candidates": 8},
+      "budget": {"depth": 2, "timeout_seconds": 30}
+    },
+    {
+      "name": "MCTS + UCT",
+      "strategy": "src.strategies.mcts:MCTSAgent",
+      "params": {"c": 1.4, "rollout_policy": "heuristic", "uct_variant": "standard"},
+      "budget": {"iterations": 1000, "timeout_seconds": 30}
+    }
+  ],
+  "seed": 42,
+  "games": 50,
+  "swap_sides": true,
+  "sweep": {
+    "players.1.params.c": [0.5, 1.0, 1.4, 2.0],
+    "players.1.budget.iterations": [100, 300, 500, 1000, 2000, 5000]
+  }
+}

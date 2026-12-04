@@ -4,21 +4,26 @@ import random
 import time
 
 from src.contracts import Decision
-from src.games.connect_n import ConnectN
+from src.games.registry import create_game
 from src.simulation.worker import BotWorker
 
 
-def play_match(config, index):
-    game = ConnectN(**config["game"])
-    players = list(config["players"])
+def play_match(config, index, worker_pair=None):
+    game = create_game(config["game"])
+    base_players = list(config["players"])
     order = [1, 0] if config["swap_sides"] and index % 2 else [0, 1]
-    players = [players[i] for i in order]
+    players = [base_players[i] for i in order]
     seed = config["seed"] + index
-    rng, state, history, workers = random.Random(seed), game.initial_state(), [], []
+    rng, state, history = random.Random(seed), game.initial_state(), []
+    owns_workers = worker_pair is None
+    workers = []
     result, reason, error_message = None, "normal", None
     try:
-        for player in players:
-            workers.append(BotWorker(game, player))
+        if owns_workers:
+            for player in players:
+                workers.append(BotWorker(game, player))
+        else:
+            workers = [worker_pair[i] for i in order]
         while game.outcome(state) is None:
             side = 0 if state.to_move == 1 else 1
             started = time.perf_counter()
@@ -46,16 +51,31 @@ def play_match(config, index):
                 result, reason = -state.to_move, "technical_loss"
                 error_message = f"{type(error).__name__}: {error}"
                 break
-            history.append({"move": list(decision.move), "player": state.to_move,
-                            "elapsed_ms": round((time.perf_counter() - started) * 1000, 3),
-                            "metrics": decision.metrics})
+            elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
+            history.append({
+                "move": list(decision.move),
+                "player": state.to_move,
+                "elapsed_ms": elapsed_ms,
+                "think_ms": round(getattr(workers[side], "last_think_ms", elapsed_ms), 3),
+                "metrics": decision.metrics,
+            })
             state = next_state
         if result is None:
             result = game.outcome(state)
     finally:
-        for worker in workers:
-            worker.close()
-    return {"schema_version": 1, "game": config["game"], "seed": seed,
-            "players": players, "player_order": order, "moves": history,
-            "result": result, "reason": reason, "error": error_message,
-            "winning_line": game.winning_line(state), "final_board": state.board}
+        if owns_workers:
+            for worker in workers:
+                worker.close()
+    return {
+        "schema_version": 1,
+        "game": config["game"],
+        "seed": seed,
+        "players": players,
+        "player_order": order,
+        "moves": history,
+        "result": result,
+        "reason": reason,
+        "error": error_message,
+        "winning_line": game.winning_line(state),
+        "final_board": state.board,
+    }

@@ -100,3 +100,22 @@ class MCTSTests(unittest.TestCase):
             with self.subTest(iterations=iterations), self.assertRaises(ValueError):
                 MCTSAgent(game).select_move(game.initial_state(), game.legal_moves(game.initial_state()),
                                              {"iterations": iterations}, random.Random(1))
+
+    def test_all_uct_variants_and_heuristic_rollout_deterministic_and_conserve_visits(self):
+        for game_cfg in (ConnectN(), ConnectN("gomoku", 15, 5)):
+            state = game_cfg.initial_state()
+            if game_cfg.name == "gomoku":
+                state = game_cfg.apply_move(state, (7, 7))
+                state = game_cfg.apply_move(state, (7, 8))
+            legal = game_cfg.legal_moves(state)
+            for variant in ("standard", "no_sqrt", "no_log", "ucb1_tuned", "progressive_bias"):
+                for policy in ("random", "heuristic"):
+                    with self.subTest(game=game_cfg.name, variant=variant, policy=policy):
+                        bot = MCTSAgent(game_cfg, c=1.4, rollout_policy=policy, uct_variant=variant)
+                        d1 = bot.select_move(state, legal, {"iterations": 30}, random.Random(99))
+                        d2 = bot.select_move(state, legal, {"iterations": 30}, random.Random(99))
+                        self.assertEqual(d1, d2)
+                        self.assertIn(d1.move, legal)
+                        self.assertEqual(d1.metrics["uct_variant"], variant)
+                        self.assertEqual(d1.metrics["rollout"], policy)
+                        self.assertEqual(sum(c["visits"] for c in d1.metrics["candidates"]), 30)

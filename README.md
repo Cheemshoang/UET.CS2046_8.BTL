@@ -1,60 +1,92 @@
-# MY LAB
+# MY LAB — AI Board Game Arena (Tic-Tac-Toe, Gomoku & Xiangqi)
 
-Hai bot Python đấu nhau trên Tic-tac-toe 3×3 hoặc Gomoku 15×15, xuất HTML tự chứa để xem replay. Không cần server, Node hoặc thư viện runtime bên ngoài.
+Khung thực nghiệm và thi đấu AI bằng Python chuẩn cho ba trò chơi **Tic-tac-toe (3×3)**, **Gomoku (15×15)** và **Cờ tướng — Xiangqi (9×10)**, xuất báo cáo CSV/JSONL, bảng LaTeX/đồ thị IEEE và file HTML tự chứa để xem replay offline hoặc đấu trực tiếp trên trình duyệt (`PvE`, `PvP`, `EvE`). Core engine không phụ thuộc thư viện runtime bên ngoài (`dependencies = []`).
 
-## Chạy nhanh
+## 1. Yêu cầu hệ thống & Cài đặt
 
-Python 3.14 và [uv](https://docs.astral.sh/uv/) được yêu cầu. Chạy từ root repo:
+Yêu cầu **Python >= 3.11** (tương thích Python 3.11–3.14) và [uv](https://docs.astral.sh/uv/). Chạy từ thư mục gốc repo:
 
 ```powershell
 uv sync
+```
+
+Nếu cần xuất đồ thị `.pdf`/`.png` chuẩn IEEE bằng `matplotlib`, cài thêm nhóm tùy chọn `plot`:
+
+```powershell
+uv sync --extra plot
+```
+
+## 2. Chạy nhanh Simulation Offline
+
+Chạy preset mặc định trên cả 3 bàn cờ (**Tic-tac-toe**, **Gomoku**, **Xiangqi**):
+
+```powershell
 uv run deletemyai run --game all
-```
-
-Lệnh in đường dẫn `runs/<run-id>/report.html`. Mở file bằng trình duyệt; chọn bàn 3×3/Gomoku và ván, dùng Play/Pause, timeline hoặc tiến/lùi để xem từng nước. HTML có sẵn dữ liệu và assets, vẫn mở được khi ngắt mạng. Không tính nước mới trong trình duyệt.
-
-Chỉ chạy một loại bàn hoặc dùng config riêng:
-
-```powershell
-uv run deletemyai run --game tic_tac_toe
-uv run deletemyai run --game gomoku
-uv run deletemyai run configs/smoke.json
-uv run deletemyai run configs/gomoku.json
-```
-
-Mỗi preset có hai ván và đổi bên đi trước. `--output <folder>` đổi thư mục chứa kết quả. Mỗi run tạo config, metadata, log JSONL, summary CSV và HTML riêng.
-
-Cho **Minimax đấu MCTS + UCT** trên cả hai loại bàn:
-
-```powershell
 uv run deletemyai run --game all --opponent mcts
 ```
 
-Hoặc chạy một config để chỉnh `c`, iteration, seed và số ván:
+Lệnh in ra đường dẫn `runs/<run-id>/report.html`. Mở file này trực tiếp bằng trình duyệt (hoạt động hoàn toàn offline): chọn bàn cờ, ván đấu, dùng Play/Pause, timeline hoặc phím mũi tên trái/phải để xem lại từng nước đi và bảng thống kê ứng viên tại nút gốc (`W, N, W/N` hoặc `Score`).
+
+Chạy riêng từng bàn hoặc file cấu hình:
 
 ```powershell
-uv run deletemyai run configs/minimax-vs-mcts.json
-uv run deletemyai run configs/gomoku-minimax-vs-mcts.json
+uv run deletemyai run --game tic_tac_toe --opponent mcts
+uv run deletemyai run --game gomoku --opponent mcts
+uv run deletemyai run --game xiangqi --opponent mcts
+uv run deletemyai run configs/smoke.json
 ```
 
-3×3 mặc định 1000 iteration/lượt, Gomoku 300, c = 1.4; hai ván đổi bên. HTML hiển thị W, N, W/N tại gốc của các lượt MCTS. Xem [MCTS + UCT](docs/mcts.md) để đối chiếu đề và giới hạn của baseline.
+## 3. Chế độ Web Live Demo (`PvE / PvP / EvE`)
 
-## Thuật toán và kiểm thử
+Khởi chạy local server (dùng `http.server` chuẩn, bind `127.0.0.1`) phục vụ demo vấn đáp trực tiếp:
 
-Hiện có **Minimax với Alpha-beta pruning** và **MCTS + UCT với rollout ngẫu nhiên**. Minimax trên 3×3 mặc định depth 9 tìm đầy đủ; Gomoku mặc định depth 2, tối đa 8 nước ứng viên gần quân ở mỗi nút, luôn ưu tiên nước thắng/chặn ngay. MCTS mở rộng mọi nước hợp lệ, chọn nhánh bằng UCT và chọn nước cuối theo visits lớn nhất. Ngân sách MCTS hữu hạn nên vẫn có thể thua.
+```powershell
+uv run deletemyai serve --port 8000
+```
+
+Mở `http://127.0.0.1:8000` trên trình duyệt:
+- Chọn trò chơi (**3×3 Tic-tac-toe**, **15×15 Gomoku**, **9×10 Xiangqi**).
+- Chọn chế độ **PvE (Người đấu Bot)**, **PvP (Hai người chơi)** hoặc **EvE (Bot đấu Bot)**.
+- Tùy chỉnh trực tiếp chiến lược (`Minimax / Alpha-Beta`, `MCTS + UCT`, `Random`), độ sâu/số vòng lặp (`depth` / `iterations`), hệ số khám phá `c`, `rollout_policy` (`random` / `heuristic`) và biến thể UCT (`standard`, `no_sqrt`, `no_log`, `ucb1_tuned`, `progressive_bias`).
+- Bấm **Export Offline Replay** bất kỳ lúc nào để tải về file `report.html` tự chứa.
+
+## 4. Chạy Thực nghiệm Hàng loạt (Sweeps) & Xuất Bảng/Đồ thị IEEE
+
+Hỗ trợ chạy song song đa nhân bằng `--jobs` và tự động nhân lưới cấu hình (`configs/sweeps/*.json`, mỗi cấu hình $\ge 50$ ván, `swap_sides: true`):
+
+```powershell
+uv run deletemyai run configs/sweeps/minimax_vs_alphabeta.json --jobs 4
+uv run deletemyai run configs/sweeps/mcts_c_iterations_ttt.json --jobs 4
+uv run deletemyai run configs/sweeps/mcts_c_iterations_gomoku.json --jobs 4
+uv run deletemyai run configs/sweeps/rollout_random_vs_heuristic.json --jobs 4
+uv run deletemyai run configs/sweeps/uct_variants_bonus.json --jobs 4
+uv run deletemyai run configs/sweeps/xiangqi_benchmark.json --jobs 4
+```
+
+Xuất bảng LaTeX (`ieee_tables.tex`) và biểu đồ `.pdf`/`.png` (300 DPI) từ thư mục kết quả:
+
+```powershell
+uv run python scripts/plot_ieee.py runs/<run-id>
+```
+
+## 5. Thuật toán & Kiểm thử
+
+- **`ConnectN` (3×3 & Gomoku 15×15):** Tối ưu kiểm tra thắng 4 hướng bằng phép dịch **Bitboard** $O(1)$, băm **Zobrist** $O(1)$ và hàm lượng giá mẫu hình chiến thuật (`FIVE`, `LIVE_FOUR`, `DEAD_FOUR`, `GAPPED_FOUR`, `LIVE_THREE`, ...) có trọng số theo lượt đi (`tempo`).
+- **`Xiangqi` (Cờ tướng 9×10):** Đầy đủ luật di chuyển/ăn quân của 7 loại quân, cản chân Mã, cản mắt Tượng, ngòi Pháo, cấm lộ mặt Tướng, bắt buộc đỡ chiếu, hết nước đi = thua, hòa khi lặp thế cờ 3 lần (Zobrist history) hoặc đạt `max_halfmoves`. Lượng giá lực lượng + vị trí (Piece-Square) và sắp xếp nước đi theo **MVV-LVA**.
+- **`MinimaxAgent`:** Hỗ trợ cả Minimax thuần (`alpha_beta=False`) và cắt tỉa Alpha-Beta (`alpha_beta=True`), sắp xếp nước đi (`move_ordering`), tìm kiếm sâu dần có kiểm tra thời gian thực trong đệ quy (`iterative_deepening`), và bảng băm Zobrist (`use_tt`).
+- **`MCTSAgent`:** Hỗ trợ `rollout_policy` (`random` với Bitboard tăng tốc trên `ConnectN`, hoặc `heuristic` với Early Truncation quy đổi điểm lượng giá về $[-1, 1]$) cùng 5 biến thể công thức UCT (`standard`, `no_sqrt`, `no_log`, `ucb1_tuned`, `progressive_bias`).
+
+Chạy toàn bộ bộ kiểm thử (`unittest` chuẩn):
 
 ```powershell
 uv run python -m unittest discover -s tests -v
 ```
 
-Test gồm luật, Minimax không thua với seed kiểm tra trước mọi phản hồi 3×3 ở cả hai bên, chiến thuật Gomoku, công thức UCT, góc nhìn phần thưởng MCTS, visits, worker timeout/crash/nước sai, đấu hai thuật toán, log và HTML offline. Xem [hướng dẫn test](docs/testing.md) cho kiểm tra UI thủ công.
+## 6. Tài liệu chi tiết
 
-## Tài liệu và UI
-
-- [Thêm strategy](docs/strategy-guide.md)
-- [Luồng chạy và output](docs/execution-flow.md)
-- [Kế hoạch đầy đủ](docs/implementation-plan.md)
-
-UI theo bố cục tham chiếu: bàn cờ bên trái; playback, thẻ bot, bảng ứng viên và lịch sử bên phải. Dùng nền tối, điểm nhấn vàng và bàn màu gỗ. Có ba lựa chọn 3×3, Gomoku và Xiangqi. Cờ tướng hiện là giao diện bàn khai cuộc 9×10, sẽ nối engine sau. Nhãn giao diện dùng tiếng Anh, quân cờ tướng giữ chữ Hán. Xem [thiết kế UI và kiểm tra layout](docs/ui.md).
-
-Chưa triển khai rollout heuristic, ma trận benchmark, API, chơi trực tiếp PvP/PvE hoặc agent Codex. Worker chỉ giới hạn thời gian, không phải sandbox chạy code không tin cậy.
+- [Đặc tả nâng cấp hệ thống](docs/upgrade-spec.md)
+- [Hướng dẫn thêm strategy](docs/strategy-guide.md)
+- [Luồng chạy và cấu trúc log](docs/execution-flow.md)
+- [Chi tiết MCTS + UCT](docs/mcts.md)
+- [Hướng dẫn kiểm thử và nghiệm thu](docs/testing.md)
+- [Thiết kế UI replay](docs/ui.md)

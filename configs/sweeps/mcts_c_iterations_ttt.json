@@ -1,0 +1,24 @@
+{
+  "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+  "players": [
+    {
+      "name": "Minimax Baseline",
+      "strategy": "src.strategies.minimax:MinimaxAgent",
+      "params": {"alpha_beta": true},
+      "budget": {"depth": 9, "timeout_seconds": 20}
+    },
+    {
+      "name": "MCTS + UCT",
+      "strategy": "src.strategies.mcts:MCTSAgent",
+      "params": {"c": 1.4, "rollout_policy": "random", "uct_variant": "standard"},
+      "budget": {"iterations": 1000, "timeout_seconds": 20}
+    }
+  ],
+  "seed": 42,
+  "games": 50,
+  "swap_sides": true,
+  "sweep": {
+    "players.1.params.c": [0.5, 1.0, 1.4, 2.0],
+    "players.1.budget.iterations": [100, 300, 500, 1000, 2000, 5000]
+  }
+}
