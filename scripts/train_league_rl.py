@@ -250,7 +250,7 @@ def play_league_episode(
     state = game.initial_state()
     steps = []
     ply = 0
-    max_plies = 9 if game.name == "tic_tac_toe" else (70 if game.name == "gomoku" else 90)
+    max_plies = 9 if game.name == "tic_tac_toe" else (70 if game.name == "gomoku" else 130)
     swap = rng.random() < 0.5
 
     eff_pvs_depth = pvs_depth if game.name == "tic_tac_toe" else (min(4, pvs_depth + 1) if mode == "pvs_selfplay" else pvs_depth)
@@ -307,7 +307,7 @@ def play_league_episode(
 
     final_out = game.outcome(state)
     if final_out is None:
-        scale = 2500.0 if game.name == "xiangqi" else 15000.0
+        scale = 900.0 if game.name == "xiangqi" else 12000.0
         raw_p1 = heuristic_evaluate(game, state) * state.to_move
         z_p1 = math.tanh(raw_p1 / scale)
         discrete_out = 1 if z_p1 > 0.25 else (-1 if z_p1 < -0.25 else 0)
@@ -468,6 +468,12 @@ def evaluate_arena(game, challenger_bot, challenger_budget: dict, baseline_bot, 
             state = game.apply_move(state, dec.move)
             plies += 1
         out = game.outcome(state)
+        if out is None and game.name == "xiangqi":
+            ev = heuristic_evaluate(game, state) * state.to_move
+            if ev >= 400:
+                out = 1
+            elif ev <= -400:
+                out = -1
         if out is None or out == 0:
             score += 0.5
         elif out == challenger_side:

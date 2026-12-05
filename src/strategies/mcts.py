@@ -313,7 +313,7 @@ class MCTSAgent:
                 leaf = leaves[idx]
                 if leaf.child_priors is None:
                     h_probs = self._heuristic_prior_distribution(leaf.state, leaf.untried)
-                    w_nn = 0.85 if resnet.has_trained_weights else 0.35
+                    w_nn = (0.96 if getattr(self.game, "name", "") == "xiangqi" else 0.85) if resnet.has_trained_weights else 0.35
                     leaf.child_priors = {
                         m: w_nn * probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0)
                         for m in leaf.untried
@@ -357,7 +357,7 @@ class MCTSAgent:
             resnet = self._get_resnet()
             r_probs, root_val = resnet.evaluate_single(state, legal_moves)
             h_probs = self._heuristic_prior_distribution(state, legal_moves)
-            w_nn = 0.85 if resnet.has_trained_weights else 0.35
+            w_nn = (0.96 if getattr(self.game, "name", "") == "xiangqi" else 0.85) if resnet.has_trained_weights else 0.35
             root_priors = {m: w_nn * r_probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0) for m in legal_moves}
             root_val = float(root_val)
         elif self.rollout_policy == "nnue":
@@ -476,7 +476,7 @@ class MCTSAgent:
                     for m in active:
                         ch = root.children.get(m)
                         q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix
-                        sigma_q = (50.0 + max_n) * 0.1 * q_hat
+                        sigma_q = (50.0 + max_n) * 0.15 * q_hat
                         scored_active.append((gumbels[m] + logits[m] + sigma_q, m))
                     scored_active.sort(key=lambda item: (-item[0], item[1]))
                     keep = max(1, (len(active) + 1) // 2)
@@ -490,7 +490,7 @@ class MCTSAgent:
                 def _final_gumbel_key(m):
                     ch = root.children.get(m)
                     q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix_final
-                    sigma_q = (50.0 + max_n_final) * 0.1 * q_hat
+                    sigma_q = (50.0 + max_n_final) * 0.15 * q_hat
                     return (-(gumbels[m] + logits[m] + sigma_q), -(ch.visits if ch else 0), m)
                 chosen = min(active, key=_final_gumbel_key)
 
@@ -499,7 +499,7 @@ class MCTSAgent:
             for m in legal_moves:
                 ch = root.children.get(m)
                 q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix_final
-                sigma_q = (50.0 + max_n_final) * 0.1 * q_hat
+                sigma_q = (50.0 + max_n_final) * 0.15 * q_hat
                 completed_logits.append(logits[m] + sigma_q)
             max_cl = max(completed_logits)
             cl_exps = [math.exp(cl - max_cl) for cl in completed_logits]
