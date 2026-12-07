@@ -1,0 +1,102 @@
+[
+  {
+    "game": {"name": "gomoku", "size": 15, "connect": 5},
+    "players": [
+      {
+        "name": "Alpha-Beta Baseline (d=2)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "max_candidates": 8},
+        "budget": {"depth": 2, "timeout_seconds": 30}
+      },
+      {
+        "name": "PVS + NNUE C++17 (d=4)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "pvs": true, "quiescence": true, "eval_mode": "nnue", "max_candidates": 8},
+        "budget": {"depth": 4, "timeout_seconds": 30}
+      }
+    ],
+    "seed": 42,
+    "games": 50,
+    "swap_sides": true
+  },
+  {
+    "game": {"name": "gomoku", "size": 15, "connect": 5},
+    "players": [
+      {
+        "name": "UCT Standard (iter=64)",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {"c": 1.4, "uct_variant": "standard", "rollout_policy": "random"},
+        "budget": {"iterations": 64, "timeout_seconds": 30}
+      },
+      {
+        "name": "Gumbel AlphaZero ResNet (iter=64)",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {"c": 1.5, "uct_variant": "gumbel", "rollout_policy": "resnet"},
+        "budget": {"iterations": 64, "timeout_seconds": 30}
+      }
+    ],
+    "seed": 142,
+    "games": 50,
+    "swap_sides": true
+  },
+  {
+    "game": {"name": "xiangqi"},
+    "players": [
+      {
+        "name": "Alpha-Beta Baseline (d=2)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "max_candidates": 12},
+        "budget": {"depth": 2, "timeout_seconds": 30}
+      },
+      {
+        "name": "PVS + HalfKA NNUE C++17 (d=4)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "pvs": true, "quiescence": true, "eval_mode": "nnue", "max_candidates": 12},
+        "budget": {"depth": 4, "timeout_seconds": 30}
+      }
+    ],
+    "seed": 242,
+    "games": 50,
+    "swap_sides": true
+  },
+  {
+    "game": {"name": "xiangqi"},
+    "players": [
+      {
+        "name": "UCT Standard (iter=64)",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {"c": 1.4, "uct_variant": "standard", "rollout_policy": "random"},
+        "budget": {"iterations": 64, "timeout_seconds": 30}
+      },
+      {
+        "name": "Gumbel AlphaZero ResNet (iter=64)",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {"c": 1.5, "uct_variant": "gumbel", "rollout_policy": "resnet"},
+        "budget": {"iterations": 64, "timeout_seconds": 30}
+      }
+    ],
+    "seed": 342,
+    "games": 50,
+    "swap_sides": true
+  },
+  {
+    "game": {"name": "xiangqi"},
+    "players": [
+      {
+        "name": "PVS + HalfKA NNUE C++17 (d=3)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "pvs": true, "quiescence": true, "eval_mode": "nnue", "max_candidates": 12},
+        "budget": {"depth": 3, "timeout_seconds": 30}
+      },
+      {
+        "name": "Gumbel AlphaZero ResNet (iter=64)",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {"c": 1.5, "uct_variant": "gumbel", "rollout_policy": "resnet"},
+        "budget": {"iterations": 64, "timeout_seconds": 30}
+      }
+    ],
+    "seed": 442,
+    "games": 50,
+    "swap_sides": true
+  }
+]

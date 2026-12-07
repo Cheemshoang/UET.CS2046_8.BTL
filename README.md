@@ -69,6 +69,31 @@ Xuất bảng LaTeX (`ieee_tables.tex`) và biểu đồ `.pdf`/`.png` (300 DPI)
 uv run python scripts/plot_ieee.py runs/<run-id>
 ```
 
+Đo trực tiếp số nút/nhánh cắt tỉa Minimax thuần vs. Alpha-Beta trên cùng trạng thái bàn cờ và kiểm chứng vét cạn tính không thua trên Tic-tac-toe 3×3:
+
+```powershell
+uv run deletemyai compare-minimax configs/minimax-comparison.json
+uv run deletemyai verify-ttt
+```
+
+Chạy đối đầu hai chế độ SOTA mở rộng (**Đế chế CPU: `PVS + Quiescence + SOTA NNUE (C++17)`** vs. **Đế chế GPU: `Gumbel Sequential Halving + Dual-Head AlphaZero ResNet`**) và huấn luyện **League Self-Play RL** nhiều giờ (hỗ trợ `--hours` và `--resume`):
+
+```powershell
+uv sync --extra nn
+python scripts/build_cpp.py
+# Treo máy 1 lệnh duy nhất chạy cuốn chiếu theo chặng mốc với đồng hồ GPU độc lập cho từng game
+# (Gomoku = 24h GPU riêng, Cờ Tướng = 24h GPU riêng, 3x3 dừng ở 15p -> tổng ~48h15p;
+# tự đóng băng cặp resnet+nnue bất biến tại đúng 0h,0.5h,1h,2h,3h,6h,12h,24h/game và xuất bảng Elo):
+python scripts/train_league_rl.py --game all --hours 24
+# Nếu tạm dừng giữa chừng (kể cả khi dừng sau 24h đầu đã xong mốc 12h cả 2 game), chạy nối tiếp:
+python scripts/train_league_rl.py --game all --hours 24 --resume
+# Chấm giải vòng tròn Cross-Milestone Bradley-Terry Elo sau khi train xong:
+python scripts/evaluate_milestones.py --cross-milestone --games all --games-per-pair 4
+uv run deletemyai run --game all --opponent pvs_nnue
+uv run deletemyai run --game all --opponent gumbel_resnet
+uv run deletemyai run configs/sweeps/sota_comparison.json --jobs 4
+```
+
 ## 5. Thuật toán & Kiểm thử
 
 - **`ConnectN` (3×3 & Gomoku 15×15):** Tối ưu kiểm tra thắng 4 hướng bằng phép dịch **Bitboard** $O(1)$, băm **Zobrist** $O(1)$ và hàm lượng giá mẫu hình chiến thuật (`FIVE`, `LIVE_FOUR`, `DEAD_FOUR`, `GAPPED_FOUR`, `LIVE_THREE`, ...) có trọng số theo lượt đi (`tempo`).

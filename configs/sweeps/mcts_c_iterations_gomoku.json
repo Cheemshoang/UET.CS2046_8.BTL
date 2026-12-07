@@ -10,8 +10,8 @@
     {
       "name": "MCTS + UCT",
       "strategy": "src.strategies.mcts:MCTSAgent",
-      "params": {"c": 1.4, "rollout_policy": "heuristic", "uct_variant": "standard"},
-      "budget": {"iterations": 1000, "timeout_seconds": 30}
+      "params": {"c": 1.4, "rollout_policy": "random", "uct_variant": "standard"},
+      "budget": {"iterations": 1000, "timeout_seconds": 60}
     }
   ],
   "seed": 42,
