@@ -26,3 +26,8 @@ All main cohorts use 50 games with 25 games per side. The Xiangqi extension uses
 ## Scope of the evidence
 
 Tic-tac-toe's exact state-value certificate is separate from sampled match results. Exhaustive MCTS non-loss verification applies only to the stated 1,000-iteration policy with RNG reset to 42 for each decision. It does not guarantee every seed, rollout, or budget. Xiangqi uses the implemented experimental draw rules; repetition results do not establish tournament-rule equivalence.
+## Neural extension and presentation
+
+The classical archive uses engine ca8401b. The neural figures use the reported tournament summaries at 7943ef2. Rebuild them from the repository root with python -m scripts.plot_neural_evidence in the plotting environment. Per-match neural logs are unavailable in this archive.
+
+Build main.tex and supplement.tex separately with latexmk -pdf. In slides/, build talk.tex and notes.tex separately with latexmk -xelatex. The speaker notes use the Arial font for Vietnamese. The slides source bundle retains the sibling figures/ and tables/ directories.

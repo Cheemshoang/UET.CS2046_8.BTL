@@ -9,18 +9,56 @@
   "files": [
     {
       "path": "paper/main.pdf",
-      "bytes": 328591,
-      "sha256": "d152024aaa13575e2c6b4b76c468f72ae49bfd8ca1c41d837be8eef42f56cf68"
+      "bytes": 260638,
+      "sha256": "2806cf8ff0d18d2f4721cbac7ae71fda7b938822c0b8c1145a35fd86f17e418c"
     },
     {
-      "path": "output/paper-source.zip",
-      "bytes": 148941,
-      "sha256": "edb6626390932ed23ff13443e99b1c68a847cbf96dfc039fbe74fab7d6b2af40"
+      "path": "paper/supplement.pdf",
+      "bytes": 328670,
+      "sha256": "bc03522a4f343b0ad674c2fccc809325fa92e5a89b17bd0f2a369b789054f311"
+    },
+    {
+      "path": "paper/slides/talk.pdf",
+      "bytes": 110059,
+      "sha256": "4ced3bb7078a722f43d33be4403d032686431924e59f2568eb3651072c71d8a2"
+    },
+    {
+      "path": "paper/slides/notes.pdf",
+      "bytes": 118842,
+      "sha256": "ed0eb74477319dc05084f1af95ecc18da345901c4b2390875333f2a1f19bfae1"
     },
     {
       "path": "output/paper-data.zip",
-      "bytes": 12040546,
-      "sha256": "071ee7b1a4312ce9ede804bb0b6cb62308f1f89758d5a94eb7e7dedc7d5ce10d"
+      "bytes": 12059859,
+      "sha256": "26d802fc257e463abd443deed89cbd16b270282ebed543735dde16da8af9e871"
+    },
+    {
+      "path": "output/paper-source.zip",
+      "bytes": 181093,
+      "sha256": "2a4e34e2b2f689f6c7262115ec773f57ad9ee943cf45d121d412f2b53bfa606d"
+    },
+    {
+      "path": "output/slides-source.zip",
+      "bytes": 36914,
+      "sha256": "d62bdb29e0737764464c9f719bccba511fb71ef95b420619a96c239a98d31a89"
     }
-  ]
+  ],
+  "neural_study": {
+    "report_commit": "7943ef2ce8b189ecb8b2f13aa774b101a5d56e60",
+    "reported_games": 2070,
+    "raw_games_available": false,
+    "comparison": "final snapshot row per game",
+    "sources": [
+      {
+        "path": "docs/milestones_summary.csv",
+        "bytes": 2546,
+        "sha256": "9c1b7d860bdde11aa1600fc2607d28126a50d7d6668e2c4f5a1a7e8ad93cce11"
+      },
+      {
+        "path": "docs/ieee-paper-results.md",
+        "bytes": 13881,
+        "sha256": "4c2318324ed266ec806e2af6262741d9d086a0045ae003365261e77bdec020f1"
+      }
+    ]
+  }
 }
