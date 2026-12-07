@@ -581,8 +581,9 @@ class LeagueGameTrainer:
         self.opt_resnet = torch.optim.AdamW(self.resnet_model.parameters(), lr=self.resnet_lr_max, weight_decay=1e-4)
         self.opt_nnue = torch.optim.AdamW(self.nnue_model.parameters(), lr=self.nnue_lr_max, weight_decay=1e-5)
 
-        self.az_buffer = deque(maxlen=50000)
-        self.nnue_buffer = deque(maxlen=50000)
+        buf_cap = 50000 if game_name == "tic_tac_toe" else 200000
+        self.az_buffer = deque(maxlen=buf_cap)
+        self.nnue_buffer = deque(maxlen=buf_cap)
 
         if game_name == "tic_tac_toe":
             self.az_iters, self.pvs_depth, self.explore_plies, self.arena_games = 36, 9, 4, 10

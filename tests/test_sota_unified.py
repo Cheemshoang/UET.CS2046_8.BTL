@@ -5,7 +5,7 @@ from pathlib import Path
 
 from src.contracts import State
 from src.games.connect_n import ConnectN
-from src.games.xiangqi import CANNON, GENERAL, ROOK, SOLDIER, Xiangqi
+from src.games.xiangqi import ADVISOR, CANNON, GENERAL, HORSE, ROOK, SOLDIER, Xiangqi
 from src.neural.cpp_bridge import cpp_eval_nnue_state, get_cpp_lib
 from src.neural.nnue import NNUEEvaluator
 from src.neural.nnue_torch import TorchNNUE
@@ -316,3 +316,44 @@ class UnifiedSotaTests(unittest.TestCase):
         pvs_map = {tuple(m): p for m, p in pvs_pol}
         self.assertGreaterEqual(pvs_map[(7, 6)] + pvs_map[(7, 10)], 0.985)
         self.assertGreater(pvs_map[(7, 6)], 0.95)
+
+    def test_xiangqi_nnue_scale_preserves_material_and_cpp_python_parity(self):
+        xq = Xiangqi()
+        # 1. Exact Python vs C++17 leaf_eval parity at depth=1 (quiescence=False) using real NNUE weights
+        st = xq.initial_state()
+        for mv in ((7, 1, 7, 4), (0, 1, 2, 2)):
+            st = xq.apply_move(st, mv)
+        legal = xq.legal_moves(st)
+        py_bot = MinimaxAgent(
+            xq, max_candidates=12, alpha_beta=True, pvs=True, quiescence=False, eval_mode="nnue", use_cpp=False
+        )
+        cpp_bot = MinimaxAgent(
+            xq, max_candidates=12, alpha_beta=True, pvs=True, quiescence=False, eval_mode="nnue", use_cpp=True
+        )
+        cpp_dec = cpp_bot.select_move(st, legal, {"depth": 1, "timeout_seconds": 10}, random.Random(42))
+        self.assertEqual(cpp_dec.metrics["backend"], "cpp17")
+        for cand in cpp_dec.metrics["candidates"]:
+            child = xq.apply_move(st, tuple(cand["move"]))
+            expected_py_score = -py_bot._leaf_value(child)
+            self.assertLessEqual(
+                abs(int(cand["score"]) - expected_py_score),
+                1,
+                f"C++/Python NNUE leaf score mismatch on {cand['move']}: cpp={cand['score']} vs py={expected_py_score}",
+            )
+
+        # 2. Tactical material discipline: with n_scale=75 (< 100cp Soldier < 200cp Advisor),
+        # even an extreme NNUE weight file never overrides capturing a free enemy Horse (+400) or Advisor (+200).
+        board = [0] * 90
+        board[9 * 9 + 4] = GENERAL
+        board[0 * 9 + 3] = -GENERAL
+        board[5 * 9 + 4] = ROOK
+        board[2 * 9 + 4] = -HORSE   # Free undefended enemy Horse on same file (+400cp)
+        board[8 * 9 + 3] = ADVISOR
+        tact_state = State(tuple(board), to_move=1)
+        tact_legal = xq.legal_moves(tact_state)
+        for use_cpp in (False, True):
+            bot = MinimaxAgent(
+                xq, max_candidates=16, alpha_beta=True, pvs=True, quiescence=True, eval_mode="nnue", use_cpp=use_cpp
+            )
+            dec = bot.select_move(tact_state, tact_legal, {"depth": 2, "timeout_seconds": 10}, random.Random(7))
+            self.assertEqual(dec.move, (5, 4, 2, 4), f"Failed to capture free Horse (use_cpp={use_cpp})")
