@@ -14,7 +14,9 @@ Usage:
 """
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import csv
+import hashlib
 import io
 import json
 import math
@@ -157,15 +159,38 @@ def fit_bradley_terry_elo(
     return [round(anchor_elo + 400.0 * math.log10(g), 1) for g in gamma]
 
 
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _balanced_openings(game) -> list:
     st0 = game.initial_state()
     if game.name == "tic_tac_toe":
         return [st0]
     if game.name == "gomoku":
-        pairs = [((7, 7), (7, 8)), ((6, 6), (7, 7))]
+        # 6 verified balanced 2-ply openings covering direct, diagonal, knight, and offset center responses
+        pairs = [
+            ((7, 7), (7, 8)),
+            ((6, 6), (7, 7)),
+            ((7, 7), (6, 8)),
+            ((7, 7), (5, 7)),
+            ((6, 7), (8, 7)),
+            ((7, 6), (6, 7)),
+        ]
         return [game.apply_move(game.apply_move(st0, m1), m2) for m1, m2 in pairs]
-    # Xiangqi standard neutral openings: Central Cannon vs Horse, and Pawn vs Pawn
-    pairs = [((7, 1, 7, 4), (0, 1, 2, 2)), ((6, 4, 5, 4), (3, 4, 4, 4))]
+    # 6 verified classical balanced 2-ply Xiangqi openings (Central Cannon, Pawn, Elephant, Horse, Right Cannon, 3rd-File Pawn)
+    pairs = [
+        ((7, 1, 7, 4), (0, 1, 2, 2)),
+        ((6, 4, 5, 4), (3, 4, 4, 4)),
+        ((9, 2, 7, 4), (0, 7, 2, 6)),
+        ((9, 1, 7, 2), (0, 1, 2, 2)),
+        ((7, 7, 7, 4), (0, 7, 2, 6)),
+        ((6, 2, 5, 2), (3, 6, 4, 6)),
+    ]
     return [game.apply_move(game.apply_move(st0, m1), m2) for m1, m2 in pairs]
 
 
@@ -178,6 +203,7 @@ def play_balanced_series(
     games: int = 4,
     seed: int = 7000,
     max_plies_override: int | None = None,
+    opening_offset: int = 0,
 ) -> tuple[float, int, float]:
     """Play `games` side-balanced games between `bot_a` and `bot_b`.
 
@@ -192,7 +218,7 @@ def play_balanced_series(
     moves_a = 0
 
     for idx in range(games):
-        start_state = openings[(idx // 2) % len(openings)]
+        start_state = openings[(opening_offset + (idx // 2)) % len(openings)]
         a_is_p1 = (idx % 2 == 0)
         rng = random.Random(seed + idx * 17)
         state = start_state
@@ -670,12 +696,68 @@ def discover_milestone_dirs(milestones_dir: Path) -> list[Path]:
     return [p for _, p in found]
 
 
+_WORKER_CACHE: dict = {}
+
+
+def _worker_get_game(game_name: str):
+    key = ("game", game_name)
+    if key not in _WORKER_CACHE:
+        _WORKER_CACHE[key] = make_game(game_name)
+    return _WORKER_CACHE[key]
+
+
+def _worker_get_bot(game_name: str, spec: dict) -> tuple[object, dict]:
+    kind = str(spec["kind"])
+    m_dir_str = spec.get("milestone_dir")
+    key = ("bot", game_name, kind, m_dir_str)
+    if key in _WORKER_CACHE:
+        return _WORKER_CACHE[key]
+
+    game = _worker_get_game(game_name)
+    if kind in ("rand", "pb", "ab"):
+        anchors = _build_anchors(game, fast_live=False)
+        for a_kind, (a_bot, a_lim, _) in anchors.items():
+            _WORKER_CACHE[("bot", game_name, a_kind, None)] = (a_bot, a_lim)
+        return _WORKER_CACHE[key]
+
+    if not m_dir_str:
+        raise ValueError(f"Missing milestone_dir for worker bot spec: {spec}")
+    az_bot, az_lim, pvs_bot, pvs_lim = _build_sota_bots(game, Path(m_dir_str), fast_live=False)
+    if az_bot is not None:
+        _WORKER_CACHE[("bot", game_name, "az", m_dir_str)] = (az_bot, az_lim)
+    if pvs_bot is not None:
+        _WORKER_CACHE[("bot", game_name, "pvs", m_dir_str)] = (pvs_bot, pvs_lim)
+    if key not in _WORKER_CACHE:
+        raise FileNotFoundError(f"Could not construct bot for {game_name} with spec={spec}")
+    return _WORKER_CACHE[key]
+
+
+def _eval_cross_pair_worker(task: dict) -> tuple[int, int, float, int, float]:
+    """Windows-safe top-level multiprocessing worker for a single tournament pairing."""
+    g_name = str(task["game_name"])
+    game = _worker_get_game(g_name)
+    bot_i, lim_i = _worker_get_bot(g_name, task["spec_i"])
+    bot_j, lim_j = _worker_get_bot(g_name, task["spec_j"])
+    pts_i, ng, ms_i = play_balanced_series(
+        game,
+        bot_i,
+        lim_i,
+        bot_j,
+        lim_j,
+        games=int(task["games"]),
+        seed=int(task["seed"]),
+        opening_offset=int(task.get("opening_offset", 0)),
+    )
+    return int(task["i"]), int(task["j"]), float(pts_i), int(ng), float(ms_i)
+
+
 def run_cross_milestone_tournament(
     milestones_dir: Path,
     games: list[str],
     games_per_pair: int = 4,
     out_dir: Path | None = None,
     seed: int = 12000,
+    jobs: int = 1,
 ) -> Path:
     """Run a joint cross-milestone + anchor Round-Robin Bradley-Terry Elo tournament."""
     milestones_dir = Path(milestones_dir)
@@ -684,13 +766,14 @@ def run_cross_milestone_tournament(
     m_dirs = discover_milestone_dirs(milestones_dir)
     if not m_dirs:
         raise FileNotFoundError(f"No milestone directories found under {milestones_dir}")
+    jobs = max(1, int(jobs))
 
     summary_rows = []
     cross_md = [
         "# Cross-Milestone Bradley-Terry MLE Elo Tournament",
         "",
         f"- Milestones evaluated: {', '.join(f'`{d.name}`' for d in m_dirs)}",
-        f"- Games per pairing: `{games_per_pair}` (side-balanced openings)",
+        f"- Games per pairing: `{games_per_pair}` (side-balanced across 6 openings)",
         "- Elo Anchor: `1000.0` = `MCTS Standard + Random (64 sims)`",
         "",
     ]
@@ -705,32 +788,93 @@ def run_cross_milestone_tournament(
             continue
 
         game = make_game(g_name)
-        anchors = _build_anchors(game)
+        use_parallel = jobs > 1
+        anchors = None if use_parallel else _build_anchors(game)
 
-        # Build participant pool: 3 anchors + az@m + pvs@m
-        pool = [
-            ("Anchor: MCTS Standard + Random (64 sims)", anchors["rand"][0], anchors["rand"][1], "anchor", None),
-            ("Anchor: MCTS ProgBias + Heuristic (64 sims)", anchors["pb"][0], anchors["pb"][1], "anchor", None),
-            ("Anchor: Python Alpha-Beta + Heuristic", anchors["ab"][0], anchors["ab"][1], "anchor", None),
+        # Build participant pool: (label, bot_or_None, lim_or_None, role, milestone_name, spec)
+        pool: list[tuple[str, object, dict | None, str, str | None, dict]] = [
+            (
+                "Anchor: MCTS Standard + Random (64 sims)",
+                None if use_parallel else anchors["rand"][0],
+                None if use_parallel else anchors["rand"][1],
+                "anchor",
+                None,
+                {"kind": "rand", "milestone_dir": None},
+            ),
+            (
+                "Anchor: MCTS ProgBias + Heuristic (64 sims)",
+                None if use_parallel else anchors["pb"][0],
+                None if use_parallel else anchors["pb"][1],
+                "anchor",
+                None,
+                {"kind": "pb", "milestone_dir": None},
+            ),
+            (
+                "Anchor: Python Alpha-Beta + Heuristic",
+                None if use_parallel else anchors["ab"][0],
+                None if use_parallel else anchors["ab"][1],
+                "anchor",
+                None,
+                {"kind": "ab", "milestone_dir": None},
+            ),
         ]
         az_indices: dict[str, int] = {}
         pvs_indices: dict[str, int] = {}
         oracle_losses: dict[tuple[str, str], int] = {}
+        oracle_sha_cache: dict[tuple[str, str], int] = {}
 
         for md in valid_dirs:
-            az_bot, az_lim, pvs_bot, pvs_lim = _build_sota_bots(game, md)
-            if az_bot is not None:
+            r_pt, n_pt = milestone_weight_paths(md, g_name)
+            az_bot = az_lim = pvs_bot = pvs_lim = None
+            need_main_bots = not use_parallel
+            r_sha = _file_sha256(r_pt) if (g_name == "tic_tac_toe" and r_pt.is_file()) else None
+            n_sha = _file_sha256(n_pt) if (g_name == "tic_tac_toe" and n_pt.is_file()) else None
+
+            if g_name == "tic_tac_toe":
+                if (r_sha is not None and ("az", r_sha) not in oracle_sha_cache) or (
+                    n_sha is not None and ("pvs", n_sha) not in oracle_sha_cache
+                ):
+                    need_main_bots = True
+
+            if need_main_bots:
+                az_bot, az_lim, pvs_bot, pvs_lim = _build_sota_bots(game, md)
+
+            if r_pt.is_file():
                 az_indices[md.name] = len(pool)
-                pool.append((f"Gumbel+ResNet @ {md.name}", az_bot, az_lim, "az", md.name))
-                if g_name == "tic_tac_toe":
-                    ver = verify_policy_against_all_replies(az_bot, az_lim, seed=42, game=game)
-                    oracle_losses[(md.name, "az")] = int(ver["total_terminal_losses"])
-            if pvs_bot is not None:
+                pool.append((
+                    f"Gumbel+ResNet @ {md.name}",
+                    None if use_parallel else az_bot,
+                    None if use_parallel else az_lim,
+                    "az",
+                    md.name,
+                    {"kind": "az", "milestone_dir": str(md.resolve())},
+                ))
+                if g_name == "tic_tac_toe" and r_sha is not None:
+                    if ("az", r_sha) not in oracle_sha_cache:
+                        ver = verify_policy_against_all_replies(az_bot, az_lim, seed=42, game=game)
+                        oracle_sha_cache[("az", r_sha)] = int(ver["total_terminal_losses"])
+                    oracle_losses[(md.name, "az")] = oracle_sha_cache[("az", r_sha)]
+
+            if n_pt.is_file():
                 pvs_indices[md.name] = len(pool)
-                pool.append((f"C++17 PVS+NNUE @ {md.name}", pvs_bot, pvs_lim, "pvs", md.name))
-                if g_name == "tic_tac_toe":
-                    ver = verify_policy_against_all_replies(pvs_bot, pvs_lim, seed=42, game=game)
-                    oracle_losses[(md.name, "pvs")] = int(ver["total_terminal_losses"])
+                pool.append((
+                    f"C++17 PVS+NNUE @ {md.name}",
+                    None if use_parallel else pvs_bot,
+                    None if use_parallel else pvs_lim,
+                    "pvs",
+                    md.name,
+                    {"kind": "pvs", "milestone_dir": str(md.resolve())},
+                ))
+                if g_name == "tic_tac_toe" and n_sha is not None:
+                    if ("pvs", n_sha) not in oracle_sha_cache:
+                        ver = verify_policy_against_all_replies(pvs_bot, pvs_lim, seed=42, game=game)
+                        oracle_sha_cache[("pvs", n_sha)] = int(ver["total_terminal_losses"])
+                    oracle_losses[(md.name, "pvs")] = oracle_sha_cache[("pvs", n_sha)]
+
+        if use_parallel and g_name == "tic_tac_toe":
+            # Free any cached TTT models in the parent process before spawning workers
+            clear_resnet_cache()
+            clear_nnue_cache()
 
         n = len(pool)
         score_matrix: dict[tuple[int, int], float] = {}
@@ -761,17 +905,70 @@ def run_cross_milestone_tournament(
             if md.name in az_indices and md.name in pvs_indices:
                 pairings.add((min(az_indices[md.name], pvs_indices[md.name]), max(az_indices[md.name], pvs_indices[md.name])))
 
-        print(f"\n=== Cross-Milestone Tournament [{g_name}]: {n} participants, {len(pairings)} pairings ===", flush=True)
-        for p_idx, (i, j) in enumerate(sorted(pairings), 1):
-            pts_i, ng, ms_i = play_balanced_series(
-                game, pool[i][1], pool[i][2], pool[j][1], pool[j][2], games=games_per_pair, seed=seed + g_idx * 1000 + p_idx * 23
-            )
-            pts_j = ng - pts_i
-            score_matrix[(i, j)] = pts_i
-            score_matrix[(j, i)] = pts_j
-            games_matrix[(i, j)] = ng
-            games_matrix[(j, i)] = ng
-            ms_accum[i].append(ms_i)
+        sorted_pairings = sorted(pairings)
+        total_pairings = len(sorted_pairings)
+        t_game_start = time.perf_counter()
+        print(
+            f"\n=== Cross-Milestone Tournament [{g_name}]: {n} participants, {total_pairings} pairings (jobs={jobs}) ===",
+            flush=True,
+        )
+
+        if use_parallel:
+            tasks = [
+                {
+                    "game_name": g_name,
+                    "i": i,
+                    "j": j,
+                    "spec_i": pool[i][5],
+                    "spec_j": pool[j][5],
+                    "games": games_per_pair,
+                    "seed": seed + g_idx * 1000 + p_idx * 23,
+                    "opening_offset": p_idx - 1,
+                }
+                for p_idx, (i, j) in enumerate(sorted_pairings, 1)
+            ]
+            done = 0
+            with ProcessPoolExecutor(max_workers=jobs) as executor:
+                futures = [executor.submit(_eval_cross_pair_worker, t) for t in tasks]
+                for fut in as_completed(futures):
+                    i, j, pts_i, ng, ms_i = fut.result()
+                    pts_j = ng - pts_i
+                    score_matrix[(i, j)] = pts_i
+                    score_matrix[(j, i)] = pts_j
+                    games_matrix[(i, j)] = ng
+                    games_matrix[(j, i)] = ng
+                    ms_accum[i].append(ms_i)
+                    done += 1
+                    if done % 10 == 0 or done == total_pairings:
+                        elapsed = time.perf_counter() - t_game_start
+                        print(
+                            f"  [{g_name}] {done}/{total_pairings} pairings done ({elapsed:.1f}s)",
+                            flush=True,
+                        )
+        else:
+            for p_idx, (i, j) in enumerate(sorted_pairings, 1):
+                pts_i, ng, ms_i = play_balanced_series(
+                    game,
+                    pool[i][1],
+                    pool[i][2],
+                    pool[j][1],
+                    pool[j][2],
+                    games=games_per_pair,
+                    seed=seed + g_idx * 1000 + p_idx * 23,
+                    opening_offset=p_idx - 1,
+                )
+                pts_j = ng - pts_i
+                score_matrix[(i, j)] = pts_i
+                score_matrix[(j, i)] = pts_j
+                games_matrix[(i, j)] = ng
+                games_matrix[(j, i)] = ng
+                ms_accum[i].append(ms_i)
+                if p_idx % 10 == 0 or p_idx == total_pairings:
+                    elapsed = time.perf_counter() - t_game_start
+                    print(
+                        f"  [{g_name}] {p_idx}/{total_pairings} pairings done ({elapsed:.1f}s)",
+                        flush=True,
+                    )
 
         elos = fit_bradley_terry_elo(n, score_matrix, games_matrix, anchor_idx=0, anchor_elo=1000.0)
 
@@ -848,6 +1045,7 @@ def main(argv=None) -> int:
     parser.add_argument("--games", choices=["all", "tic_tac_toe", "gomoku", "xiangqi"], default="all")
     parser.add_argument("--games-per-pair", type=int, default=4, help="Side-balanced games per matchup")
     parser.add_argument("--cross-milestone", action="store_true", help="Run full cross-milestone Bradley-Terry Round-Robin tournament")
+    parser.add_argument("--jobs", type=int, default=1, help="Parallel worker processes for cross-milestone tournament")
     parser.add_argument("--seed", type=int, default=12000)
     args = parser.parse_args(argv)
 
@@ -862,6 +1060,7 @@ def main(argv=None) -> int:
             games_per_pair=args.games_per_pair,
             out_dir=out_dir,
             seed=args.seed,
+            jobs=args.jobs,
         )
         print(f"Exported cross-milestone tournament standings -> {cross_path}")
         print(f"Updated summary tables -> {out_dir / 'milestones_summary.csv'} & {out_dir / 'milestones_table.md'}")
