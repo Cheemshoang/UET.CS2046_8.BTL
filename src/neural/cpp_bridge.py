@@ -42,6 +42,10 @@ def get_cpp_lib():
             lib.cpp_compute_zobrist.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int8), ctypes.c_int]
             lib.cpp_compute_zobrist.restype = ctypes.c_uint64
 
+        if hasattr(lib, "cpp_clear_nnue_cache"):
+            lib.cpp_clear_nnue_cache.argtypes = []
+            lib.cpp_clear_nnue_cache.restype = None
+
         lib.cpp_pvs_search.argtypes = [
             ctypes.c_int,                    # game_id
             ctypes.POINTER(ctypes.c_int8),   # board_in
@@ -74,11 +78,20 @@ def get_cpp_lib():
     return _LIB
 
 
+def cpp_clear_nnue_cache():
+    if _LIB is not None and hasattr(_LIB, "cpp_clear_nnue_cache"):
+        _LIB.cpp_clear_nnue_cache()
+
+
 def reload_cpp_lib():
     global _LIB, _LIB_CHECKED
+    cpp_clear_nnue_cache()
     _LIB = None
     _LIB_CHECKED = False
-    return get_cpp_lib()
+    lib = get_cpp_lib()
+    if lib is not None and hasattr(lib, "cpp_clear_nnue_cache"):
+        lib.cpp_clear_nnue_cache()
+    return lib
 
 
 def cpp_eval_nnue_state(game_name: str, state, weights_path: str | Path | None = None) -> float | None:

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <vector>
 
@@ -94,6 +95,8 @@ struct NNUEModel {
     std::vector<float> b1;
     std::vector<NNUEHead> heads;
     std::string loaded_path;
+    std::filesystem::file_time_type loaded_mtime{};
+    bool has_mtime = false;
 };
 
 NNUEModel g_nnue[3];
@@ -135,7 +138,13 @@ inline float screlu(float x) {
 
 bool load_nnue_internal(int game_id, const char* path) {
     if (game_id < 0 || game_id > 2 || !path || !path[0]) return false;
-    if (g_nnue[game_id].loaded && g_nnue[game_id].loaded_path == path) return true;
+    std::error_code ec;
+    auto cur_mtime = std::filesystem::last_write_time(path, ec);
+    bool cur_has_mtime = !ec;
+    if (g_nnue[game_id].loaded && g_nnue[game_id].loaded_path == path &&
+        cur_has_mtime && g_nnue[game_id].has_mtime && g_nnue[game_id].loaded_mtime == cur_mtime) {
+        return true;
+    }
 
     std::ifstream in(path, std::ios::binary);
     if (!in.is_open()) return false;
@@ -173,6 +182,8 @@ bool load_nnue_internal(int game_id, const char* path) {
     if (!in) return false;
     m.loaded = true;
     m.loaded_path = path;
+    m.loaded_mtime = cur_mtime;
+    m.has_mtime = cur_has_mtime;
     g_nnue[game_id] = std::move(m);
     return true;
 }
@@ -1316,6 +1327,14 @@ struct SearchCtx {
 
 EXPORT_API int cpp_load_nnue(int game_id, const char* path) {
     return load_nnue_internal(game_id, path) ? 1 : 0;
+}
+
+EXPORT_API void cpp_clear_nnue_cache() {
+    for (int i = 0; i < 3; ++i) {
+        g_nnue[i].loaded = false;
+        g_nnue[i].loaded_path.clear();
+        g_nnue[i].has_mtime = false;
+    }
 }
 
 EXPORT_API float cpp_eval_nnue(int game_id, const int8_t* board, int to_move) {

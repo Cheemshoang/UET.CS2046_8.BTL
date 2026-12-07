@@ -7,7 +7,7 @@ from src.contracts import State
 from src.games.connect_n import ConnectN
 from src.games.xiangqi import ADVISOR, CANNON, GENERAL, HORSE, INITIAL_BOARD, ROOK, SOLDIER, Xiangqi
 from src.neural.cpp_bridge import cpp_compute_zobrist, cpp_eval_nnue_state, get_cpp_lib
-from src.neural.nnue import NNUEEvaluator
+from src.neural.nnue import NNUEEvaluator, clear_nnue_cache
 from src.neural.nnue_torch import TorchNNUE
 from src.neural.resnet import ResNetEvaluator
 from src.simulation.match import play_match
@@ -45,6 +45,16 @@ class UnifiedSotaTests(unittest.TestCase):
                 for _ in range(10):
                     t_model.export(path2)
                 self.assertAlmostEqual(v_py, NNUEEvaluator.load(game.name, path2).evaluate(state), places=5)
+
+                # Same-path overwrite must invalidate C++17 DLL static cache immediately on Windows
+                ev_new = NNUEEvaluator.create_initialized(game.name, seed=999)
+                ev_new.save(path)
+                clear_nnue_cache()
+                v_new_py = ev_new.evaluate(state)
+                v_new_cpp = cpp_eval_nnue_state(game.name, state, path)
+                self.assertIsNotNone(v_new_cpp)
+                self.assertAlmostEqual(v_new_py, v_new_cpp, places=5)
+                self.assertGreater(abs(v_new_cpp - v_cpp), 1e-4)
 
     def test_quiescence_avoids_horizon_rook_sacrifice_on_xiangqi(self):
         game = Xiangqi()

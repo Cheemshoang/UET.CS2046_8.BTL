@@ -392,3 +392,8 @@ def get_nnue(game_name: str, weights_path: str | None = None) -> NNUEEvaluator:
 
 def clear_nnue_cache():
     _LOADED_NNUE.clear()
+    try:
+        from src.neural.cpp_bridge import cpp_clear_nnue_cache
+        cpp_clear_nnue_cache()
+    except Exception:
+        pass
