@@ -211,7 +211,7 @@ def _pvs_candidates_to_policy(game_name: str, candidates: list[dict], legal_move
     elif best_sc <= -5e8 or best_sc <= -500_000:
         search_v = -1.0
 
-    temp = 250.0 if game_name == "xiangqi" else (1500.0 if game_name == "gomoku" else 200.0)
+    temp = 40.0 if game_name == "xiangqi" else (1500.0 if game_name == "gomoku" else 200.0)
     cand_scores = {tuple(c["move"]): float(c["score"]) for c in candidates}
     cand_exps = {mv: math.exp(max(-20.0, (sc - best_sc) / temp)) for mv, sc in cand_scores.items()}
     cand_sum = sum(cand_exps.values()) or 1.0
@@ -594,7 +594,7 @@ class LeagueGameTrainer:
             self.base_mcts = MCTSAgent(self.game, c=1.4, rollout_policy="random", uct_variant="standard")
             self.base_mcts_budget = {"iterations": 120, "timeout_seconds": 20}
         else:
-            self.az_iters, self.pvs_depth, self.explore_plies, self.arena_games = 24, 3, 6, 6
+            self.az_iters, self.pvs_depth, self.explore_plies, self.arena_games = 32, 3, 6, 6
             self.base_mcts = MCTSAgent(self.game, c=1.4, rollout_policy="random", uct_variant="standard")
             self.base_mcts_budget = {"iterations": 64, "timeout_seconds": 20}
 
@@ -603,7 +603,7 @@ class LeagueGameTrainer:
 
         self.base_mm = MinimaxAgent(
             self.game,
-            max_candidates=12 if game_name == "xiangqi" else 8,
+            max_candidates=16 if game_name == "xiangqi" else 8,
             alpha_beta=True,
             pvs=False,
         )
@@ -660,19 +660,20 @@ class LeagueGameTrainer:
         self.gen += 1
         gen_t0 = time.perf_counter()
 
+        gumbel_m = max(8, min(16, self.az_iters // 4)) if self.game_name == "xiangqi" else 8
         az_actor = MCTSAgent(
             self.game,
             c=1.5,
             rollout_policy="resnet",
             uct_variant="gumbel",
             weights_path=str(self.resnet_out),
-            gumbel_max_actions=8,
+            gumbel_max_actions=gumbel_m,
             gumbel_scale=1.0,
         )
         pvs_eval_mode = "heuristic" if (self.warm_start and self.gen == 1) else "nnue"
         pvs_actor = MinimaxAgent(
             self.game,
-            max_candidates=12 if self.game_name == "xiangqi" else 8,
+            max_candidates=16 if self.game_name == "xiangqi" else 8,
             alpha_beta=True,
             pvs=True,
             quiescence=True,
@@ -692,7 +693,7 @@ class LeagueGameTrainer:
             hof_pick = _sample_hof(hof_nnue)
             opp_bot = MinimaxAgent(
                 self.game,
-                max_candidates=12 if self.game_name == "xiangqi" else 8,
+                max_candidates=16 if self.game_name == "xiangqi" else 8,
                 alpha_beta=True,
                 pvs=True,
                 quiescence=True,
@@ -702,7 +703,14 @@ class LeagueGameTrainer:
             )
         elif hof_res:
             hof_pick = _sample_hof(hof_res)
-            opp_bot = MCTSAgent(self.game, c=1.5, rollout_policy="resnet", uct_variant="gumbel", weights_path=str(hof_pick))
+            opp_bot = MCTSAgent(
+                self.game,
+                c=1.5,
+                rollout_policy="resnet",
+                uct_variant="gumbel",
+                weights_path=str(hof_pick),
+                gumbel_max_actions=gumbel_m,
+            )
         else:
             opp_bot = MCTSAgent(self.game, c=1.4, rollout_policy="heuristic", uct_variant="standard")
 
@@ -778,12 +786,12 @@ class LeagueGameTrainer:
                 rollout_policy="resnet",
                 uct_variant="gumbel",
                 weights_path=str(self.resnet_out),
-                gumbel_max_actions=8,
+                gumbel_max_actions=gumbel_m,
                 gumbel_scale=0.15,
             )
             pvs_eval_bot = MinimaxAgent(
                 self.game,
-                max_candidates=12 if self.game_name == "xiangqi" else 8,
+                max_candidates=16 if self.game_name == "xiangqi" else 8,
                 alpha_beta=True,
                 pvs=True,
                 quiescence=True,

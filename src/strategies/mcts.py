@@ -350,6 +350,21 @@ class MCTSAgent:
                     "candidates": [{"move": chosen, "wins": float(iterations), "visits": iterations, "score": 1.0, "uct": 1.0 + self.c}],
                 })
             imm_blocks = [m for m in legal_moves if ps_fn(self.game, state.board, m, -state.to_move) >= FIVE]
+        elif getattr(self.game, "name", "") == "xiangqi":
+            from src.games.xiangqi_eval import find_immediate_wins
+            imm_wins = find_immediate_wins(self.game, state, legal_moves)
+            if imm_wins:
+                chosen = imm_wins[0]
+                return Decision(chosen, {
+                    "nodes": 2,
+                    "iterations": iterations,
+                    "c": self.c,
+                    "rollout": self.rollout_policy,
+                    "uct_variant": self.uct_variant,
+                    "policy_target": [[list(m), 1.0 if m == chosen else 0.0] for m in legal_moves],
+                    "candidates": [{"move": chosen, "wins": float(iterations), "visits": iterations, "score": 1.0, "uct": 1.0 + self.c}],
+                })
+            imm_blocks = []
         else:
             imm_blocks = []
 

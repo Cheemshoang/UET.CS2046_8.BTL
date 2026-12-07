@@ -732,7 +732,7 @@ bool xq_is_legal_step(int8_t* board, const Move& m, int p, int gen_idx, bool cur
     return !chk;
 }
 
-bool xq_has_legal_move(int8_t* board, int p, int gen_idx = -2) {
+bool xq_first_legal_move(int8_t* board, int p, int gen_idx, Move& out_mv) {
     if (gen_idx == -2) gen_idx = xq_find_general(board, p);
     if (gen_idx < 0) return false;
     bool in_chk = xq_is_in_check(board, p, gen_idx);
@@ -743,6 +743,7 @@ bool xq_has_legal_move(int8_t* board, int p, int gen_idx = -2) {
         if (pc * p > 0) {
             xq_for_pseudo_moves(board, idx / 9, idx % 9, pc, [&](const Move& m) {
                 if (xq_is_legal_step(board, m, p, gen_idx, in_chk)) {
+                    out_mv = m;
                     found = true;
                     return false;
                 }
@@ -751,6 +752,26 @@ bool xq_has_legal_move(int8_t* board, int p, int gen_idx = -2) {
         }
     }
     return found;
+}
+
+bool xq_has_legal_move(int8_t* board, int p, int gen_idx = -2) {
+    Move dummy{};
+    return xq_first_legal_move(board, p, gen_idx, dummy);
+}
+
+bool xq_is_pseudo_move(const int8_t* board, const Move& target_mv) {
+    int fi = target_mv.a * 9 + target_mv.b;
+    int8_t pc = board[fi];
+    if (pc == 0) return false;
+    bool ok = false;
+    xq_for_pseudo_moves(board, target_mv.a, target_mv.b, pc, [&](const Move& m) {
+        if (m == target_mv) {
+            ok = true;
+            return false;
+        }
+        return true;
+    });
+    return ok;
 }
 
 void xq_generate_legal(int8_t* board, int p, std::vector<Move>& out) {
@@ -875,7 +896,14 @@ int xq_min_attacker(const int8_t* board, int tr, int tc, int att_side, int excl 
     return best == 1000000 ? 0 : best;
 }
 
-void xq_generate_candidates(int8_t* board, int p, int limit, std::vector<Move>& out) {
+void xq_generate_candidates(
+    int8_t* board,
+    int p,
+    int limit,
+    std::vector<Move>& out,
+    int halfmove_clock = 0,
+    int max_halfmoves = 120
+) {
     std::vector<Move> legal;
     xq_generate_legal(board, p, legal);
     out.clear();
@@ -884,6 +912,8 @@ void xq_generate_candidates(int8_t* board, int p, int limit, std::vector<Move>& 
     bool self_in_check = xq_is_in_check(board, p);
     int enemy = -p;
     int e_gen = xq_find_general(board, enemy);
+    Move witness{};
+    bool has_witness = xq_first_legal_move(board, enemy, e_gen, witness);
 
     struct Ranked { int tier; int sc; int chk; Move m; };
     std::vector<Ranked> ranked;
@@ -901,15 +931,50 @@ void xq_generate_candidates(int8_t* board, int p, int limit, std::vector<Move>& 
             wins.push_back(m);
         } else {
             bool chk = xq_is_in_check(board, enemy, e_gen);
-            if (chk && !xq_has_legal_move(board, enemy, e_gen)) {
-                wins.push_back(m);
+            bool enemy_has_move = false;
+            if (chk) {
+                enemy_has_move = xq_has_legal_move(board, enemy, e_gen);
+            } else {
+                if (has_witness) {
+                    int wfi = witness.a * 9 + witness.b;
+                    int wti = witness.c * 9 + witness.d;
+                    if (board[wfi] * enemy > 0 && board[wti] * enemy <= 0 &&
+                        xq_is_pseudo_move(board, witness) &&
+                        xq_is_legal_step(board, witness, enemy, e_gen, false)) {
+                        enemy_has_move = true;
+                    }
+                }
+                if (!enemy_has_move) {
+                    Move new_w{};
+                    if (xq_first_legal_move(board, enemy, e_gen, new_w)) {
+                        witness = new_w;
+                        has_witness = true;
+                        enemy_has_move = true;
+                    }
+                }
+            }
+
+            if (!enemy_has_move) {
+                int next_clock = (cap != 0) ? 0 : (halfmove_clock + 1);
+                if (next_clock < max_halfmoves) {
+                    wins.push_back(m);
+                } else {
+                    ranked.push_back({1, -xq_evaluate(board, enemy), 0, m});
+                }
             } else {
                 int loss = 0;
-                int e_att = xq_min_attacker(board, m.c, m.d, enemy);
-                if (e_att > 0) {
-                    int o_def = xq_min_attacker(board, m.c, m.d, p, ti);
-                    int vp = XQ_VALS[std::abs(pc)];
-                    loss = o_def == 0 ? vp : std::max(0, vp - e_att);
+                for (int idx = 0; idx < 90; ++idx) {
+                    int8_t sq = board[idx];
+                    if (sq * p > 0 && std::abs(sq) != XQ_GEN) {
+                        int r = idx / 9, c = idx % 9;
+                        int e_att = xq_min_attacker(board, r, c, enemy);
+                        if (e_att > 0) {
+                            int vp = XQ_VALS[std::abs(sq)];
+                            int o_def = xq_min_attacker(board, r, c, p, idx);
+                            int mat_loss = (o_def == 0) ? vp : std::max(0, vp - e_att);
+                            if (mat_loss > loss) loss = mat_loss;
+                        }
+                    }
                 }
                 ranked.push_back({1, prio - loss, chk ? 1 : 0, m});
             }
@@ -1072,7 +1137,7 @@ struct SearchCtx {
         if (game_id == GAME_XIANGQI) {
             if (xq_is_in_check(board, to_move)) {
                 std::vector<Move> evasions;
-                xq_generate_candidates(board, to_move, 8, evasions);
+                xq_generate_candidates(board, to_move, 8, evasions, halfmove_clock, max_halfmoves);
                 if (evasions.empty()) return -(WIN_SCORE - ply);
                 int64_t best_q = -WIN_SCORE * 2;
                 for (const auto& mv : evasions) {
@@ -1144,7 +1209,7 @@ struct SearchCtx {
 
     void ordered_moves(int to_move, const Move* tt_mv, int ply, std::vector<Move>& cands) {
         if (game_id == GAME_XIANGQI) {
-            xq_generate_candidates(board, to_move, max_candidates, cands);
+            xq_generate_candidates(board, to_move, max_candidates, cands, halfmove_clock, max_halfmoves);
         } else {
             cn_generate_candidates(board, size, connect, to_move, max_candidates, radius, cands);
         }
@@ -1257,6 +1322,22 @@ EXPORT_API float cpp_eval_nnue(int game_id, const int8_t* board, int to_move) {
     return eval_nnue_board(game_id, board, to_move);
 }
 
+EXPORT_API uint64_t cpp_compute_zobrist(int game_id, const int8_t* board_in, int to_move) {
+    int board_len = (game_id == GAME_TTT) ? 9 : (game_id == GAME_GOMOKU ? 225 : 90);
+    uint64_t z = 0;
+    for (int i = 0; i < board_len; ++i) {
+        if (game_id != GAME_XIANGQI) {
+            if (board_in[i] != 0) z ^= ZOB.cn_piece[board_in[i] == 1 ? 0 : 1][i];
+        } else if (board_in[i] != 0) {
+            z ^= ZOB.xq_piece[board_in[i] + 7][i];
+        }
+    }
+    if (to_move == -1) {
+        z ^= (game_id != GAME_XIANGQI) ? ZOB.cn_turn : ZOB.xq_turn;
+    }
+    return z;
+}
+
 EXPORT_API int cpp_pvs_search(
     int game_id,
     const int8_t* board_in,
@@ -1324,9 +1405,8 @@ EXPORT_API int cpp_pvs_search(
             static_cast<int16_t>(last_move_in[3])
         };
     }
-    if (history_in && history_len > 0) {
+    if (game_id == GAME_XIANGQI && history_in && history_len > 0 && history_in[history_len - 1] == ctx.zobrist) {
         ctx.history.assign(history_in, history_in + history_len);
-        ctx.zobrist = ctx.history.back();
     } else if (game_id == GAME_XIANGQI) {
         ctx.history.push_back(ctx.zobrist);
     }
@@ -1357,10 +1437,11 @@ EXPORT_API int cpp_pvs_search(
                 auto u = ctx.do_move(mv, to_move);
                 int64_t val;
                 if (ctx.pvs && ctx.alpha_beta && idx > 0 && root_alpha > -WIN_SCORE * 3 / 2) {
-                    val = -ctx.search(-to_move, d - 1, -root_alpha - 1, -root_alpha, 1);
+                    int64_t asp = (game_id == GAME_XIANGQI) ? 60 : 0;
+                    val = -ctx.search(-to_move, d - 1, -root_alpha - 1, -root_alpha + asp, 1);
                     if (val > root_alpha)
                         val = -ctx.search(-to_move, d - 1, -WIN_SCORE * 2, -root_alpha, 1);
-                    else
+                    else if (asp == 0)
                         val = std::min(val, root_alpha - 1);
                 } else {
                     val = -ctx.search(-to_move, d - 1, -WIN_SCORE * 2, WIN_SCORE * 2, 1);

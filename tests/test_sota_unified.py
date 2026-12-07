@@ -5,8 +5,8 @@ from pathlib import Path
 
 from src.contracts import State
 from src.games.connect_n import ConnectN
-from src.games.xiangqi import ADVISOR, CANNON, GENERAL, HORSE, ROOK, SOLDIER, Xiangqi
-from src.neural.cpp_bridge import cpp_eval_nnue_state, get_cpp_lib
+from src.games.xiangqi import ADVISOR, CANNON, GENERAL, HORSE, INITIAL_BOARD, ROOK, SOLDIER, Xiangqi
+from src.neural.cpp_bridge import cpp_compute_zobrist, cpp_eval_nnue_state, get_cpp_lib
 from src.neural.nnue import NNUEEvaluator
 from src.neural.nnue_torch import TorchNNUE
 from src.neural.resnet import ResNetEvaluator
@@ -357,3 +357,98 @@ class UnifiedSotaTests(unittest.TestCase):
             )
             dec = bot.select_move(tact_state, tact_legal, {"depth": 2, "timeout_seconds": 10}, random.Random(7))
             self.assertEqual(dec.move, (5, 4, 2, 4), f"Failed to capture free Horse (use_cpp={use_cpp})")
+
+    def test_xiangqi_sota_zobrist_repetition_rook_escape_and_gumbel_mate(self):
+        from scripts.train_league_rl import _pvs_candidates_to_policy
+
+        xq = Xiangqi()
+
+        # 1. Exact 64-bit SplitMix64 Zobrist parity between Python Xiangqi and C++17 engine
+        st = xq.initial_state()
+        self.assertEqual(st.zobrist, cpp_compute_zobrist("xiangqi", st))
+        for mv in ((7, 1, 7, 4), (0, 1, 2, 2), (9, 1, 7, 2), (0, 0, 0, 1)):
+            st = xq.apply_move(st, mv)
+            self.assertEqual(st.zobrist, xq.compute_zobrist(st.board, st.to_move))
+            self.assertEqual(st.zobrist, cpp_compute_zobrist("xiangqi", st))
+
+        # 2. C++17 PVS receives state.history and avoids blundering a won (+900cp) game into 3-fold repetition
+        start_b = [0] * 90
+        start_b[9 * 9 + 4] = GENERAL
+        start_b[0 * 9 + 3] = -GENERAL
+        start_b[4 * 9 + 0] = ROOK
+        start_b[7 * 9 + 8] = CANNON
+        sz0 = xq.compute_zobrist(start_b, 1)
+        s_cur = State(tuple(start_b), to_move=1, zobrist=sz0, history=(sz0,))
+        for mv in (
+            (4, 0, 6, 0),  # target_pos #1 (Red Rook at 6,0; Black to move, Gen at 0,3)
+            (0, 3, 1, 3),
+            (6, 0, 5, 0),  # cur_pos #1
+            (1, 3, 0, 3),
+            (5, 0, 6, 0),  # target_pos #2!
+            (0, 3, 1, 3),
+            (6, 0, 5, 0),  # cur_pos #2 (ongoing, count=2 < 3)
+            (1, 3, 0, 3),
+        ):
+            s_cur = xq.apply_move(s_cur, mv)
+        self.assertIsNone(xq.outcome(s_cur))
+        self.assertEqual(xq.outcome(xq.apply_move(s_cur, (5, 0, 6, 0))), 0)  # Repeating (5,0)->(6,0) causes instant draw!
+
+        pvs_bot = MinimaxAgent(
+            xq, max_candidates=16, alpha_beta=True, pvs=True, quiescence=True, eval_mode="nnue", use_cpp=True
+        )
+        dec_rep = pvs_bot.select_move(s_cur, xq.legal_moves(s_cur), {"depth": 3, "timeout_seconds": 10}, random.Random(42))
+        self.assertNotEqual(dec_rep.move, (5, 0, 6, 0), "C++17 PVS blundered a won +900cp game into 3-fold repetition!")
+        self.assertNotEqual(xq.outcome(xq.apply_move(s_cur, dec_rep.move)), 0)
+
+        # 3. C++17 xq_generate_candidates protects attacked own Rook with quiet escapes (not pruned out!)
+        atk_b = list(INITIAL_BOARD)
+        atk_b[9 * 9 + 0] = 0
+        atk_b[5 * 9 + 3] = ROOK       # Red Rook exposed on file 3 (off General's file 4)
+        atk_b[0 * 9 + 1] = 0
+        atk_b[3 * 9 + 2] = -HORSE     # Black Horse attacking (5, 3) via empty leg (4, 2)
+        atk_z = xq.compute_zobrist(atk_b, 1)
+        atk_st = State(tuple(atk_b), to_move=1, zobrist=atk_z, history=(atk_z,))
+        atk_legal = xq.legal_moves(atk_st)
+        d1_cpp = pvs_bot.select_move(atk_st, atk_legal, {"depth": 1, "timeout_seconds": 10}, random.Random(1))
+        cpp_cands = [tuple(c["move"]) for c in d1_cpp.metrics["candidates"]]
+        rook_quiet_escapes = [m for m in cpp_cands if m[0] == 5 and m[1] == 3 and atk_b[m[2] * 9 + m[3]] == 0]
+        self.assertGreaterEqual(len(rook_quiet_escapes), 6, f"Attacked Rook escapes pruned in C++: {cpp_cands}")
+        d2_cpp = pvs_bot.select_move(atk_st, atk_legal, {"depth": 2, "timeout_seconds": 10}, random.Random(1))
+        self.assertEqual((d2_cpp.move[0], d2_cpp.move[1]), (5, 3), f"C++17 PVS failed to save attacked Rook: {d2_cpp.move}")
+
+        # 4. Sharp Xiangqi PVS policy distillation (temp=40cp suppresses -250cp blunder < 0.5%)
+        pol, _ = _pvs_candidates_to_policy(
+            "xiangqi",
+            [
+                {"move": (9, 1, 7, 2), "score": 10},
+                {"move": (9, 7, 7, 6), "score": 8},
+                {"move": (9, 8, 7, 8), "score": -250},
+            ],
+            xq.legal_moves(xq.initial_state()),
+        )
+        pol_map = {tuple(m): p for m, p in pol}
+        self.assertLess(pol_map[(9, 8, 7, 8)], 0.005)
+        self.assertGreater(pol_map[(9, 1, 7, 2)] + pol_map[(9, 7, 7, 6)], 0.98)
+
+        # 5. Gumbel MCTS root mate-in-1 safeguard finds quiet Xiangqi checkmate even with narrow gumbel_max_actions=2
+        mate_b = [0] * 90
+        mate_b[9 * 9 + 4] = GENERAL
+        mate_b[0 * 9 + 3] = -GENERAL
+        mate_b[1 * 9 + 0] = ROOK
+        mate_b[2 * 9 + 4] = ROOK
+        mate_b[6 * 9 + 0] = SOLDIER
+        mate_b[6 * 9 + 2] = SOLDIER
+        mate_b[7 * 9 + 1] = CANNON
+        mate_b[7 * 9 + 7] = CANNON
+        mate_z = xq.compute_zobrist(mate_b, 1)
+        mate_st = State(tuple(mate_b), to_move=1, zobrist=mate_z, history=(mate_z,))
+        mate_legal = xq.legal_moves(mate_st)
+        mate_wins = {m for m in mate_legal if xq.outcome(xq.apply_move(mate_st, m)) == 1}
+        self.assertTrue(mate_wins)
+        gumbel_xq = MCTSAgent(
+            xq, c=1.5, uct_variant="gumbel", rollout_policy="resnet", gumbel_max_actions=2, gumbel_scale=0.0
+        )
+        dec_mate = gumbel_xq.select_move(mate_st, mate_legal, {"iterations": 8, "timeout_seconds": 10}, random.Random(7))
+        self.assertIn(dec_mate.move, mate_wins)
+        self.assertEqual(dec_mate.metrics["iterations"], 8)
+        self.assertEqual(sum(c["visits"] for c in dec_mate.metrics["candidates"]), 8)

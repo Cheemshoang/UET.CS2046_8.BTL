@@ -270,7 +270,7 @@ def _build_anchors(game, fast_live: bool = False) -> dict[str, tuple[object, dic
     name = game.name
     elos = ANCHOR_ELOS[name]
     is_xq = name == "xiangqi"
-    cand = 12 if is_xq else (9 if name == "tic_tac_toe" else 8)
+    cand = 16 if is_xq else (9 if name == "tic_tac_toe" else 8)
     ab_depth = 9 if name == "tic_tac_toe" else 2
 
     if fast_live:
@@ -340,7 +340,7 @@ def _build_sota_bots(game, milestone_dir: Path, fast_live: bool = False):
     name = game.name
     r_pt, n_pt = milestone_weight_paths(milestone_dir, name)
     is_xq = name == "xiangqi"
-    cand = 12 if is_xq else (9 if name == "tic_tac_toe" else 8)
+    cand = 16 if is_xq else (9 if name == "tic_tac_toe" else 8)
     if fast_live:
         az_iters = 24 if name == "tic_tac_toe" else 32
     else:
@@ -354,6 +354,7 @@ def _build_sota_bots(game, milestone_dir: Path, fast_live: bool = False):
             uct_variant="gumbel",
             rollout_policy="resnet",
             weights_path=str(r_pt),
+            gumbel_max_actions=16 if (is_xq and not fast_live) else 8,
             gumbel_scale=0.05 if name == "tic_tac_toe" else 0.08,
         )
         if r_pt.is_file()

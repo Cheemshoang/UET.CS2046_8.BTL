@@ -38,6 +38,10 @@ def get_cpp_lib():
         lib.cpp_eval_nnue.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int8), ctypes.c_int]
         lib.cpp_eval_nnue.restype = ctypes.c_float
 
+        if hasattr(lib, "cpp_compute_zobrist"):
+            lib.cpp_compute_zobrist.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int8), ctypes.c_int]
+            lib.cpp_compute_zobrist.restype = ctypes.c_uint64
+
         lib.cpp_pvs_search.argtypes = [
             ctypes.c_int,                    # game_id
             ctypes.POINTER(ctypes.c_int8),   # board_in
@@ -94,6 +98,16 @@ def cpp_eval_nnue_state(game_name: str, state, weights_path: str | Path | None =
     return float(lib.cpp_eval_nnue(gid, b_arr, int(state.to_move)))
 
 
+def cpp_compute_zobrist(game_name: str, state) -> int | None:
+    lib = get_cpp_lib()
+    if lib is None or game_name not in GAME_IDS or not hasattr(lib, "cpp_compute_zobrist"):
+        return None
+    gid = GAME_IDS[game_name]
+    b_len = len(state.board)
+    b_arr = (ctypes.c_int8 * b_len)(*state.board)
+    return int(lib.cpp_compute_zobrist(gid, b_arr, int(state.to_move)))
+
+
 def cpp_search_move(
     game,
     state,
@@ -134,6 +148,16 @@ def cpp_search_move(
         last_arr = (ctypes.c_int * 4)(*lm[:4])
         last_ptr = last_arr
 
+    is_xq = game.name == "xiangqi"
+    hist = getattr(state, "history", ()) if is_xq else ()
+    if hist:
+        hist_len = len(hist)
+        hist_arr = (ctypes.c_uint64 * hist_len)(*hist)
+        hist_ptr = hist_arr
+    else:
+        hist_len = 0
+        hist_ptr = None
+
     out_cand_moves = (ctypes.c_int * (256 * 4))()
     out_cand_scores = (ctypes.c_int64 * 256)()
     out_num_cands = ctypes.c_int(0)
@@ -148,8 +172,8 @@ def cpp_search_move(
         last_ptr,
         int(getattr(state, "halfmove_clock", 0)),
         int(getattr(game, "max_halfmoves", 120)),
-        None,
-        0,
+        hist_ptr,
+        hist_len,
         int(max_depth),
         int(max_candidates),
         int(radius),
@@ -170,7 +194,6 @@ def cpp_search_move(
         return None
 
     legal_set = set(legal_moves)
-    is_xq = game.name == "xiangqi"
     scored = []
     for i in range(out_num_cands.value):
         if is_xq:

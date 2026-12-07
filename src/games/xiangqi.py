@@ -41,12 +41,28 @@ HORSE_DELTAS = (
 
 
 def _init_zobrist():
-    rng = random.Random(0x51A4601)
+    mask = 0xFFFFFFFFFFFFFFFF
+    s = 0xC0FFEE123456789
+
+    def next_u64() -> int:
+        nonlocal s
+        s = (s + 0x9E3779B97F4A7C15) & mask
+        z = s
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & mask
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & mask
+        return (z ^ (z >> 31)) & mask
+
+    # Advance past cn_piece[2][225] and cn_turn (451 values) to match cpp/engine.cpp ZobristTables bit-for-bit
+    for _ in range(2 * 225 + 1):
+        next_u64()
+
     table = {}
-    for piece in range(-7, 8):
+    for p in range(15):
+        piece = p - 7
+        row = tuple(next_u64() for _ in range(ROWS * COLS))
         if piece != 0:
-            table[piece] = tuple(rng.getrandbits(64) for _ in range(ROWS * COLS))
-    turn_hash = rng.getrandbits(64)
+            table[piece] = row
+    turn_hash = next_u64()
     return table, turn_hash
 
 

@@ -159,6 +159,60 @@ def candidates(game, state, limit=16):
     return [move for _, move in ranked[:limit]] if limit and limit > 0 else [move for _, move in ranked]
 
 
+def find_immediate_wins(game, state, legal_moves=None) -> list:
+    """Return all 1-ply terminal winning moves (checkmate or stalemate) using an O(1) cached reply witness."""
+    legal = game.legal_moves(state) if legal_moves is None else legal_moves
+    if not legal:
+        return []
+    player = state.to_move
+    enemy = -player
+    board_list = list(state.board)
+    enemy_gen = game._find_general(board_list, enemy)
+    if enemy_gen is None:
+        return list(legal)
+    witness = game._first_legal_move_on_list(board_list, enemy, enemy_gen)
+
+    wins = []
+    for move in legal:
+        fr, fc, tr, tc = move
+        from_idx = fr * 9 + fc
+        to_idx = tr * 9 + tc
+        piece = board_list[from_idx]
+        captured = board_list[to_idx]
+
+        board_list[from_idx] = 0
+        board_list[to_idx] = piece
+
+        if abs(captured) == GENERAL:
+            wins.append(move)
+        else:
+            gives_check = game.is_in_check(board_list, enemy, gen_pos=enemy_gen)
+            enemy_has_move = False
+            if gives_check:
+                enemy_has_move = game._has_legal_move_on_list(board_list, enemy, enemy_gen, True)
+            else:
+                if witness is not None:
+                    wfr, wfc, wtr, wtc = witness
+                    w_piece = board_list[wfr * 9 + wfc]
+                    if w_piece * enemy > 0 and board_list[wtr * 9 + wtc] * enemy <= 0:
+                        if witness in game._pseudo_moves_for_piece(board_list, wfr, wfc, w_piece):
+                            if game._is_legal_step(board_list, witness, enemy, enemy_gen, False):
+                                enemy_has_move = True
+                if not enemy_has_move:
+                    new_witness = game._first_legal_move_on_list(board_list, enemy, enemy_gen, False)
+                    if new_witness is not None:
+                        witness = new_witness
+                        enemy_has_move = True
+            if not enemy_has_move:
+                next_clock = 0 if captured != 0 else (state.halfmove_clock + 1)
+                if next_clock < game.max_halfmoves:
+                    wins.append(move)
+
+        board_list[from_idx] = piece
+        board_list[to_idx] = captured
+    return wins
+
+
 def _min_attacker_value(board, tr: int, tc: int, attacker_side: int, exclude_idx: int = -1) -> int:
     """Return the lowest PIECE_VALUES attacker of `attacker_side` targeting `(tr, tc)`, or 0 if none."""
     p = attacker_side
