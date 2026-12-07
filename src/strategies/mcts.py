@@ -2,11 +2,12 @@ import math
 from dataclasses import dataclass, field
 
 from src.contracts import Decision, Move, State
-from src.games.evaluation import evaluate, point_score
-from src.strategies.connect_n_rollout import heuristic_rollout
+from src.games.evaluation import candidates, evaluate, point_score
+from src.strategies.connect_n_rollout import heuristic_rollout, tic_choices
 
 UCT_VARIANTS = ("standard", "no_sqrt", "no_log", "ucb1_tuned", "progressive_bias")
 ROLLOUT_POLICIES = ("random", "heuristic")
+TREE_POLICIES = ("all", "heuristic")
 
 
 def uct_score(wins, visits, parent_visits, c, variant="standard", prior=0.0, bias_weight=1.0):
@@ -57,11 +58,14 @@ class MCTSAgent:
         uct_variant="standard",
         max_rollout_steps=None,
         bias_weight=1.0,
+        tree_policy="all",
     ):
         if type(c) not in (int, float) or not math.isfinite(c) or c < 0:
             raise ValueError("c must be a finite nonnegative number")
         if rollout_policy not in ROLLOUT_POLICIES:
             raise ValueError(f"rollout_policy must be one of {ROLLOUT_POLICIES}")
+        if tree_policy not in TREE_POLICIES:
+            raise ValueError(f"tree_policy must be one of {TREE_POLICIES}")
         if uct_variant not in UCT_VARIANTS:
             raise ValueError(f"uct_variant must be one of {UCT_VARIANTS}")
         if max_rollout_steps is not None and (type(max_rollout_steps) is not int or max_rollout_steps < 1):
@@ -72,12 +76,30 @@ class MCTSAgent:
         self.game = game
         self.c = c
         self.rollout_policy = rollout_policy
+        self.tree_policy = tree_policy
         self.uct_variant = uct_variant
         if max_rollout_steps is None:
             self.max_rollout_steps = 60 if getattr(game, "name", "") == "xiangqi" else 225
         else:
             self.max_rollout_steps = max_rollout_steps
         self.bias_weight = float(bias_weight)
+
+    def _tree_moves(self, state, legal_moves):
+        legal = list(legal_moves)
+        if self.tree_policy == "all" or not legal:
+            return legal
+        name = getattr(self.game, "name", "")
+        if name == "tic_tac_toe":
+            black, white = self.game.to_bitboards(state.board)
+            own, enemy = (black, white) if state.to_move == 1 else (white, black)
+            preferred = [divmod(i, 3) for i in tic_choices(own, enemy)]
+        elif name in ("gomoku", "xiangqi"):
+            # shortcut: fixed top-8/top-16 caps can miss good moves; widen after tactical failures.
+            preferred = candidates(self.game, state, limit=16 if name == "xiangqi" else 8, radius=1)
+        else:
+            return legal
+        allowed = set(legal)
+        return [move for move in preferred if move in allowed] or legal
 
     def _move_prior(self, state: State, move: Move) -> float:
         name = getattr(self.game, "name", "")
@@ -174,7 +196,9 @@ class MCTSAgent:
         if not legal_moves or self.game.outcome(state) is not None:
             raise ValueError("MCTS requires a nonterminal state with legal moves")
 
-        root = _Node(state, state.to_move, list(legal_moves))
+        root_moves = self._tree_moves(state, legal_moves)
+        root_candidate_count = len(root_moves)
+        root = _Node(state, state.to_move, root_moves)
         nodes = 1
         use_prior = self.uct_variant == "progressive_bias"
 
@@ -201,7 +225,7 @@ class MCTSAgent:
                 child = _Node(
                     next_state,
                     node.state.to_move,
-                    self.game.legal_moves(next_state),
+                    self._tree_moves(next_state, self.game.legal_moves(next_state)),
                     prior=prior,
                 )
                 node.children[move] = child
@@ -220,6 +244,9 @@ class MCTSAgent:
             "c": self.c,
             "rollout": self.rollout_policy,
             "uct_variant": self.uct_variant,
+            "tree_policy": self.tree_policy,
+            "root_legal_count": len(legal_moves),
+            "root_candidate_count": root_candidate_count,
             "candidates": [
                 {
                     "move": m,

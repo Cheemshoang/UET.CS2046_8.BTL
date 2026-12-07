@@ -1,0 +1,97 @@
+\relax 
+\citation{knuth1975}
+\citation{kocsis2006}
+\citation{knuth1975}
+\citation{auer2002}
+\citation{kocsis2006}
+\citation{browne2012}
+\citation{chaslot2008}
+\@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{}\protected@file@percent }
+\newlabel{sec:introduction}{{I}{1}{}{section.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {II}Background}{1}{}\protected@file@percent }
+\newlabel{sec:background}{{II}{1}{}{section.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {III}Game Formulation}{1}{}\protected@file@percent }
+\newlabel{sec:games}{{III}{1}{}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}Common State and Decision Model}{1}{}\protected@file@percent }
+\newlabel{eq:reward}{{1}{1}{}{equation.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Tic-Tac-Toe}{1}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces The Three Implemented Game Domains}}{2}{}\protected@file@percent }
+\newlabel{tab:games}{{I}{2}{}{table.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}Gomoku}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-D}}Xiangqi}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Search Methods}{2}{}\protected@file@percent }
+\newlabel{sec:methods}{{IV}{2}{}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Minimax in Negamax Form}{2}{}\protected@file@percent }
+\newlabel{eq:negamax}{{2}{2}{}{equation.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Evaluation and Tactical Candidates}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Monte Carlo Tree Search}{2}{}\protected@file@percent }
+\citation{auer2002}
+\citation{chaslot2008}
+\newlabel{eq:uct}{{3}{3}{}{equation.3}{}}
+\newlabel{eq:finalmove}{{4}{3}{}{equation.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-D}}Origin of the Exploration Term}{3}{}\protected@file@percent }
+\newlabel{eq:hoeffding}{{5}{3}{}{equation.5}{}}
+\newlabel{eq:radius}{{6}{3}{}{equation.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-E}}Five Tree Policies}{3}{}\protected@file@percent }
+\newlabel{sec:variants}{{\mbox  {IV-E}}{3}{}{subsection.4.5}{}}
+\newlabel{eq:nosqrt}{{7}{3}{}{equation.7}{}}
+\newlabel{eq:nolog}{{8}{3}{}{equation.8}{}}
+\newlabel{eq:tuned}{{10}{3}{}{equation.10}{}}
+\newlabel{eq:bias}{{11}{3}{}{equation.11}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-F}}Random and Heuristic Rollouts}{3}{}\protected@file@percent }
+\newlabel{sec:rollouts}{{\mbox  {IV-F}}{3}{}{subsection.4.6}{}}
+\newlabel{eq:cutoff}{{12}{3}{}{equation.12}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {V}Implemented Engineering Refinements}{3}{}\protected@file@percent }
+\newlabel{sec:implementation}{{V}{3}{}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}Representation and Repeated Work}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Tactical Refinement}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Execution, Logs, and Demonstration}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Experimental Protocol}{4}{}\protected@file@percent }
+\newlabel{sec:setup}{{VI}{4}{}{section.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-A}}Select Parameters, Then Compare Policies}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-B}}Controlled Comparisons}{4}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces Executed Tuning and Primary Policy Settings}}{4}{}\protected@file@percent }
+\newlabel{tab:settings}{{II}{4}{}{table.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-C}}Metrics and Failures}{4}{}\protected@file@percent }
+\newlabel{eq:metrics}{{13}{4}{}{equation.13}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VII}Experimental Results}{5}{}\protected@file@percent }
+\newlabel{sec:results}{{VII}{5}{}{section.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-A}}Preliminary Fixed-Configuration Check}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-B}}Pruning Cost and Parameter Sensitivity}{5}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces Mean Search Cost on Matched Positions}}{5}{}\protected@file@percent }
+\newlabel{tab:pruning}{{III}{5}{}{table.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Tic-tac-toe parameter sweep: win rate and score rate against full-depth alpha-beta, 50 games per point, random rollout.}}{5}{}\protected@file@percent }
+\newlabel{fig:tuningttt}{{1}{5}{}{figure.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-C}}Policies, Rollouts, and Xiangqi}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-D}}Exact Tic-Tac-Toe Solution and Policy Verification}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VII-E}}Root Statistics}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VIII}Discussion and Limitations}{6}{}\protected@file@percent }
+\newlabel{sec:discussion}{{VIII}{6}{}{section.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VIII-A}}Implementation Evidence and Domain Differences}{6}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {IV}{\ignorespaces UCT Policies Against Alpha-Beta: Primary and Gomoku Sensitivity Runs}}{7}{}\protected@file@percent }
+\newlabel{tab:variants}{{IV}{7}{}{table.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Scores against alpha-beta. Primary runs use each game's selected configuration; the separate Gomoku sensitivity group uses 1,000 iterations. Error bars show 95\% bootstrap intervals.}}{7}{}\protected@file@percent }
+\newlabel{fig:variants}{{2}{7}{}{figure.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {V}{\ignorespaces Heuristic Versus Random Rollout in Direct Play: 50 Matches Per Game}}{7}{}\protected@file@percent }
+\newlabel{tab:rollouts}{{V}{7}{}{table.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VIII-B}}Fairness and Parameter Transfer}{7}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VI}{\ignorespaces MCTS Against Alpha-Beta on Fresh Seeds: 50 Games Per Row}}{7}{}\protected@file@percent }
+\newlabel{tab:heuristicab}{{VI}{7}{}{table.6}{}}
+\bibstyle{IEEEtran}
+\bibdata{references}
+\bibcite{knuth1975}{1}
+\bibcite{kocsis2006}{2}
+\bibcite{auer2002}{3}
+\bibcite{browne2012}{4}
+\bibcite{chaslot2008}{5}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Direct-play score and mean thinking time, 50 matches per game. Settings are given in Table~\ref {tab:rollouts}; the time axis is logarithmic.}}{8}{}\protected@file@percent }
+\newlabel{fig:rollouts}{{3}{8}{}{figure.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Xiangqi opening-position decision cost: alpha-beta uses depth 3/top-16 with transposition caching; MCTS uses $c=1.4$. Labels show iterations/rollout cutoff. Bars average the three position medians; whiskers span their minimum and maximum, not a confidence interval. The time axis is logarithmic.}}{8}{}\protected@file@percent }
+\newlabel{fig:xiangqicost}{{4}{8}{}{figure.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VIII-C}}History, Approximation, and Statistical Limits}{8}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VII}{\ignorespaces Observed Root Statistics: Seed 10042, Ply 1, Standard UCT, $c=0.5$, 1,000 Iterations, Random Rollout}}{8}{}\protected@file@percent }
+\newlabel{tab:root}{{VII}{8}{}{table.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {IX}Conclusion}{8}{}\protected@file@percent }
+\newlabel{sec:conclusion}{{IX}{8}{}{section.9}{}}
+\@writefile{toc}{\contentsline {section}{References}{8}{}\protected@file@percent }
+\gdef \@abspage@last{8}
