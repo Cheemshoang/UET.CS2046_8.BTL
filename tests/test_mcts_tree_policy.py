@@ -154,6 +154,20 @@ class TreePolicyTests(unittest.TestCase):
         unknown = MCTSAgent(SimpleNamespace(name="other"), tree_policy="heuristic")
         self.assertEqual(unknown._tree_moves(state, [(0, 0), (1, 1)]), [(0, 0), (1, 1)])
 
+    def test_puct_and_gumbel_apply_heuristic_root_filter(self):
+        game = ConnectN()
+        state = game.initial_state()
+        for variant in ("puct", "gumbel"):
+            with self.subTest(variant=variant):
+                bot = MCTSAgent(game, tree_policy="heuristic", uct_variant=variant,
+                                rollout_policy="heuristic")
+                decision = bot.select_move(state, game.legal_moves(state),
+                                           {"iterations": 4}, random.Random(42))
+                self.assertEqual(decision.move, (1, 1))
+                self.assertEqual(decision.metrics["root_legal_count"], 9)
+                self.assertEqual(decision.metrics["root_candidate_count"], 1)
+                self.assertEqual([tuple(c["move"]) for c in decision.metrics["candidates"]], [(1, 1)])
+
     def test_invalid_tree_policy_is_rejected(self):
         for policy in (None, "", "random", True, [], {}):
             with self.subTest(policy=policy), self.assertRaises(ValueError):

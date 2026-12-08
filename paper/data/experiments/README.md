@@ -1,5 +1,10 @@
 # Bounded paper experiments
 
+The e-prefixed datasets contain the classical baseline study (2,450 games in 49 cohorts). The h-prefixed datasets contain the heuristic-tree study (2,400 games in 48 cohorts). Together they provide 4,850 main games in 97 cohorts across 26 datasets. Preliminary games, pilots, and exhaustive state checks remain separate.
+
+The new study is run or resumed with python -m scripts.run_heuristic_study and rendered with python -m scripts.render_heuristic_results. Its fixed configurations are under configs/paper/heuristic, and paper/data/heuristic_study.json records source and evaluated-weight hashes for later comparisons.
+
+
 These datasets are separate from `../ttt50_*`, the preliminary fixed-configuration run. The target design and current completion status are in `docs/paperplan.md` at the repository root.
 
 Each completed dataset contains `summary.json` (settings, run, commit, environment, per-agent/per-side outcomes and timing), `aggregates.csv`, and the complete `games.jsonl.gz`. The summary records the uncompressed log's SHA-256.
@@ -54,4 +59,4 @@ E8 (`e8_xiangqi`) completed 50 games in 5,169.111 seconds: heuristic 12W/32D/6L,
 
 E7 (`e7_xiangqi`) completed 50 games in 5,598.124 seconds (93 minutes 18 seconds), versus the pilot estimate of 58–88 minutes. Depth-three alpha-beta uses ordering, a nominal top-16 candidate cap, TT enabled, and iterative deepening disabled. Heuristic MCTS lost all 50 normal games, 25 per side; all 1,071 MCTS decisions revisited root children. Mean thinking times were 14,893.693 ms for alpha-beta and 5,335.597 ms for MCTS, at different configured search budgets rather than equal CPU time. `xiangqi_vs_ab.pdf`/PNG exports the outcomes and conditional match times. The main paper includes the E7 numerical row in the fixed-opponent table; this separate graph is supplementary.
 
-The final main archive contains 2,450 games in 49 side-balanced cohorts across 13 datasets. The preliminary 50 games remain separate (2,500 total recorded study matches). E13, exhaustive verification, and all pilots are excluded from those match counts. The original 2,000-game design is complete under the declared Xiangqi 64/8 revision; E5-S adds 250 games and E12 adds 200.
+The classical baseline archive contains 2,450 games in 49 side-balanced cohorts across 13 datasets. The preliminary 50 games remain separate (2,500 total recorded study matches). E13, exhaustive verification, and all pilots are excluded from those match counts. The original 2,000-game design is complete under the declared Xiangqi 64/8 revision; E5-S adds 250 games and E12 adds 200.

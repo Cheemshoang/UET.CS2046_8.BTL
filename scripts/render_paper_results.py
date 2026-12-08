@@ -51,27 +51,31 @@ def write_table(name, columns, header, rows):
     (ROOT / 'tables' / f'{name}.tex').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
-def tuning(name, suffix):
+def tuning(name, suffix, legend_location='upper left', win_only=False):
     data = load(name)
     if data is None:
         return
-    fig, axes = plt.subplots(2, 1, figsize=(3.5, 2.9), sharex=True, layout='constrained')
+    metrics = ('win_rate',) if win_only else ('win_rate', 'score_rate')
+    height = 1.9 if win_only else 2.9
+    fig, axes = plt.subplots(len(metrics), 1, figsize=(3.5, height), sharex=True,
+                             squeeze=False, layout='constrained')
+    axes = axes[:, 0]
     for c, marker, style in zip((0.5, 1.0, 1.4, 2.0), ('o', 's', '^', 'D'), ('-', '--', '-.', ':')):
         cohorts = sorted([co for co in data['cohorts'] if co['config']['players'][1]['params']['c'] == c],
                          key=lambda co: co['config']['players'][1]['budget']['iterations'])
         xs = [co['config']['players'][1]['budget']['iterations'] for co in cohorts]
-        for ax, metric in zip(axes, ('win_rate', 'score_rate')):
+        for ax, metric in zip(axes, metrics):
             ax.plot(xs, [100 * co['players'][1][metric] for co in cohorts],
                     marker=marker, linestyle=style, markersize=3, linewidth=1, label=f'c={c:g}')
-    axes[0].set_ylabel('Win rate (%)')
-    axes[1].set_ylabel('Score rate (%)')
-    axes[1].set_xlabel('MCTS iterations per move')
+    for ax, metric in zip(axes, metrics):
+        ax.set_ylabel('Win rate (%)' if metric == 'win_rate' else 'Score rate (%)')
+    axes[-1].set_xlabel('MCTS iterations per move')
     for ax in axes:
         ax.set_ylim(-3, 103)
         ax.set_xscale('log')
         ax.set_xticks([100, 1000, 5000], ['100', '1000', '5000'])
         ax.grid(alpha=0.25)
-    axes[0].legend(fontsize=7, ncol=2, loc='upper left')
+    axes[0].legend(fontsize=7, ncol=2, loc=legend_location)
     save(fig, f'tuning_{suffix}')
 
 

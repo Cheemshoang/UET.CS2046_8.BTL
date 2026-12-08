@@ -1,21 +1,23 @@
 {
   "engine_commit": "ca8401b27033a72dda493281494a350d0575b493",
   "match_counts": {
-    "main": 2450,
+    "main": 4850,
     "preliminary": 50,
-    "cohorts": 49,
-    "datasets": 13
+    "cohorts": 97,
+    "datasets": 26,
+    "classical_main": 2450,
+    "heuristic_main": 2400
   },
   "files": [
     {
       "path": "paper/main.pdf",
-      "bytes": 279333,
-      "sha256": "d33929e808bfe99add2963b5943e91ebb0a665faf6c808a3b9be1c9478e992a8"
+      "bytes": 260553,
+      "sha256": "bf56589d114d191b094010fdeb17dd8feea27460498057ec5e44eeca398ed707"
     },
     {
       "path": "paper/supplement.pdf",
-      "bytes": 328659,
-      "sha256": "c41dd9d960ff5d95fa2ff8f472383c76a252b1b7f7782c63597882a2cbb8dc80"
+      "bytes": 416999,
+      "sha256": "f27040e51e64b0212346dcd6cd842c5d46bf995bed9255f433a7f2c7d291d55a"
     },
     {
       "path": "paper/slides/talk.pdf",
@@ -29,13 +31,13 @@
     },
     {
       "path": "output/paper-data.zip",
-      "bytes": 12059859,
-      "sha256": "26d802fc257e463abd443deed89cbd16b270282ebed543735dde16da8af9e871"
+      "bytes": 21904637,
+      "sha256": "9a18bcebc04f24ee5ad2a781136f4257492132fe29e25025c9d6aa6a3140c8f3"
     },
     {
       "path": "output/paper-source.zip",
-      "bytes": 180634,
-      "sha256": "c14a1001d6258e8e1b166ca2292a8143b5431c41b4b63c8ad6a50d21ec891bbf"
+      "bytes": 185660,
+      "sha256": "f40ff3e8a5611e4953eabddb289e45cd3791be6ddc6fab0622b12c05e5ef2a40"
     },
     {
       "path": "output/slides-source.zip",
@@ -60,5 +62,13 @@
         "sha256": "4c2318324ed266ec806e2af6262741d9d086a0045ae003365261e77bdec020f1"
       }
     ]
+  },
+  "heuristic_study": {
+    "games": 2400,
+    "cohorts": 48,
+    "datasets": 13,
+    "engine_commit": "5c21ec9",
+    "full_replays": true,
+    "reference": "paper/data/heuristic_study.json"
   }
 }

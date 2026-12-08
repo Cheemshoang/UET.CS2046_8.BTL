@@ -1,0 +1,96 @@
+[
+  {
+    "game": {
+      "name": "tic_tac_toe",
+      "size": 3,
+      "connect": 3
+    },
+    "players": [
+      {
+        "name": "Alpha-Beta Baseline",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "move_ordering": true,
+          "iterative_deepening": false,
+          "use_tt": false,
+          "max_candidates": 8,
+          "radius": 1
+        },
+        "budget": {
+          "depth": 9,
+          "timeout_seconds": 30
+        }
+      },
+      {
+        "name": "PVS + NNUE",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "move_ordering": true,
+          "iterative_deepening": false,
+          "use_tt": true,
+          "max_candidates": 8,
+          "radius": 1,
+          "pvs": true,
+          "quiescence": true,
+          "eval_mode": "nnue"
+        },
+        "budget": {
+          "depth": 9,
+          "timeout_seconds": 120
+        }
+      }
+    ],
+    "seed": 160042,
+    "games": 50,
+    "swap_sides": true
+  },
+  {
+    "game": {
+      "name": "tic_tac_toe",
+      "size": 3,
+      "connect": 3
+    },
+    "players": [
+      {
+        "name": "MCTS Standard (c=1.4, iterations=100)",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {
+          "c": 1.4,
+          "uct_variant": "standard",
+          "rollout_policy": "heuristic",
+          "max_rollout_steps": 9,
+          "bias_weight": 1.0,
+          "tree_policy": "heuristic"
+        },
+        "budget": {
+          "iterations": 100,
+          "timeout_seconds": 30
+        }
+      },
+      {
+        "name": "PVS + NNUE",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "move_ordering": true,
+          "iterative_deepening": false,
+          "use_tt": true,
+          "max_candidates": 8,
+          "radius": 1,
+          "pvs": true,
+          "quiescence": true,
+          "eval_mode": "nnue"
+        },
+        "budget": {
+          "depth": 9,
+          "timeout_seconds": 120
+        }
+      }
+    ],
+    "seed": 161042,
+    "games": 50,
+    "swap_sides": true
+  }
+]

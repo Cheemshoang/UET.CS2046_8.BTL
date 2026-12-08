@@ -141,5 +141,148 @@
     "technical_games": 0,
     "wall_seconds": 5169.11144,
     "raw_sha256": "71244122bfaabff5de5f93300ef96b2561d31e0ef2a5bcd999148ab9a55fad46"
+  },
+  {
+    "dataset": "h_ablation_gomoku",
+    "summary": "paper/data/experiments/h_ablation_gomoku/summary.json",
+    "source_run": "runs/heuristic/h_ablation_gomoku/20261208-005837-d6cb66f3",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 200,
+    "cohorts": 4,
+    "technical_games": 0,
+    "wall_seconds": 669.4364884000001,
+    "raw_sha256": "50e288c871ac45d5735eba4453c43988651ad998c17e52e6621e88d3979875ca"
+  },
+  {
+    "dataset": "h_neural_pairs_gomoku",
+    "summary": "paper/data/experiments/h_neural_pairs_gomoku/summary.json",
+    "source_run": "runs/heuristic/h_neural_pairs_gomoku/20261208-052810-0df73e26",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 100,
+    "cohorts": 2,
+    "technical_games": 0,
+    "wall_seconds": null,
+    "raw_sha256": "bac037fcc3e86908ef13a51c8afa0b45c23738a9bbfb81c6ce180145aa39b102"
+  },
+  {
+    "dataset": "h_neural_pairs_ttt",
+    "summary": "paper/data/experiments/h_neural_pairs_ttt/summary.json",
+    "source_run": "runs/heuristic/h_neural_pairs_ttt/20261208-011117-ca0d6660",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 100,
+    "cohorts": 2,
+    "technical_games": 0,
+    "wall_seconds": 7.444296799999847,
+    "raw_sha256": "24588913749fa12a181924b1804d25486892f2b04ea90bed8d27806c702b7366"
+  },
+  {
+    "dataset": "h_rollout_gomoku",
+    "summary": "paper/data/experiments/h_rollout_gomoku/summary.json",
+    "source_run": "runs/heuristic/h_rollout_gomoku/20261208-044807-0b083ba1",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 2402.5557040999993,
+    "raw_sha256": "beb440115674bcb02dc70fd4454d106bd771d8aba61833f5b5ea0e24b42bdd14"
+  },
+  {
+    "dataset": "h_rollout_ttt",
+    "summary": "paper/data/experiments/h_rollout_ttt/summary.json",
+    "source_run": "runs/heuristic/h_rollout_ttt/20261208-011114-c3f9e173",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 2.616106299999956,
+    "raw_sha256": "538447788b8c8a0445acbce517d95f4e19ecdfbd137bdb37d977c571449dfa51"
+  },
+  {
+    "dataset": "h_tune_gomoku",
+    "summary": "paper/data/experiments/h_tune_gomoku/summary.json",
+    "source_run": "runs/heuristic/h_tune_gomoku/20261208-011125-60b1f5ca",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 600,
+    "cohorts": 12,
+    "technical_games": 0,
+    "wall_seconds": 5541.404156399999,
+    "raw_sha256": "c6a82438661c51787e3bc70d14506eb69e87feee7e5977ef250992411a6de4fc"
+  },
+  {
+    "dataset": "h_tune_ttt",
+    "summary": "paper/data/experiments/h_tune_ttt/summary.json",
+    "source_run": "runs/heuristic/h_tune_ttt/20261208-010948-03473882",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 600,
+    "cohorts": 12,
+    "technical_games": 0,
+    "wall_seconds": 62.28569370000014,
+    "raw_sha256": "62e4ec44e47cf35970c50d78ec033cc7725a237d4df4f2d86a6e55508472853a"
+  },
+  {
+    "dataset": "h_validation_gomoku",
+    "summary": "paper/data/experiments/h_validation_gomoku/summary.json",
+    "source_run": "runs/heuristic/h_validation_gomoku/20261208-024348-eca47f01",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 1640.2424696999988,
+    "raw_sha256": "fdb8313e89bd1686a9e82af26f03f342f83e7dad71e46489cff9692d9381d187"
+  },
+  {
+    "dataset": "h_validation_ttt",
+    "summary": "paper/data/experiments/h_validation_ttt/summary.json",
+    "source_run": "runs/heuristic/h_validation_ttt/20261208-011050-e255604e",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 4.57417200000009,
+    "raw_sha256": "9b94dd13f8c52464e14bfb9a1cb408e3ab359e224eec946bfc70f89c10dda614"
+  },
+  {
+    "dataset": "h_variants_gomoku",
+    "summary": "paper/data/experiments/h_variants_gomoku/summary.json",
+    "source_run": "runs/heuristic/h_variants_gomoku/20261208-031109-10ba98ba",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 250,
+    "cohorts": 5,
+    "technical_games": 0,
+    "wall_seconds": 5816.5847453999995,
+    "raw_sha256": "2e3449ada81e2d19c9ac814a2690d9fd3494515be6d1f372ba340d19b2d868b5"
+  },
+  {
+    "dataset": "h_variants_ttt",
+    "summary": "paper/data/experiments/h_variants_ttt/summary.json",
+    "source_run": "runs/heuristic/h_variants_ttt/20261208-011055-91c4d00b",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 250,
+    "cohorts": 5,
+    "technical_games": 0,
+    "wall_seconds": 17.75954270000011,
+    "raw_sha256": "0ae52ddd67bcd4ba026bcfcd00aad1cef46681e0cdce28d786ee38935941c35a"
+  },
+  {
+    "dataset": "h_xiangqi_ab",
+    "summary": "paper/data/experiments/h_xiangqi_ab/summary.json",
+    "source_run": "runs/heuristic/h_xiangqi_ab/20261208-085827-4d0f90f8",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 896.2032485000018,
+    "raw_sha256": "3578c57483d94068b40c61e0899baf48595cd2d38fc42d07f9c9ff6b8d4652dc"
+  },
+  {
+    "dataset": "h_xiangqi_rollout",
+    "summary": "paper/data/experiments/h_xiangqi_rollout/summary.json",
+    "source_run": "runs/heuristic/h_xiangqi_rollout/20261208-091324-7c1946ab",
+    "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+    "games": 50,
+    "cohorts": 1,
+    "technical_games": 0,
+    "wall_seconds": 753.3808882999983,
+    "raw_sha256": "d577b1fba26210c21aec68f4d33d125714b2a3cc045959ca3078befc47080dbd"
   }
 ]

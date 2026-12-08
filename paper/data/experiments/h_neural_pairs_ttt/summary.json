@@ -1,0 +1,322 @@
+{
+  "dataset": "h_neural_pairs_ttt",
+  "source_run": "runs/heuristic/h_neural_pairs_ttt/20261208-011117-ca0d6660",
+  "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-12-08T01:11:17.174128+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "src.strategies.mcts:MCTSAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 7.444296799999847,
+  "raw_sha256": "24588913749fa12a181924b1804d25486892f2b04ea90bed8d27806c702b7366",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "PVS + NNUE",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 8,
+              "radius": 1,
+              "pvs": true,
+              "quiescence": true,
+              "eval_mode": "nnue"
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "seed": 160042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 41.23953777777778,
+          "median_think_ms": 3.511,
+          "mean_nodes": 726.1022222222222,
+          "mean_cutoffs": 327.3466666666667
+        },
+        {
+          "player": {
+            "name": "PVS + NNUE",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 8,
+              "radius": 1,
+              "pvs": true,
+              "quiescence": true,
+              "eval_mode": "nnue"
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 11.385946666666667,
+          "median_think_ms": 4.171,
+          "mean_nodes": 939.5466666666666,
+          "mean_cutoffs": 416.8488888888889
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "MCTS Standard (c=1.4, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 9,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "PVS + NNUE",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 8,
+              "radius": 1,
+              "pvs": true,
+              "quiescence": true,
+              "eval_mode": "nnue"
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "seed": 161042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9,
+      "players": [
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.4, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 9,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 225,
+          "root_revisit_decisions": 225,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 2.8580266666666665,
+          "median_think_ms": 2.163,
+          "mean_nodes": 21.77777777777778,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "PVS + NNUE",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 8,
+              "radius": 1,
+              "pvs": true,
+              "quiescence": true,
+              "eval_mode": "nnue"
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 12.237031111111111,
+          "median_think_ms": 5.665,
+          "mean_nodes": 952.2222222222222,
+          "mean_cutoffs": 420.1111111111111
+        }
+      ]
+    }
+  ]
+}

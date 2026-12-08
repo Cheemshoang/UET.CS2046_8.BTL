@@ -1,0 +1,5 @@
+cohort,game,player_index,variant,rollout,c,iterations,wins,draws,losses,normal_games,technical_losses,win_rate,score_rate,mean_think_ms,median_think_ms
+0,tic_tac_toe,0,,,,,0,50,0,50,0,0.0,0.5,41.23953777777778,3.511
+0,tic_tac_toe,1,,,,,0,50,0,50,0,0.0,0.5,11.385946666666667,4.171
+1,tic_tac_toe,0,standard,heuristic,1.4,100,0,50,0,50,0,0.0,0.5,2.8580266666666665,2.163
+1,tic_tac_toe,1,,,,,0,50,0,50,0,0.0,0.5,12.237031111111111,5.665

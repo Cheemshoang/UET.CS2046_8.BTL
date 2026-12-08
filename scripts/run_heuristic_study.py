@@ -7,6 +7,8 @@ import sys
 import time
 from pathlib import Path
 
+from src.simulation.config import expand_config_data
+
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = ROOT / "configs/paper/heuristic"
 DATA = ROOT / "paper/data/experiments"
@@ -19,6 +21,10 @@ def run_dataset(name, config):
     summary_path = DATA / name / "summary.json"
     if summary_path.exists():
         summary = json.loads(summary_path.read_text())
+        inputs = config if isinstance(config, list) else [config]
+        expected = [resolved for item in inputs for resolved in expand_config_data(item)]
+        if expected != [cohort["config"] for cohort in summary["cohorts"]]:
+            raise ValueError(f"Cached configuration differs in {name}")
         if any(c["technical_games"] for c in summary["cohorts"]):
             raise ValueError(f"Technical failures in {name}")
         return summary
@@ -29,16 +35,18 @@ def run_dataset(name, config):
     complete = sorted(output.glob("*/report.html"))
     if complete:
         run = complete[-1].parent
+        wall_seconds = None
     else:
         subprocess.run(
             [sys.executable, "-m", "src.cli", "run", str(path),
              "--output", str(output), "--jobs", "4"], cwd=ROOT, check=True,
         )
         run = max(output.glob("*/report.html"), key=lambda p: p.stat().st_mtime).parent
-    subprocess.run(
-        [sys.executable, "-m", "scripts.summarize_paper_run", str(run), name,
-         "--wall-seconds", str(time.perf_counter() - started)], cwd=ROOT, check=True,
-    )
+        wall_seconds = time.perf_counter() - started
+    command = [sys.executable, "-m", "scripts.summarize_paper_run", str(run), name]
+    if wall_seconds is not None:
+        command.extend(["--wall-seconds", str(wall_seconds)])
+    subprocess.run(command, cwd=ROOT, check=True)
     summary = json.loads(summary_path.read_text())
     if any(c["technical_games"] for c in summary["cohorts"]):
         raise ValueError(f"Technical failures in {name}")
