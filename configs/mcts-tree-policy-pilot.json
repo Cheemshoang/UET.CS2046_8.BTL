@@ -1,0 +1,65 @@
+[
+  {
+    "game": {"name": "tic_tac_toe", "size": 3, "connect": 3},
+    "players": [
+      {
+        "name": "Alpha-Beta",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "move_ordering": true, "iterative_deepening": false, "use_tt": false, "max_candidates": 8},
+        "budget": {"depth": 9, "timeout_seconds": 120}
+      },
+      {
+        "name": "MCTS",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {"c": 0.5, "rollout_policy": "heuristic", "uct_variant": "standard", "max_rollout_steps": 9},
+        "budget": {"iterations": 500, "timeout_seconds": 120}
+      }
+    ],
+    "seed": 80042,
+    "games": 2,
+    "swap_sides": true,
+    "sweep": {"players.1.params.tree_policy": ["all", "heuristic"]}
+  },
+  {
+    "game": {"name": "gomoku", "size": 15, "connect": 5},
+    "players": [
+      {
+        "name": "Alpha-Beta",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "move_ordering": true, "iterative_deepening": false, "use_tt": false, "max_candidates": 8, "radius": 1},
+        "budget": {"depth": 2, "timeout_seconds": 120}
+      },
+      {
+        "name": "MCTS",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {"c": 1.4, "rollout_policy": "heuristic", "uct_variant": "standard", "max_rollout_steps": 16},
+        "budget": {"iterations": 300, "timeout_seconds": 120}
+      }
+    ],
+    "seed": 80042,
+    "games": 2,
+    "swap_sides": true,
+    "sweep": {"players.1.params.tree_policy": ["all", "heuristic"]}
+  },
+  {
+    "game": {"name": "xiangqi", "max_halfmoves": 120},
+    "players": [
+      {
+        "name": "Alpha-Beta",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {"alpha_beta": true, "move_ordering": true, "iterative_deepening": false, "use_tt": true, "max_candidates": 16},
+        "budget": {"depth": 2, "timeout_seconds": 120}
+      },
+      {
+        "name": "MCTS",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {"c": 1.4, "rollout_policy": "heuristic", "uct_variant": "standard", "max_rollout_steps": 8},
+        "budget": {"iterations": 64, "timeout_seconds": 120}
+      }
+    ],
+    "seed": 80042,
+    "games": 2,
+    "swap_sides": true,
+    "sweep": {"players.1.params.tree_policy": ["all", "heuristic"]}
+  }
+]

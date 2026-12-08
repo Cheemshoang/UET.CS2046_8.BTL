@@ -2,8 +2,8 @@ import math
 from dataclasses import dataclass, field
 
 from src.contracts import Decision, Move, State
-from src.games.evaluation import evaluate, point_score
-from src.strategies.connect_n_rollout import heuristic_rollout
+from src.games.evaluation import candidates, evaluate, point_score
+from src.strategies.connect_n_rollout import heuristic_rollout, tic_choices
 
 UCT_VARIANTS = (
     "standard",
@@ -15,6 +15,7 @@ UCT_VARIANTS = (
     "gumbel",
 )
 ROLLOUT_POLICIES = ("random", "heuristic", "resnet", "nnue")
+TREE_POLICIES = ("all", "heuristic")
 
 
 def uct_score(wins, visits, parent_visits, c, variant="standard", prior=0.0, bias_weight=1.0):
@@ -73,11 +74,14 @@ class MCTSAgent:
         weights_path=None,
         gumbel_max_actions=8,
         gumbel_scale=1.0,
+        tree_policy="all",
     ):
         if type(c) not in (int, float) or not math.isfinite(c) or c < 0:
             raise ValueError("c must be a finite nonnegative number")
         if rollout_policy not in ROLLOUT_POLICIES:
             raise ValueError(f"rollout_policy must be one of {ROLLOUT_POLICIES}")
+        if tree_policy not in TREE_POLICIES:
+            raise ValueError(f"tree_policy must be one of {TREE_POLICIES}")
         if uct_variant not in UCT_VARIANTS:
             raise ValueError(f"uct_variant must be one of {UCT_VARIANTS}")
         if max_rollout_steps is not None and (type(max_rollout_steps) is not int or max_rollout_steps < 1):
@@ -92,6 +96,7 @@ class MCTSAgent:
         self.game = game
         self.c = c
         self.rollout_policy = rollout_policy
+        self.tree_policy = tree_policy
         self.uct_variant = uct_variant
         if max_rollout_steps is None:
             game_name = getattr(game, "name", "")
@@ -121,6 +126,23 @@ class MCTSAgent:
             from src.neural.nnue import get_nnue
             self._nnue = get_nnue(self.game.name, weights_path=self.weights_path)
         return self._nnue
+
+    def _tree_moves(self, state, legal_moves):
+        legal = list(legal_moves)
+        if self.tree_policy == "all" or not legal:
+            return legal
+        name = getattr(self.game, "name", "")
+        if name == "tic_tac_toe":
+            black, white = self.game.to_bitboards(state.board)
+            own, enemy = (black, white) if state.to_move == 1 else (white, black)
+            preferred = [divmod(i, 3) for i in tic_choices(own, enemy)]
+        elif name in ("gomoku", "xiangqi"):
+            # shortcut: fixed top-8/top-16 caps can miss good moves; widen after tactical failures.
+            preferred = candidates(self.game, state, limit=16 if name == "xiangqi" else 8, radius=1)
+        else:
+            return legal
+        allowed = set(legal)
+        return [move for move in preferred if move in allowed] or legal
 
     def _move_prior(self, state: State, move: Move) -> float:
         name = getattr(self.game, "name", "")
@@ -263,7 +285,7 @@ class MCTSAgent:
                 if best_mv not in cur.children:
                     cur.untried.remove(best_mv)
                     nxt = fast_apply(cur.state, best_mv)
-                    nxt_legal = self.game.legal_moves(nxt)
+                    nxt_legal = self._tree_moves(nxt, self.game.legal_moves(nxt))
                     child = _Node(nxt, cur.state.to_move, list(nxt_legal), prior=cur.child_priors[best_mv])
                     cur.children[best_mv] = child
                     path.append(child)
@@ -463,7 +485,7 @@ class MCTSAgent:
                             if mv in root.untried:
                                 root.untried.remove(mv)
                             nxt = fast_apply(state, mv)
-                            nxt_legal = self.game.legal_moves(nxt)
+                            nxt_legal = self._tree_moves(nxt, self.game.legal_moves(nxt))
                             ch = _Node(nxt, state.to_move, list(nxt_legal), prior=root_priors[mv])
                             root.children[mv] = ch
                             nodes += 1
@@ -559,10 +581,18 @@ class MCTSAgent:
         if not legal_moves or self.game.outcome(state) is not None:
             raise ValueError("MCTS requires a nonterminal state with legal moves")
 
+        root_moves = self._tree_moves(state, legal_moves)
+        root_candidate_count = len(root_moves)
         if self.uct_variant in ("puct", "gumbel"):
-            return self._select_move_gumbel_or_puct(state, legal_moves, iterations, rng)
+            decision = self._select_move_gumbel_or_puct(state, root_moves, iterations, rng)
+            decision.metrics.update(
+                tree_policy=self.tree_policy,
+                root_legal_count=len(legal_moves),
+                root_candidate_count=root_candidate_count,
+            )
+            return decision
 
-        root = _Node(state, state.to_move, list(legal_moves))
+        root = _Node(state, state.to_move, root_moves)
         nodes = 1
         use_prior = self.uct_variant == "progressive_bias"
 
@@ -589,7 +619,7 @@ class MCTSAgent:
                 child = _Node(
                     next_state,
                     node.state.to_move,
-                    self.game.legal_moves(next_state),
+                    self._tree_moves(next_state, self.game.legal_moves(next_state)),
                     prior=prior,
                 )
                 node.children[move] = child
@@ -608,6 +638,9 @@ class MCTSAgent:
             "c": self.c,
             "rollout": self.rollout_policy,
             "uct_variant": self.uct_variant,
+            "tree_policy": self.tree_policy,
+            "root_legal_count": len(legal_moves),
+            "root_candidate_count": root_candidate_count,
             "candidates": [
                 {
                     "move": m,
