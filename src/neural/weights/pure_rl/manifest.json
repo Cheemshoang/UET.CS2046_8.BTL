@@ -1,0 +1,107 @@
+{
+  "protocol": "Pure Neural RL (0% heuristic eval/policy/rollout)",
+  "run_stopped_at_hours": {
+    "gomoku_pvs_nnue": 8.93,
+    "xiangqi_pvs_nnue": 9.94,
+    "gomoku_mcts_resnet": 8.96,
+    "xiangqi_mcts_resnet": 8.94
+  },
+  "weights": [
+    {
+      "dest": "nnue_ttt.nnue",
+      "src": "milestones/0.25h/nnue_ttt.nnue",
+      "game": "tic_tac_toe",
+      "engine": "C++17 PVS + PureNNUE (0% heuristic)",
+      "milestone": "0.25h",
+      "selection_reason": "Nash Optimal (0 losses across exhaustive Minimax Oracle)",
+      "external_elo": null,
+      "h2h_vs_heuristic": "Oracle 0 losses (Nash Optimal)",
+      "bytes": 25752,
+      "sha256": "74e74bf544824b8ac4140fc70341899bbae8ad9f891f461482a9653932040486"
+    },
+    {
+      "dest": "resnet_ttt.pt",
+      "src": "milestones/0.25h/resnet_ttt.pt",
+      "game": "tic_tac_toe",
+      "engine": "Gumbel + PureResNet (0% heuristic)",
+      "milestone": "0.25h",
+      "selection_reason": "Nash Optimal (0 losses across exhaustive Minimax Oracle)",
+      "external_elo": null,
+      "h2h_vs_heuristic": "Oracle 0 losses (Nash Optimal)",
+      "bytes": 256507,
+      "sha256": "bd06b2efe208e4843de7757a9772e8053559f9e3ad3bb3f570ab67b3ba33a62b"
+    },
+    {
+      "dest": "nnue_gomoku.nnue",
+      "src": "milestones/7.5h/nnue_gomoku.nnue",
+      "game": "gomoku",
+      "engine": "C++17 PVS + PureNNUE (0% heuristic)",
+      "milestone": "7.5h",
+      "selection_reason": "Peak #1 Official Gomocup Elo (+185.7 Elo over C++17 PVS + Heuristic)",
+      "external_elo": "1593.2 +- 144.1 (17.0/36, 47.2%)",
+      "h2h_vs_heuristic": "7.5/12 (62.5%, +85.0 Elo)",
+      "bytes": 840352,
+      "sha256": "c5ac608a7dd01f13c610604994e54d043a1b231439247451a5ece71b2be62ca7"
+    },
+    {
+      "dest": "nnue_gomoku_8.5h_ablation.nnue",
+      "src": "milestones/8.5h/nnue_gomoku.nnue",
+      "game": "gomoku",
+      "engine": "C++17 PVS + PureNNUE (0% heuristic)",
+      "milestone": "8.5h",
+      "selection_reason": "Peak Direct H2H Ablation vs C++17 PVS + Heuristic",
+      "external_elo": "1562.2 +- 143.4 (16.0/36, 44.4%)",
+      "h2h_vs_heuristic": "9.5/12 (79.2%, +219.9 Elo)",
+      "bytes": 840352,
+      "sha256": "fe02637fdf44b4bce3d2f244979561730d9135b04f8451b60124ebb54723a18e"
+    },
+    {
+      "dest": "resnet_gomoku.pt",
+      "src": "milestones/8.5h/resnet_gomoku.pt",
+      "game": "gomoku",
+      "engine": "Gumbel + PureResNet (0% heuristic)",
+      "milestone": "8.5h",
+      "selection_reason": "100% H2H vs MCTS + Heuristic and lowest value loss",
+      "external_elo": "596.9 +- 686.4* (0.0/36)",
+      "h2h_vs_heuristic": "12.0/12 (100.0%, +676.1 Elo)",
+      "bytes": 2462913,
+      "sha256": "71865251f7ed790dfbfeeef749cc45b094a80e90a188ebe9f77b4af4c60601c6"
+    },
+    {
+      "dest": "nnue_xiangqi.nnue",
+      "src": "milestones/8.5h/nnue_xiangqi.nnue",
+      "game": "xiangqi",
+      "engine": "C++17 PVS + PureNNUE (0% heuristic)",
+      "milestone": "8.5h",
+      "selection_reason": "Peak Official Fairy-Stockfish UCI Elo (7h/8h/8.5h Champion Guard)",
+      "external_elo": "1781.8 +- 132.8 (38.0/54, 70.4%)",
+      "h2h_vs_heuristic": "5.0/12 (41.7%, -56.0 Elo)",
+      "bytes": 5918368,
+      "sha256": "2694e8c7e71bfde9692d5ae1aa6ad5af18c631f400a2e2d6599e21561ab370ff"
+    },
+    {
+      "dest": "nnue_xiangqi_7.5h_ablation.nnue",
+      "src": "milestones/7.5h/nnue_xiangqi.nnue",
+      "game": "xiangqi",
+      "engine": "C++17 PVS + PureNNUE (0% heuristic)",
+      "milestone": "7.5h",
+      "selection_reason": "Peak Direct H2H Ablation win vs C++17 PVS + Heuristic (and 3.0/6 vs FSF-1925)",
+      "external_elo": "1663.5 +- 132.9 (33.5/54, 62.0%)",
+      "h2h_vs_heuristic": "8.0/12 (66.7%, +115.2 Elo)",
+      "bytes": 5918368,
+      "sha256": "611ab671af008c6047e6861a2965fb9de5e8a1b5ce9cca58e62153b3c0470be7"
+    },
+    {
+      "dest": "resnet_xiangqi.pt",
+      "src": "milestones/8.5h/resnet_xiangqi.pt",
+      "game": "xiangqi",
+      "engine": "Gumbel + PureResNet (0% heuristic)",
+      "milestone": "8.5h",
+      "selection_reason": "Peak Official Fairy-Stockfish UCI Elo (+550.6 Elo over MCTS + Heuristic)",
+      "external_elo": "880.4 +- 178.2 (11.5/54, 21.3%)",
+      "h2h_vs_heuristic": "9.0/12 (75.0%, +181.7 Elo; 8h peaked 11.0/12 = 91.7%)",
+      "bytes": 1961209,
+      "sha256": "8ff31a79f4596f699397b5447683fa6f2ece4c63a0708a825ee18e2e7ba53105"
+    }
+  ]
+}

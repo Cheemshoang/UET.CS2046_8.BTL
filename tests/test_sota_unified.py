@@ -462,3 +462,462 @@ class UnifiedSotaTests(unittest.TestCase):
         self.assertIn(dec_mate.move, mate_wins)
         self.assertEqual(dec_mate.metrics["iterations"], 8)
         self.assertEqual(sum(c["visits"] for c in dec_mate.metrics["candidates"]), 8)
+
+    def test_external_elo_protocols_and_mle_ci(self):
+        from scripts.evaluate_external_elo import (
+            fit_anchored_mle_elo_with_ci,
+            gomocup_format_board_commands,
+            gomocup_parse_move_line,
+            xiangqi_state_to_fen,
+            xiangqi_step_to_uci,
+            xiangqi_uci_to_step,
+        )
+
+        # 1. Xiangqi FEN generation on initial state and after Central Cannon (7, 1) -> (7, 4)
+        xq = Xiangqi()
+        st0 = xq.initial_state()
+        self.assertEqual(
+            xiangqi_state_to_fen(st0),
+            "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+        )
+        st1 = xq.apply_move(st0, (7, 1, 7, 4))
+        fen1 = xiangqi_state_to_fen(st1)
+        self.assertTrue(
+            fen1.startswith("rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/4C2C1/9/RNBAKABNR b "),
+            f"Unexpected Xiangqi FEN after Central Cannon: {fen1}",
+        )
+
+        # 2. Xiangqi UCI coordinate round-trip (rank_base=1 with 2-digit rank 10 & rank_base=0 Cyclone)
+        self.assertEqual(xiangqi_step_to_uci((0, 1, 2, 2), rank_base=1), "b10c8")
+        self.assertEqual(xiangqi_uci_to_step("b10c8", rank_base=1), (0, 1, 2, 2))
+        self.assertEqual(xiangqi_step_to_uci((0, 0, 0, 1), rank_base=1), "a10b10")
+        self.assertEqual(xiangqi_uci_to_step("a10b10", rank_base=1), (0, 0, 0, 1))
+        self.assertEqual(xiangqi_step_to_uci((7, 1, 7, 4), rank_base=1), "b3e3")
+        self.assertEqual(xiangqi_uci_to_step("b3e3", rank_base=1), (7, 1, 7, 4))
+        self.assertEqual(xiangqi_step_to_uci((0, 1, 2, 2), rank_base=0), "b9c7")
+        self.assertEqual(xiangqi_uci_to_step("b9c7", rank_base=0), (0, 1, 2, 2))
+        self.assertEqual(xiangqi_step_to_uci((9, 4, 8, 4), rank_base=0), "e0e1")
+        self.assertEqual(xiangqi_uci_to_step("e0e1", rank_base=0), (9, 4, 8, 4))
+
+        # 3. Gomocup BOARD formatting (1 = to_move, 2 = opponent) and noisy stdout parsing
+        gm = ConnectN("gomoku", 15, 5)
+        g_st = gm.initial_state()
+        g_st = gm.apply_move(g_st, (7, 7))  # P1 at (r=7, c=7)
+        g_st = gm.apply_move(g_st, (6, 8))  # P2 at (r=6, c=8), now to_move == 1
+        cmds_p1 = gomocup_format_board_commands(g_st, size=15)
+        self.assertEqual(cmds_p1[0], "BOARD")
+        self.assertEqual(cmds_p1[-1], "DONE")
+        self.assertIn("7,7,1", cmds_p1)
+        self.assertIn("8,6,2", cmds_p1)
+
+        g_st_p2 = gm.apply_move(g_st, (7, 8))  # P1 plays (r=7, c=8), now to_move == -1
+        cmds_p2 = gomocup_format_board_commands(g_st_p2, size=15)
+        self.assertIn("8,6,1", cmds_p2)  # P2's own stone becomes field 1
+        self.assertIn("7,7,2", cmds_p2)  # P1's stones become field 2
+        self.assertIn("8,7,2", cmds_p2)
+        self.assertEqual([int(ln.split(",")[2]) for ln in cmds_p2[1:-1]], [2, 1, 2])
+
+        # Verify strict alternating order [2, 1, 2, 1, 2] even when opponent stones are contiguous in row-major order
+        g_alt = gm.initial_state()
+        for mv in ((6, 6), (7, 7), (6, 7), (7, 8), (6, 8)):
+            g_alt = gm.apply_move(g_alt, mv)  # to_move == -1, P1 has row 6 open-3 above P2's row 7 stones
+        cmds_alt = gomocup_format_board_commands(g_alt, size=15)
+        self.assertEqual([int(ln.split(",")[2]) for ln in cmds_alt[1:-1]], [2, 1, 2, 1, 2])
+
+        self.assertIsNone(gomocup_parse_move_line("MESSAGE depth 12 score +40"))
+        self.assertIsNone(gomocup_parse_move_line("DEBUG eval=120"))
+        self.assertIsNone(gomocup_parse_move_line("UNKNOWN command"))
+        self.assertIsNone(gomocup_parse_move_line("   "))
+        self.assertEqual(gomocup_parse_move_line(" 8, 7 "), (7, 8))
+
+        # 4. Anchored 1D MLE Elo + Fisher 95% CI accuracy, monotonicity, and sample-size shrinkage
+        elo_mid, ci_small = fit_anchored_mle_elo_with_ci([(3.0, 6, 1400.0), (3.0, 6, 1600.0)])
+        self.assertLess(abs(elo_mid - 1500.0), 1.0)
+        elo_hi, _ = fit_anchored_mle_elo_with_ci([(5.0, 6, 1400.0), (4.5, 6, 1600.0)])
+        elo_lo, _ = fit_anchored_mle_elo_with_ci([(1.5, 6, 1400.0), (1.0, 6, 1600.0)])
+        self.assertGreater(elo_hi, elo_mid)
+        self.assertLess(elo_lo, elo_mid)
+        elo_mid_4x, ci_large = fit_anchored_mle_elo_with_ci([(12.0, 24, 1400.0), (12.0, 24, 1600.0)])
+        self.assertLess(abs(elo_mid_4x - 1500.0), 1.0)
+        self.assertLess(ci_large, ci_small * 0.65)
+
+    def test_gomoku_cpp_pvs_quiescence_catches_four_three_horizon_mate(self):
+        gm = ConnectN("gomoku", 15, 5)
+        bot = MinimaxAgent(
+            gm,
+            max_candidates=12,
+            alpha_beta=True,
+            pvs=True,
+            quiescence=True,
+            eval_mode="heuristic",
+            use_cpp=True,
+        )
+
+        # 1. Exact 4-3 fork at depth=1: P1 plays (7, 7) creating BOTH a blocked Dead-Four
+        #    (7,5)-(7,6)-(7,7)-(7,8) [O at (7,4), forcing O to block (7,9)] AND a vertical
+        #    Live-Three (6,7)-(7,7)-(8,7) [open at (5,7) and (9,7)]. After forced block (7,9),
+        #    quiesce Case-4 detects P1's unstoppable Live-Four -> score > +500,000,000!
+        b = [0] * 225
+        b[7 * 15 + 4] = -1
+        for r, c in ((7, 5), (7, 6), (7, 8), (6, 7), (8, 7)):
+            b[r * 15 + c] = 1
+        for r, c in ((2, 2), (2, 3), (3, 2), (3, 3)):
+            b[r * 15 + c] = -1
+        st_43 = State(tuple(b), to_move=1)
+        dec_43 = bot.select_move(st_43, gm.legal_moves(st_43), {"depth": 1, "timeout_seconds": 10}, random.Random(42))
+        self.assertEqual(dec_43.metrics["backend"], "cpp17")
+        self.assertEqual(dec_43.move, (7, 7), f"Failed to spot depth-1 4-3 fork win: {dec_43.metrics['candidates'][:5]}")
+        top_43 = max(int(c["score"]) for c in dec_43.metrics["candidates"] if tuple(c["move"]) == (7, 7))
+        self.assertGreater(top_43, 500_000_000, f"4-3 fork not scored as forced win in quiesce: {top_43}")
+
+        # 2. Exact Gapped Live-Three defense at depth=1 (from the PELA 2023 row-9 threat _X_XX_):
+        #    P1 has (9,3), _, (9,5), (9,6) open at (9,2), (9,4), (9,7). At depth=1, quiesce Case-4
+        #    scores every non-blocking P2 move < -500,000,000 and forces P2 to block row 9!
+        b2 = [0] * 225
+        for r, c in ((9, 3), (9, 5), (9, 6)):
+            b2[r * 15 + c] = 1
+        for r, c in ((7, 7), (7, 8), (8, 7)):
+            b2[r * 15 + c] = -1
+        st_g3 = State(tuple(b2), to_move=-1)
+        dec_g3 = bot.select_move(st_g3, gm.legal_moves(st_g3), {"depth": 1, "timeout_seconds": 10}, random.Random(42))
+        self.assertIn(
+            dec_g3.move,
+            {(9, 2), (9, 4), (9, 7)},
+            f"C++17 PVS quiesce failed to block Gapped Live-Three _X_XX_ at depth=1: {dec_g3.move}",
+        )
+
+    def test_cpp_incremental_accumulator_and_pure_nnue_zero_heuristic(self):
+        from array import array
+        from src.neural.cpp_bridge import cpp_eval_nnue_raw_state, cpp_search_move
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Exact incremental accumulator parity vs from-scratch cpp_eval_nnue_raw across TTT, Gomoku, Xiangqi
+            for game, moves in (
+                (ConnectN("tic_tac_toe", 3, 3), ((1, 1), (0, 0), (2, 2))),
+                (ConnectN("gomoku", 15, 5), ((7, 7), (7, 8), (8, 7), (6, 8), (8, 8))),
+                # Xiangqi sequence including piece moves, capture, and General movement inside palace!
+                (Xiangqi(), ((7, 1, 7, 4), (0, 1, 2, 2), (9, 4, 8, 4), (0, 4, 1, 4), (7, 4, 3, 4))),
+            ):
+                st = game.initial_state()
+                for mv in moves:
+                    st = game.apply_move(st, mv)
+                ev = NNUEEvaluator.create_initialized(game.name, seed=321)
+                w_path = Path(tmp) / f"inc_{game.name}.nnue"
+                ev.save(w_path)
+                clear_nnue_cache()
+
+                pure_scale = 400.0 if game.name == "xiangqi" else (3500.0 if game.name == "gomoku" else 300.0)
+                dec = cpp_search_move(
+                    game=game,
+                    state=st,
+                    legal_moves=game.legal_moves(st),
+                    max_depth=1,
+                    timeout_seconds=10.0,
+                    max_candidates=12,
+                    radius=2,
+                    alpha_beta=False,
+                    pvs=False,
+                    quiescence=False,
+                    iterative_deepening=False,
+                    eval_mode="pure_nnue",
+                    nnue_weights=str(w_path),
+                    rng=random.Random(7),
+                )
+                self.assertIsNotNone(dec)
+                for cand in dec.metrics["candidates"]:
+                    child = game.apply_move(st, tuple(cand["move"]))
+                    if game.outcome(child) is not None:
+                        continue
+                    raw_child = cpp_eval_nnue_raw_state(game.name, child, w_path)
+                    expected_sc = -int(round(raw_child * pure_scale))
+                    self.assertLessEqual(
+                        abs(int(cand["score"]) - expected_sc),
+                        1,
+                        f"Incremental accumulator mismatch on {game.name} move {cand['move']}: got={cand['score']}, expected={expected_sc}",
+                    )
+
+            # 2. Strict 0% Heuristic proof: all-zero NNUE weights must score every non-terminal leaf EXACTLY 0
+            #    even on a Xiangqi board with a +1800cp two-Rook material imbalance and a Gomoku Open-3!
+            for game_name, game, st in (
+                (
+                    "xiangqi",
+                    Xiangqi(),
+                    State(
+                        tuple(
+                            (GENERAL if i == 9 * 9 + 4 else (-GENERAL if i == 0 * 9 + 3 else (ROOK if i in (5 * 9 + 0, 5 * 9 + 8) else 0)))
+                            for i in range(90)
+                        ),
+                        to_move=1,
+                    ),
+                ),
+                (
+                    "gomoku",
+                    ConnectN("gomoku", 15, 5),
+                    State(
+                        tuple(
+                            (1 if i in (7 * 15 + 6, 7 * 15 + 7, 7 * 15 + 8) else (-1 if i == 2 * 15 + 2 else 0))
+                            for i in range(225)
+                        ),
+                        to_move=1,
+                    ),
+                ),
+            ):
+                from src.neural.nnue import NNUE_SPECS
+                nf, h1, nb = NNUE_SPECS[game_name]
+                in_dim = 2 * h1
+                zero_heads = [
+                    {
+                        "w2": [[0.0] * in_dim for _ in range(32)],
+                        "b2": [0.0] * 32,
+                        "w3": [[0.0] * 32 for _ in range(32)],
+                        "b3": [0.0] * 32,
+                        "w4": [0.0] * 32,
+                        "b4": 0.0,
+                    }
+                    for _ in range(nb)
+                ]
+                zero_ev = NNUEEvaluator(game_name, nf, h1, nb, array("f", [0.0] * (nf * h1)), [0.0] * h1, zero_heads)
+                z_path = Path(tmp) / f"zero_{game_name}.nnue"
+                zero_ev.save(z_path)
+                clear_nnue_cache()
+
+                dec_z = cpp_search_move(
+                    game=game,
+                    state=st,
+                    legal_moves=game.legal_moves(st),
+                    max_depth=1,
+                    timeout_seconds=10.0,
+                    max_candidates=10,
+                    radius=2,
+                    alpha_beta=False,
+                    pvs=False,
+                    quiescence=False,
+                    iterative_deepening=False,
+                    eval_mode="pure_nnue",
+                    nnue_weights=str(z_path),
+                    rng=random.Random(7),
+                )
+                self.assertIsNotNone(dec_z)
+                for cand in dec_z.metrics["candidates"]:
+                    child = game.apply_move(st, tuple(cand["move"]))
+                    if game.outcome(child) is not None:
+                        continue
+                    if game_name == "gomoku" and abs(int(cand["score"])) > 500_000_000:
+                        continue  # Exact 3-ply forced win check
+                    self.assertEqual(
+                        int(cand["score"]),
+                        0,
+                        f"pure_nnue leaked heuristic eval on {game_name} move {cand['move']}: {cand['score']}",
+                    )
+
+    def test_torch_nnue_virtual_factorization_folds_exact(self):
+        import torch
+        from src.neural.nnue import extract_features, phase_bucket
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for game, moves in (
+                (Xiangqi(), ((7, 1, 7, 4), (0, 1, 2, 2), (9, 4, 8, 4))),
+                (ConnectN("gomoku", 15, 5), ((7, 7), (7, 8), (8, 8), (6, 7), (9, 9))),
+            ):
+                st = game.initial_state()
+                for mv in moves:
+                    st = game.apply_move(st, mv)
+
+                torch.manual_seed(99)
+                model = TorchNNUE(game.name)
+                with torch.no_grad():
+                    if model.embed_psq is not None:
+                        model.embed_psq.weight.normal_(0.0, 0.03)
+                        model.embed_piece.weight.normal_(0.0, 0.05)
+                    if model.embed_pat_shared is not None:
+                        model.embed_pat_shared.weight[:243].normal_(0.0, 0.03)
+                model.eval()
+
+                fu = extract_features(game.name, st.board, st.to_move)
+                ft = extract_features(game.name, st.board, -st.to_move)
+                bkt = phase_bucket(game.name, st.board)
+                with torch.no_grad():
+                    torch_v = float(
+                        model(
+                            torch.tensor(fu, dtype=torch.long),
+                            torch.tensor([0], dtype=torch.long),
+                            torch.tensor(ft, dtype=torch.long),
+                            torch.tensor([0], dtype=torch.long),
+                            torch.tensor([bkt], dtype=torch.long),
+                        ).item()
+                    )
+
+                out_p = Path(tmp) / f"fact_{game.name}.nnue"
+                model.export(out_p)
+                clear_nnue_cache()
+                py_v = NNUEEvaluator.load(game.name, out_p).evaluate(st)
+                cpp_v = cpp_eval_nnue_state(game.name, st, out_p)
+                self.assertAlmostEqual(torch_v, py_v, places=5)
+                self.assertAlmostEqual(torch_v, cpp_v, places=5)
+
+    def test_mcts_pure_neural_never_calls_heuristic_prior(self):
+        from unittest.mock import patch
+
+        def _forbid(*args, **kwargs):
+            raise AssertionError("Heuristic prior must NOT be called when pure_neural=True!")
+
+        with patch.object(MCTSAgent, "_heuristic_prior_distribution", _forbid):
+            for game in (ConnectN("gomoku", 15, 5), Xiangqi()):
+                st = game.initial_state()
+                legal = game.legal_moves(st)
+                bot = MCTSAgent(
+                    game,
+                    c=1.5,
+                    rollout_policy="resnet",
+                    uct_variant="gumbel",
+                    gumbel_max_actions=6,
+                    gumbel_scale=0.1,
+                    pure_neural=True,
+                )
+                dec = bot.select_move(st, legal, {"iterations": 16, "timeout_seconds": 15}, random.Random(11))
+                self.assertIn(dec.move, legal)
+                self.assertEqual(dec.metrics["iterations"], 16)
+
+    def test_external_elo_sha256_cache_and_parallel_pure_trainer_smoke(self):
+        from scripts import evaluate_external_elo, train_parallel_pure_rl
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "pure_out"
+            worker = train_parallel_pure_rl.DecoupledStreamTrainer(
+                stream_id="ttt_pvs_nnue",
+                output_dir=out_dir,
+                external_dir=Path(tmp) / "ext",
+                target_hours=0.01,
+                milestones=[0.0, 0.01],
+                resume=False,
+                seed=77,
+            )
+            worker.run_worker_loop(max_generations=2, skip_eval=True)
+            # Verify 100% version retention: gen_0000, gen_0001, gen_0002 all preserved
+            vers = sorted((out_dir / "streams" / "ttt_pvs_nnue" / "versions").glob("nnue_gen_*.nnue"))
+            self.assertEqual([p.name for p in vers], ["nnue_gen_0000.nnue", "nnue_gen_0001.nnue", "nnue_gen_0002.nnue"])
+            self.assertTrue((out_dir / "streams" / "ttt_pvs_nnue" / "replay_buffer.pkl").is_file())
+            self.assertTrue((out_dir / "milestones" / "0h" / "nnue_ttt.nnue").is_file())
+
+            # Verify --resume restores replay buffer and generation count cleanly
+            worker2 = train_parallel_pure_rl.DecoupledStreamTrainer(
+                stream_id="ttt_pvs_nnue",
+                output_dir=out_dir,
+                external_dir=Path(tmp) / "ext",
+                target_hours=0.01,
+                milestones=[0.0, 0.01],
+                resume=True,
+                seed=77,
+            )
+            self.assertEqual(worker2.gen, 2)
+            self.assertGreater(len(worker2.buffer), 0)
+
+            # Verify SHA-256 cache hits on repeated TTT Pure Neural external oracle evaluation
+            rc1 = evaluate_external_elo.main(
+                [
+                    "--pure-neural",
+                    "--milestones-dir",
+                    str(out_dir / "milestones"),
+                    "--output-dir",
+                    str(out_dir),
+                    "--games",
+                    "tic_tac_toe",
+                    "--games-per-anchor",
+                    "2",
+                ]
+            )
+            self.assertEqual(rc1, 0)
+            cache_p = out_dir / "external_eval_cache.json"
+            self.assertTrue(cache_p.is_file())
+            import json
+            cache1 = json.loads(cache_p.read_text(encoding="utf-8"))
+            self.assertGreater(len(cache1.get("ttt", {})), 0)
+            rc2 = evaluate_external_elo.main(
+                [
+                    "--pure-neural",
+                    "--milestones-dir",
+                    str(out_dir / "milestones"),
+                    "--output-dir",
+                    str(out_dir),
+                    "--games",
+                    "tic_tac_toe",
+                    "--games-per-anchor",
+                    "2",
+                ]
+            )
+            self.assertEqual(rc2, 0)
+
+    def test_xiangqi_exploring_starts_td_lambda_and_parallel_nnue_resume(self):
+        from scripts import train_parallel_pure_rl
+        from src.neural.cpp_bridge import make_pure_nnue_pvs_agent
+
+        xq = Xiangqi()
+        rng = random.Random(2026)
+        piece_counts = []
+        red_king_buckets = set()
+        for _ in range(60):
+            st, ply, is_sub = train_parallel_pure_rl._sample_xiangqi_exploring_start(xq, rng)
+            self.assertFalse(xq.is_in_check(st.board, st.to_move))
+            self.assertFalse(xq.is_in_check(st.board, -st.to_move))
+            self.assertIsNone(xq.outcome(st))
+            self.assertEqual(st.zobrist, cpp_compute_zobrist("xiangqi", st))
+            leg = xq.legal_moves(st)
+            self.assertGreaterEqual(len(leg), 2)
+            cnt = 90 - st.board.count(0)
+            piece_counts.append(cnt)
+            g_pos = xq._find_general(st.board, 1)
+            self.assertIsNotNone(g_pos)
+            red_king_buckets.add((g_pos[0] - 7) * 3 + (g_pos[1] - 3))
+
+        # Verify coverage across full-board openings, piece-odds, and <=12-piece endgames + multiple king buckets
+        self.assertTrue(any(c == 32 for c in piece_counts))
+        self.assertTrue(any(29 <= c <= 31 for c in piece_counts))
+        self.assertTrue(any(c <= 12 for c in piece_counts))
+        self.assertGreaterEqual(len(red_king_buckets), 4)
+
+        # Verify C++17 Pure NNUE search works cleanly on an endgame exploring start
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "xq_par_out"
+            worker = train_parallel_pure_rl.DecoupledStreamTrainer(
+                stream_id="xiangqi_pvs_nnue",
+                output_dir=out_dir,
+                external_dir=Path(tmp) / "ext",
+                target_hours=0.05,
+                milestones=[0.0, 0.05],
+                resume=False,
+                seed=99,
+                device_str="cpu",
+                episode_workers=2,
+            )
+            # Keep smoke run fast (2 games/gen on 2 torch-free C++ workers, depth=2)
+            worker.games_per_gen = 2
+            worker.pvs_depth = 2
+            worker.boost_prob = 0.0
+            worker.run_worker_loop(max_generations=2, skip_eval=True)
+
+            vers = sorted((out_dir / "streams" / "xiangqi_pvs_nnue" / "versions").glob("nnue_gen_*.nnue"))
+            self.assertEqual([p.name for p in vers], ["nnue_gen_0000.nnue", "nnue_gen_0001.nnue", "nnue_gen_0002.nnue"])
+            self.assertIsNone(worker._episode_pool)
+            self.assertGreater(len(worker.buffer), 0)
+            # Verify EMA state persisted and restored cleanly on resume
+            worker2 = train_parallel_pure_rl.DecoupledStreamTrainer(
+                stream_id="xiangqi_pvs_nnue",
+                output_dir=out_dir,
+                external_dir=Path(tmp) / "ext",
+                target_hours=0.05,
+                milestones=[0.0, 0.05],
+                resume=True,
+                seed=99,
+                device_str="cpu",
+                episode_workers=2,
+            )
+            self.assertEqual(worker2.gen, 2)
+            self.assertIsNotNone(worker2.ema_model)
+            bot = make_pure_nnue_pvs_agent(xq, max_candidates=16, quiescence=True, nnue_weights=str(vers[-1]))
+            end_st, _, _ = train_parallel_pure_rl._sample_xiangqi_exploring_start(xq, random.Random(7))
+            dec = bot.select_move(end_st, xq.legal_moves(end_st), {"depth": 2, "timeout_seconds": 10.0}, random.Random(7))
+            self.assertIn(dec.move, xq.legal_moves(end_st))
+
+
+
+

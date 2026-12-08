@@ -75,6 +75,7 @@ class MCTSAgent:
         gumbel_max_actions=8,
         gumbel_scale=1.0,
         tree_policy="all",
+        pure_neural=False,
     ):
         if type(c) not in (int, float) or not math.isfinite(c) or c < 0:
             raise ValueError("c must be a finite nonnegative number")
@@ -112,6 +113,7 @@ class MCTSAgent:
         self.weights_path = weights_path
         self.gumbel_max_actions = gumbel_max_actions
         self.gumbel_scale = float(gumbel_scale)
+        self.pure_neural = bool(pure_neural)
         self._resnet = None
         self._nnue = None
 
@@ -334,13 +336,16 @@ class MCTSAgent:
             for idx, (probs, val_to_move) in zip(resnet_indices, batch_out):
                 leaf = leaves[idx]
                 if leaf.child_priors is None:
-                    h_probs = self._heuristic_prior_distribution(leaf.state, leaf.untried)
-                    w_nn = (0.96 if getattr(self.game, "name", "") == "xiangqi" else 0.85) if resnet.has_trained_weights else 0.35
-                    leaf.child_priors = {
-                        m: w_nn * probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0)
-                        for m in leaf.untried
-                    }
-                if is_gomoku:
+                    if self.pure_neural:
+                        leaf.child_priors = {m: probs.get(m, 0.0) for m in leaf.untried}
+                    else:
+                        h_probs = self._heuristic_prior_distribution(leaf.state, leaf.untried)
+                        w_nn = (0.96 if getattr(self.game, "name", "") == "xiangqi" else 0.85) if resnet.has_trained_weights else 0.35
+                        leaf.child_priors = {
+                            m: w_nn * probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0)
+                            for m in leaf.untried
+                        }
+                if is_gomoku and not self.pure_neural:
                     b_bb, w_bb = self.game.to_bitboards(leaf.state.board)
                     own_bb, opp_bb = (b_bb, w_bb) if leaf.state.to_move == 1 else (w_bb, b_bb)
                     occ = own_bb | opp_bb
@@ -393,9 +398,12 @@ class MCTSAgent:
         if self.rollout_policy == "resnet":
             resnet = self._get_resnet()
             r_probs, root_val = resnet.evaluate_single(state, legal_moves)
-            h_probs = self._heuristic_prior_distribution(state, legal_moves)
-            w_nn = (0.96 if getattr(self.game, "name", "") == "xiangqi" else 0.85) if resnet.has_trained_weights else 0.35
-            root_priors = {m: w_nn * r_probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0) for m in legal_moves}
+            if self.pure_neural:
+                root_priors = {m: r_probs.get(m, 0.0) for m in legal_moves}
+            else:
+                h_probs = self._heuristic_prior_distribution(state, legal_moves)
+                w_nn = (0.96 if getattr(self.game, "name", "") == "xiangqi" else 0.85) if resnet.has_trained_weights else 0.35
+                root_priors = {m: w_nn * r_probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0) for m in legal_moves}
             root_val = float(root_val)
         elif self.rollout_policy == "nnue":
             root_priors = self._heuristic_prior_distribution(state, legal_moves)
@@ -404,7 +412,7 @@ class MCTSAgent:
             root_priors = self._heuristic_prior_distribution(state, legal_moves)
             root_val = float(self._truncated_value(state) * state.to_move)
 
-        if imm_blocks:
+        if imm_blocks and not self.pure_neural:
             block_set = set(imm_blocks)
             boost = 1.0 / len(imm_blocks)
             root_priors = {m: (0.85 * boost + 0.15 * root_priors[m]) if m in block_set else (0.15 * root_priors[m]) for m in legal_moves}
