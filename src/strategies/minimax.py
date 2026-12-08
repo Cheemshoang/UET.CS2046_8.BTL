@@ -8,7 +8,7 @@ WIN = 1_000_000_000
 EXACT = 0
 LOWER_BOUND = 1
 UPPER_BOUND = 2
-EVAL_MODES = ("heuristic", "nnue")
+EVAL_MODES = ("heuristic", "nnue", "pure_nnue")
 
 
 class _SearchTimeout(Exception):
@@ -108,7 +108,7 @@ class MinimaxAgent:
             raise ValueError("Minimax requires at least one legal move")
 
         # Delegate SOTA PVS / NNUE search to native C++17 engine when available
-        if self.use_cpp and (self.pvs or self.eval_mode == "nnue"):
+        if self.use_cpp and (self.pvs or self.eval_mode in ("nnue", "pure_nnue")):
             try:
                 from src.neural.cpp_bridge import cpp_search_move
                 cpp_decision = cpp_search_move(
@@ -130,7 +130,12 @@ class MinimaxAgent:
                 if cpp_decision is not None:
                     return cpp_decision
             except Exception:
+                if self.eval_mode == "pure_nnue":
+                    raise
                 pass
+
+        if self.eval_mode == "pure_nnue":
+            raise RuntimeError("pure_nnue requires the native C++ backend; refusing heuristic fallback")
 
         timeout_seconds = budget.get("timeout_seconds", 10)
         safe_deadline = time.perf_counter() + float(timeout_seconds) * 0.85

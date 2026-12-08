@@ -166,10 +166,14 @@ def cpp_search_move(
     eval_flag = 2 if eval_mode == "pure_nnue" else (1 if eval_mode == "nnue" else 0)
     if eval_flag in (1, 2):
         w_path = Path(nnue_weights) if nnue_weights is not None else default_nnue_path(game.name)
+        if eval_flag == 2 and not w_path.is_file():
+            raise FileNotFoundError(f"Pure NNUE checkpoint not found: {w_path}")
         if not w_path.is_file():
             from src.neural.nnue import get_nnue
             get_nnue(game.name).save(w_path)
-        lib.cpp_load_nnue(gid, str(w_path).encode("utf-8"))
+        loaded = lib.cpp_load_nnue(gid, str(w_path).encode("utf-8"))
+        if eval_flag == 2 and not loaded:
+            raise ValueError(f"Could not load pure NNUE checkpoint: {w_path}")
 
     b_len = len(state.board)
     b_arr = (ctypes.c_int8 * b_len)(*state.board)
@@ -272,7 +276,7 @@ def make_pure_nnue_pvs_agent(
     nnue_weights=None,
     radius: int = 2,
 ):
-    """Construct a C++17 PVS + Pure NNUE (`0%` heuristic leaf eval) MinimaxAgent without altering minimax.py."""
+    """Construct a C++17 PVS agent with pure NNUE leaf evaluation."""
     from src.strategies.minimax import MinimaxAgent
 
     bot = MinimaxAgent(
@@ -282,9 +286,8 @@ def make_pure_nnue_pvs_agent(
         alpha_beta=True,
         pvs=True,
         quiescence=quiescence,
-        eval_mode="nnue",
+        eval_mode="pure_nnue",
         nnue_weights=nnue_weights,
         use_cpp=True,
     )
-    bot.eval_mode = "pure_nnue"
     return bot
