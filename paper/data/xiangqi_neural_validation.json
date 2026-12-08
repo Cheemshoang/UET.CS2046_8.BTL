@@ -32,11 +32,10 @@
   ],
   "not_run": [
     "Torch-dependent training suite",
-    "equal-time strength comparison",
-    "new Gumbel/ResNet strength study"
+    "equal-time strength comparison"
   ],
   "main_pdf_pages": 5,
-  "main_pdf_sha256": "753a9e3098594a0dd87e92c18bbe24a11cdd02cf34af917527d6c0bbeeeae308",
+  "main_pdf_sha256": "e446e927ac2db7f6ba46966fefb6327814806b858ddaf633517fa690f5a1b3fc",
   "abstract_words": 135,
   "visually_checked_pages": [
     1,
@@ -49,5 +48,5 @@
   "source_zip_clean_build_passed": true,
   "source_zip_clean_build_pages": 5,
   "source_zip_rendered_pages_match_final": true,
-  "source_zip_sha256": "d5cc439eca7421f38ea77762d3f7ad67d0d1bce289d6b3fdf8a04fe83f57cad7"
+  "source_zip_sha256": "3e7d3109eb334a81c51d9f8bba3630a49995d58f45085805d523256af4b7f5b4"
 }

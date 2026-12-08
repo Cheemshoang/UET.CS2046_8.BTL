@@ -1,6 +1,6 @@
 """External Elo Calibration Benchmark against Official Third-Party Engines.
 
-Evaluates internal engines (Classical Anchors + Gumbel+ResNet + C++17 PVS+NNUE
+Evaluates internal engines (Classical Anchors + C++17 PVS+NNUE
 across training milestones) on an official global Elo scale:
   1. Gomoku (15x15 Freestyle): Official Gomocup tournament engines speaking
      the Gomocup Pipe Protocol (`rule 0` = Freestyle >=5), anchored to their
@@ -45,11 +45,11 @@ if str(ROOT) not in sys.path:
 from scripts.evaluate_milestones import (
     _atomic_write_text,
     _build_anchors,
-    _build_sota_bots,
+    _build_nnue_bot,
     _file_sha256,
     discover_milestone_dirs,
     make_game,
-    milestone_weight_paths,
+    milestone_weight_path,
     parse_milestone_hours,
     play_balanced_series,
 )
@@ -57,7 +57,6 @@ from src.analysis.verify_ttt import verify_policy_against_all_replies
 from src.contracts import Decision, State
 from src.games.xiangqi import Xiangqi
 from src.neural.nnue import clear_nnue_cache
-from src.neural.resnet import clear_resnet_cache
 from src.strategies.minimax import MinimaxAgent
 
 # ---------------------------------------------------------------------------
@@ -472,7 +471,7 @@ def ensure_fairy_stockfish(external_dir: Path) -> Path:
 def build_xiangqi_uci_elo_ladder(min_elo: int, max_elo: int) -> list[int]:
     """Select well-spaced official UCI_Elo levels strictly inside Fairy-Stockfish's `[min_elo, max_elo]`."""
     if min_elo <= 550:
-        # 9-level dense ladder: resolves MCTS/Gumbel (500..1050), Python AB (1050..1350),
+        # 9-level dense ladder: resolves MCTS (500..1050), Python AB (1050..1350),
         # and C++17 PVS+Heuristic vs PVS+NNUE at 125-Elo spacing (1550..2050).
         raw = [max(min_elo, 500), 750, 1050, 1350, 1550, 1675, 1800, 1925, 2050]
     elif min_elo <= 1150:
@@ -1149,7 +1148,7 @@ def _worker_get_internal_bot(game_name: str, spec: dict) -> tuple[object, dict]:
         raise ValueError(f"Missing milestone_dir for spec={spec}")
 
     if kind == "pvs" and (pvs_depth is not None or pvs_cand is not None):
-        _, n_pt = milestone_weight_paths(Path(m_dir_str), game_name)
+        n_pt = milestone_weight_path(Path(m_dir_str), game_name)
         default_cand = 16 if game_name == "xiangqi" else (9 if game_name == "tic_tac_toe" else 12)
         default_depth = 9 if game_name == "tic_tac_toe" else (4 if game_name == "xiangqi" else 6)
         cand = int(pvs_cand) if pvs_cand is not None else default_cand
@@ -1177,13 +1176,10 @@ def _worker_get_internal_bot(game_name: str, spec: dict) -> tuple[object, dict]:
         _EXT_WORKER_CACHE[key] = (bot, lim)
         return bot, lim
 
-    az_bot, az_lim, pvs_bot, pvs_lim = _build_sota_bots(
-        game, Path(m_dir_str), fast_live=False, pure_neural=pure_neural
-    )
-    if az_bot is not None:
-        _EXT_WORKER_CACHE[("int_bot", game_name, "az", m_dir_str, None, None, pure_neural)] = (az_bot, az_lim)
-    if pvs_bot is not None:
-        _EXT_WORKER_CACHE[("int_bot", game_name, "pvs", m_dir_str, None, None, pure_neural)] = (pvs_bot, pvs_lim)
+    if kind != "pvs":
+        raise ValueError(f"Unknown participant kind: {kind}")
+    bot, lim = _build_nnue_bot(game, Path(m_dir_str), pure_neural=pure_neural)
+    _EXT_WORKER_CACHE[key] = (bot, lim)
     return _EXT_WORKER_CACHE[key]
 
 
@@ -1337,7 +1333,6 @@ def _build_internal_roster(
     else:
         pvs_d, pvs_c = 9, 9
 
-    az_prefix = "Gumbel+PureResNet" if pure_neural else "Gumbel+ResNet"
     pvs_prefix = "C++17 PVS+PureNNUE" if pure_neural else "C++17 PVS+NNUE"
 
     roster: list[dict] = [
@@ -1367,17 +1362,7 @@ def _build_internal_roster(
         },
     ]
     for md in m_dirs:
-        r_pt, n_pt = milestone_weight_paths(md, game_name)
-        if r_pt.is_file():
-            roster.append(
-                {
-                    "label": f"{az_prefix} @ {md.name}",
-                    "kind": "az",
-                    "milestone": md.name,
-                    "spec": {"kind": "az", "milestone_dir": str(md.resolve()), "pure_neural": pure_neural},
-                    "weight_path": str(r_pt.resolve()),
-                }
-            )
+        n_pt = milestone_weight_path(md, game_name)
         if n_pt.is_file():
             roster.append(
                 {
@@ -1454,10 +1439,9 @@ def _evaluate_ttt_oracle(
                 )
                 lim = {"depth": 9, "timeout_seconds": 15.0}
             else:
-                az_bot, az_lim, pvs_bot, pvs_lim = _build_sota_bots(
-                    game, Path(spec["milestone_dir"]), fast_live=False, pure_neural=pure_neural
+                bot, lim = _build_nnue_bot(
+                    game, Path(spec["milestone_dir"]), pure_neural=pure_neural
                 )
-                bot, lim = (az_bot, az_lim) if kind == "az" else (pvs_bot, pvs_lim)
 
             ver = verify_policy_against_all_replies(bot, lim, seed=42, game=game)
             pts, ng, avg_ms = play_balanced_series(
@@ -1510,7 +1494,6 @@ def _evaluate_ttt_oracle(
             }
         )
 
-    clear_resnet_cache()
     clear_nnue_cache()
     return results
 
@@ -1712,13 +1695,8 @@ def _evaluate_neural_ablation(
             )
 
     for md in m_dirs:
-        r_pt, n_pt = milestone_weight_paths(md, game_name)
+        n_pt = milestone_weight_path(md, game_name)
         m_str = str(md.resolve())
-        if r_pt.is_file():
-            spec_az = {"kind": "az", "milestone_dir": m_str, "pure_neural": pure_neural}
-            uid_az = f"az:pure={pure_int}:sha={_file_sha256(r_pt)}"
-            _enqueue_or_hit(md.name, "az_vs_pb", spec_az, spec_pb, uid_az, "pb", seed + 101)
-            _enqueue_or_hit(md.name, "az_vs_rand", spec_az, spec_rand, uid_az, "rand", seed + 202)
         if n_pt.is_file():
             spec_pvs = {
                 "kind": "pvs",
@@ -1777,283 +1755,33 @@ def export_external_elo_reports(
     gomoku_pvs_depth: int,
     gomoku_pvs_candidates: int,
 ) -> tuple[Path, Path]:
-    """Export `external_elo_summary.csv` and publication-grade `external_elo_table.md`."""
+    """Export NNUE/classical ratings and controlled NNUE ablations."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-
     all_rows = gomoku_rows + xiangqi_rows + ttt_rows
-
-    # 1. CSV Export
     csv_path = out_dir / "external_elo_summary.csv"
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=CSV_FIELDS, lineterminator="\n")
     writer.writeheader()
-    for r in all_rows:
-        out_r = {k: ("" if r.get(k) is None else r.get(k, "")) for k in CSV_FIELDS}
-        writer.writerow(out_r)
+    for row in all_rows:
+        writer.writerow({k: "" if row.get(k) is None else row.get(k, "") for k in CSV_FIELDS})
     _atomic_write_text(csv_path, buf.getvalue())
-
-    # 2. Markdown Report
-    md: list[str] = [
-        "# External Elo Calibration & Controlled Neural Ablation Benchmark",
-        "",
-    ]
-
-    # Executive Summary: Controlled Neural Network Ablation (Learned Network vs No Network)
-    def _find_row(rows: list[dict], kind: str, milestone: str | None = None) -> dict | None:
-        for r in rows:
-            if r["kind"] == kind and (milestone is None or r["milestone"] == milestone):
-                return r
-        return None
-
-    def _latest_tag(rows: list[dict], kind: str | None = None) -> str | None:
-        tags = sorted(
-            {
-                r["milestone"]
-                for r in rows
-                if r["milestone"] != "anchor" and (kind is None or r["kind"] == kind)
-            },
-            key=parse_milestone_hours,
-        )
-        return tags[-1] if tags else None
-
-    headline_lines: list[str] = []
-    if ttt_rows:
-        ttt_tag = _latest_tag(ttt_rows, "az")
-        ttt_pb = _find_row(ttt_rows, "anchor_pb")
-        ttt_az = _find_row(ttt_rows, "az", ttt_tag) if ttt_tag else None
-        if ttt_pb and ttt_az:
-            headline_lines.append(
-                f"| MCTS — Tic-Tac-Toe (3x3) | MCTS ProgBias+Heur (64 sims) | {ttt_az['participant']} | "
-                f"Exhaustive Oracle | `{ttt_pb['oracle_losses']}` losses → **`{ttt_az['oracle_losses']}` losses** | **Nash Optimal** |"
-            )
-
-    for g_label, scale_lbl, rows, abl in (
-        ("Gomoku (15x15)", "Gomocup Elo", gomoku_rows, gomoku_ablation),
-        ("Xiangqi (9x10)", "Fairy-SF Elo", xiangqi_rows, xiangqi_ablation),
-    ):
-        if not rows:
-            continue
-        az_tag = _latest_tag(rows, "az")
-        r_pb = _find_row(rows, "anchor_pb")
-        r_az = _find_row(rows, "az", az_tag) if az_tag else None
-        if r_pb and r_az and az_tag:
-            a_pb = abl.get((az_tag, "az_vs_pb"))
-            h2h = (
-                f"**{a_pb['points']:.1f}/{a_pb['games']} ({a_pb['score_pct']:.1f}%)** (`{a_pb['delta_elo']:+.1f}` Elo)"
-                if a_pb
-                else "-"
-            )
-            ext_d = r_az["external_elo"] - r_pb["external_elo"]
-            headline_lines.append(
-                f"| MCTS — {g_label} | MCTS ProgBias+Heur (64 sims) | {r_az['participant']} | "
-                f"{h2h} | {r_pb['external_elo']:.1f} → **{r_az['external_elo']:.1f}** ({scale_lbl}) | **{ext_d:+.1f} Elo** |"
-            )
-        pvs_tag = _latest_tag(rows, "pvs")
-        r_ph = _find_row(rows, "anchor_pvs_heur")
-        r_pvs = _find_row(rows, "pvs", pvs_tag) if pvs_tag else None
-        if r_ph and r_pvs and pvs_tag:
-            a_pvs = abl.get((pvs_tag, "pvs_vs_heur"))
-            h2h = (
-                f"**{a_pvs['points']:.1f}/{a_pvs['games']} ({a_pvs['score_pct']:.1f}%)** (`{a_pvs['delta_elo']:+.1f}` Elo)"
-                if a_pvs
-                else "-"
-            )
-            ext_d = r_pvs["external_elo"] - r_ph["external_elo"]
-            headline_lines.append(
-                f"| C++17 PVS — {g_label} | C++17 PVS+Heuristic (No NNUE) | {r_pvs['participant']} | "
-                f"{h2h} | {r_ph['external_elo']:.1f} → **{r_pvs['external_elo']:.1f}** ({scale_lbl}) | **{ext_d:+.1f} Elo** |"
-            )
-
-    if headline_lines:
-        md.extend(
-            [
-                "## Executive Summary: Controlled Neural Network Ablation (Learned Network vs. No Network)",
-                "",
-                "### A. Peak Checkpoint Impact (Same Search Algorithm & Budget, Turning Learned Network OFF vs. ON)",
-                "",
-                "| Search Family & Game | Baseline (No Learned Network) | Learned Network Model | Direct Head-to-Head (12 games) | External Elo (No Net → Learned) | Δ External Elo |",
-                "| :--- | :--- | :--- | :---: | :---: | :---: |",
-            ]
-        )
-        md.extend(headline_lines)
-        md.append("")
-
-    for g_label, abl in (("Gomoku (15x15)", gomoku_ablation), ("Xiangqi (9x10)", xiangqi_ablation)):
-        if not abl:
-            continue
-        tags = sorted({m for (m, _) in abl.keys()}, key=parse_milestone_hours)
-        md.extend(
-            [
-                f"### B. {g_label} — Milestone Progression (`0h → {tags[-1]}`) vs. Non-Neural Baselines (12 Side-Balanced Games)",
-                "",
-                "| Milestone | `Gumbel+ResNet` vs `MCTS+Random` | `Gumbel+ResNet` vs `MCTS+Heuristic` | `C++17 PVS+NNUE` vs `C++17 PVS+Heuristic (No NNUE)` |",
-                "| :---: | :---: | :---: | :---: |",
-            ]
-        )
-        for tag in tags:
-            a_r = abl.get((tag, "az_vs_rand"))
-            a_p = abl.get((tag, "az_vs_pb"))
-            a_v = abl.get((tag, "pvs_vs_heur"))
-            s_r = f"{a_r['points']:.1f}/{a_r['games']} ({a_r['score_pct']:.1f}%, `{a_r['delta_elo']:+.0f}`)" if a_r else "-"
-            s_p = f"{a_p['points']:.1f}/{a_p['games']} ({a_p['score_pct']:.1f}%, `{a_p['delta_elo']:+.0f}`)" if a_p else "-"
-            s_v = f"**{a_v['points']:.1f}/{a_v['games']}** ({a_v['score_pct']:.1f}%, `{a_v['delta_elo']:+.0f}`)" if a_v else "-"
-            md.append(f"| `{tag}` | {s_r} | {s_p} | {s_v} |")
-        md.append("")
-
-    md.extend(
-        [
-            "## Calibration Methodology & Official Anchors",
-            "",
-            f"- **Side-balanced paired evaluation:** `{games_per_anchor}` games per external anchor across 6 balanced 2-ply openings (`3` as Player 1 + `3` as Player 2) using **Common Random Numbers (paired seeds & openings)** across all participants to minimize Monte Carlo variance.",
-            f"- **Internal PVS search budget:** Gomoku `C++17 PVS` (`Baseline: Heuristic` & `NNUE`) at `depth={gomoku_pvs_depth}, max_candidates={gomoku_pvs_candidates}` (~100 ms/move, fair time match vs Gomocup `200 ms/turn`); Xiangqi `C++17 PVS` at `depth=4, max_candidates=16` (~55 ms/move vs Fairy-Stockfish `100 ms/move`).",
-            f"- **External engine time control:** Gomocup `{gomoku_movetime_ms} ms/turn` (`INFO time_left 600000`, strictly alternating `BOARD` order); Fairy-Stockfish 14 `{xiangqi_movetime_ms} ms/move` (`Threads=1`, `Hash=32`).",
-            "- **Rating estimator:** Exact 1D Maximum-Likelihood Elo (`fit_anchored_mle_elo_with_ci`) against fixed official anchor ratings, with asymptotic 95% Fisher-information confidence interval (`± CI95`).",
-            "- **Internal Elo comparison:** Loaded directly from `cross_milestone_elo.md` (Joint Bradley-Terry MLE anchored at `1000.0` = `MCTS Standard + Random 64 sims`).",
-            "",
-        ]
-    )
-
-    if gomoku_anchors:
-        md.append("### Official Gomoku Anchors (`15x15` Freestyle, `gomocup.org/elo-ratings/`)")
-        md.append("")
-        md.append("| Anchor Engine | Official Gomocup Elo | Binary | Protocol |")
-        md.append("| :--- | :---: | :--- | :--- |")
-        for a in gomoku_anchors:
-            md.append(
-                f"| **{a['name']}** (`{a['id']}`) | **{a['official_elo']:.0f}** | "
-                f"`{Path(a['exe_path']).name}` | Gomocup Pipe (`rule 0`, `{gomoku_movetime_ms}ms`, `time_left=600s`) |"
-            )
-        md.append("")
-
-    if xiangqi_probe and xiangqi_anchors:
-        md.append("### Official Xiangqi Anchors (`9x10`, Fairy-Stockfish 14 `UCI_Variant=xiangqi`)")
-        md.append("")
-        md.append(
-            f"- **Binary:** `{Path(xiangqi_probe['exe_path']).name}` (`{xiangqi_probe['engine_id']}`), "
-            f"`UCI_Elo` range `[{xiangqi_probe['min_elo']}, {xiangqi_probe['max_elo']}]`, "
-            f"`rank_base={xiangqi_probe['rank_base']}`, `Threads=1`, `Hash=32`, `movetime={xiangqi_movetime_ms}ms`."
-        )
-        md.append(
-            "- **UCI_Elo Ladder:** "
-            + ", ".join(f"`{int(round(a['official_elo']))}`" for a in xiangqi_anchors)
-        )
-        md.append("")
-
-    def _append_game_section(
-        title: str,
-        scale_label: str,
-        rows: list[dict],
-        anchors: list[dict],
-        matrix: dict[tuple[int, int], tuple[float, int]],
-    ) -> None:
-        if not rows:
-            return
-        md.append(f"## {title}")
-        md.append("")
-        md.append(f"### 1. Ranked Standings — Internal BT Elo vs. Official {scale_label}")
-        md.append("")
-        md.append(
-            f"| Rank | Participant | Internal BT Elo | Official {scale_label} (±95% CI) | "
-            "External Score | Score % | Avg ms/move |"
-        )
-        md.append("| :---: | :--- | :---: | :---: | :---: | :---: | :---: |")
-
-        ranked = sorted(
-            rows,
-            key=lambda r: (r["external_elo"], r["external_points"], r["internal_bt_elo"] or 0.0),
-            reverse=True,
-        )
-        for rank, r in enumerate(ranked, start=1):
-            int_str = f"{r['internal_bt_elo']:.1f}" if r["internal_bt_elo"] is not None else "-"
-            sat_note = " *" if r.get("is_saturated") else ""
-            ext_str = f"**{r['external_elo']:.1f}** ± {r['external_elo_ci95']:.1f}{sat_note}"
-            md.append(
-                f"| #{rank} | {r['participant']} | {int_str} | {ext_str} | "
-                f"{r['external_points']:.1f} / {r['external_games']} | {r['external_score_pct']:.1f}% | "
-                f"{r['avg_ms_per_move']:.1f} |"
-            )
-        if any(r.get("is_saturated") for r in ranked):
-            md.append("")
-            md.append("> `*` Indicates a 0% or 100% raw score against the anchor ladder (regularized by a weak 0.5-game draw prior).")
-        md.append("")
-
-        # Milestone progression table (0h -> 6h)
-        m_tags = sorted(
-            {r["milestone"] for r in rows if r["milestone"] != "anchor"},
-            key=parse_milestone_hours,
-        )
-        if m_tags:
-            by_mk = {(r["milestone"], r["kind"]): r for r in rows}
-            md.append(f"### 2. Milestone Progression (`0h → {m_tags[-1]}`) in Official {scale_label}")
-            md.append("")
-            md.append(
-                "| Milestone | `Gumbel+ResNet` Internal BT | `Gumbel+ResNet` External Elo | "
-                "`C++17 PVS+NNUE` Internal BT | `C++17 PVS+NNUE` External Elo |"
-            )
-            md.append("| :---: | :---: | :---: | :---: | :---: |")
-            for tag in m_tags:
-                raz = by_mk.get((tag, "az"))
-                rpvs = by_mk.get((tag, "pvs"))
-                az_i = f"{raz['internal_bt_elo']:.1f}" if (raz and raz["internal_bt_elo"] is not None) else "-"
-                az_e = f"**{raz['external_elo']:.1f}** ± {raz['external_elo_ci95']:.1f} ({raz['external_score_pct']:.1f}%)" if raz else "-"
-                pvs_i = f"{rpvs['internal_bt_elo']:.1f}" if (rpvs and rpvs["internal_bt_elo"] is not None) else "-"
-                pvs_e = f"**{rpvs['external_elo']:.1f}** ± {rpvs['external_elo_ci95']:.1f} ({rpvs['external_score_pct']:.1f}%)" if rpvs else "-"
-                md.append(f"| `{tag}` | {az_i} | {az_e} | {pvs_i} | {pvs_e} |")
-            md.append("")
-
-        # Head-to-head matrix against every external anchor
-        md.append("### 3. Head-to-Head Score Matrix vs. Each Official External Anchor")
-        md.append("")
-        hdr_cols = " | ".join(f"{a['short_label']} ({a['official_elo']:.0f})" for a in anchors)
-        sep_cols = " | ".join(":---:" for _ in anchors)
-        md.append(f"| Participant | {hdr_cols} | Total | External Elo |")
-        md.append(f"| :--- | {sep_cols} | :---: | :---: |")
-        for r in ranked:
-            p_idx = r["p_idx"]
-            cells = []
-            for a_idx in range(len(anchors)):
-                pts, ng = matrix[(p_idx, a_idx)]
-                cells.append(f"{pts:.1f}/{ng}")
-            md.append(
-                f"| {r['participant']} | {' | '.join(cells)} | "
-                f"{r['external_points']:.1f}/{r['external_games']} | **{r['external_elo']:.1f}** |"
-            )
-        md.append("")
-
-    _append_game_section("Gomoku (15x15 Freestyle)", "Gomocup Elo", gomoku_rows, gomoku_anchors, gomoku_matrix)
-    _append_game_section("Xiangqi (9x10)", "Fairy-SF UCI Elo", xiangqi_rows, xiangqi_anchors, xiangqi_matrix)
-
-    if ttt_rows:
-        md.append("## Tic-Tac-Toe (3x3) — Exact Minimax Game-Theoretic Oracle Verification")
-        md.append("")
-        md.append(
-            "> 3x3 Tic-Tac-Toe is strongly solved (exact Nash equilibrium = draw). External ground truth is "
-            "exhaustive adversarial verification (`verify_policy_against_all_replies`) over all legal opponent replies as both `X` and `O`."
-        )
-        md.append("")
-        md.append(
-            "| Participant | Internal BT Elo | Oracle Losses (X / O / Total) | Nash Optimal (Never Loses) | "
-            "vs Exact Minimax (d=9) | Avg ms/move |"
-        )
-        md.append("| :--- | :---: | :---: | :---: | :---: | :---: |")
-        ttt_sorted = sorted(
-            ttt_rows,
-            key=lambda r: (r["oracle_losses"], -(r["internal_bt_elo"] or 0.0)),
-        )
-        for r in ttt_sorted:
-            int_str = f"{r['internal_bt_elo']:.1f}" if r["internal_bt_elo"] is not None else "-"
-            opt_str = "YES (0 losses)" if r["never_loses"] else f"NO ({r['oracle_losses']} losses)"
-            losses_str = f"{r['oracle_losses_x']} / {r['oracle_losses_o']} / **{r['oracle_losses']}**"
-            md.append(
-                f"| {r['participant']} | {int_str} | {losses_str} | {opt_str} | "
-                f"{r['external_points']:.1f} / {r['external_games']} ({r['external_score_pct']:.0f}%) | "
-                f"{r['avg_ms_per_move']:.1f} |"
-            )
-        md.append("")
-
+    md = ["# NNUE and Classical Engine Evaluation", "",
+          f"External games per anchor: {games_per_anchor}. Gomoku search: depth {gomoku_pvs_depth}, candidates {gomoku_pvs_candidates}.", "",
+          "| Game | Participant | Score | Elo | CI95 | ms/move | Oracle losses |",
+          "| --- | --- | --- | --- | --- | --- | --- |"]
+    for row in all_rows:
+        elo = row.get("external_elo")
+        ci = row.get("external_elo_ci95")
+        md.append(f"| {row['game']} | {row['participant']} | {row['external_points']}/{row['external_games']} | "
+                  f"{elo if elo is not None else '--'} | {ci if ci is not None else '--'} | "
+                  f"{row['avg_ms_per_move']:.1f} | {row.get('oracle_losses', '--')} |")
+    for game, ablation in (("gomoku", gomoku_ablation), ("xiangqi", xiangqi_ablation)):
+        md.extend(["", f"## {game}: NNUE versus heuristic PVS", "", "| Checkpoint | Points | Games |", "| --- | --- | --- |"])
+        for (tag, pair), result in ablation.items():
+            md.append(f"| {tag} | {result['points']} | {result['games']} |")
     md_path = out_dir / "external_elo_table.md"
-    _atomic_write_text(md_path, "\n".join(md))
+    _atomic_write_text(md_path, "\n".join(md) + "\n")
     return csv_path, md_path
 
 
@@ -2145,7 +1873,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--pure-neural",
         action="store_true",
-        help="Evaluate PVS+PureNNUE (0%% heuristic leaf eval) and Gumbel+PureResNet (0%% heuristic prior).",
+        help="Evaluate PVS+PureNNUE (0%% heuristic leaf eval).",
     )
     parser.add_argument(
         "--no-cache",

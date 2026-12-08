@@ -1,39 +1,3 @@
-\section{Training Checkpoint Study}
-This study tracks training checkpoints of PVS--NNUE and Gumbel policy-value search.
-\subsection{Neural Training and Tournament}
-Training uses self-play, cross-engine games, and historical opponents.
-Search supplies policy targets, while value targets blend outcomes or
-cutoff estimates with search values \cite{silver2018}.
-Training across all games totals 48.32 hours, including position generation
-and evaluation, with 1.44 million symmetry-augmented samples.
-
-The neural tournament contains 115 pairings per game and six games per
-pairing, totaling 2,070 games. Large-game pairings use three openings with
-colors reversed. A heuristic can adjudicate games at the ply cap.
-Ratings use a regularized Bradley--Terry fit to win/draw points,
-\begin{equation}
-\widehat S_{ij}=\frac{1}{1+10^{(R_j-R_i)/400}},
-\end{equation}
-anchoring standard random-rollout UCT at $R=1000$ within each game.
-Only aggregate neural results were available, which prevents independent
-replay and match-level uncertainty estimation.
-
-
-\begin{figure*}[t]\centering
-\includegraphics[width=.85\textwidth]{three_engines}
-\caption{Checkpoint-tournament ratings, fitted separately for each game.
-Depths denote the configured search limits.}
-\end{figure*}
-\begin{figure}[t]\centering
-\includegraphics[width=\columnwidth]{milestone_elo}
-\caption{Neural-engine ratings across training checkpoints.}
-\end{figure}
-\subsection{PVS--NNUE and Neural Search Results}
-On Tic-tac-toe, full-depth alpha-beta scores 1094.0 and final PVS scores 1082.8 on the internal scale. On Gomoku the corresponding estimates are 1620.5 and 1718.2. The Gomoku comparison changes depth, evaluator and search implementation together. Isolating NNUE requires fixed depth, quiescence, candidates, and backend.
-
-
-Gomoku Gumbel search rises from 1340.1 to 1692.2 at 24 hours, with an intermediate decline. Xiangqi reaches 1460.1 at six hours and finishes at 1313.6. The 146.5-point gap shows checkpoint sensitivity. Selecting a checkpoint and evaluating it on fresh openings would reduce selection bias.
-
 \section{Additional Heuristic-Tree Results}
 The new cohorts use 50 games per configuration and 25 games per side.
 The parameter grid uses heuristic filtering and heuristic rollout,

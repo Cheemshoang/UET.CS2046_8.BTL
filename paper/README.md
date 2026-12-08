@@ -29,13 +29,13 @@ All main cohorts use 50 games with 25 games per side. The Xiangqi extension uses
 Tic-tac-toe's exact state-value certificate is separate from sampled match results. The all-action baseline verifies its 1,000-iteration policy. The new heuristic-tree study verifies the selected c=1.4, 100-iteration policy across both sides, resetting RNG seed 42 at every decision. Each certificate applies to its fixed policy and budget. Xiangqi uses the implemented experimental draw rules; repetition results do not establish tournament-rule equivalence.
 ## Neural extension and presentation
 
-Training-checkpoint figures use aggregate tournament summaries and can be rebuilt with python -m scripts.plot_neural_evidence. The new three-engine round robin includes per-match replay logs and fixed NNUE weight hashes.
+The three-engine comparisons include per-match replay logs and fixed NNUE weight hashes.
 
 Build main.tex and supplement.tex separately with latexmk -pdf. In slides/, build talk.tex and notes.tex separately with latexmk -xelatex. The speaker notes use the Arial font for Vietnamese. The slides source bundle retains the sibling figures/ and tables/ directories.
 
 ## Heuristic-tree study
 
-The updated study contains 2,400 games in 48 side-balanced cohorts. Its datasets use the h_ prefix under paper/data/experiments. The main paper uses these results, while the supplement retains the earlier baselines and training-checkpoint evidence.
+The updated study contains 2,400 games in 48 side-balanced cohorts. Its datasets use the h_ prefix under paper/data/experiments. The main paper uses these results, while the supplement retains the earlier baselines and additional heuristic-tree evidence.
 
 Run or resume the campaign from the repository root with:
 

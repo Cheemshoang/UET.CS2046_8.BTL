@@ -19,7 +19,7 @@ def main(argv=None):
     )
     run.add_argument(
         "--opponent",
-        choices=["minimax", "mcts", "random", "pvs_nnue", "gumbel_resnet"],
+        choices=["minimax", "mcts", "random", "pvs_nnue"],
         help="Opponent preset (default: minimax)",
     )
     run.add_argument("--output", default="runs", help="Output parent directory (default: runs)")

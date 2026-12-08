@@ -403,7 +403,6 @@ Tên làm việc: **An Empirical Study of Minimax and Monte Carlo Tree Search in
 - `ucb1_tuned` hiện lấy variance proxy `Q(1-Q)`, chưa lưu second moment. Gọi rõ là hiện thực xấp xỉ, đặc biệt khi reward có hòa/giá trị liên tục; không khẳng định đúng bản UCB1-Tuned dùng phương sai mẫu.
 - `progressive_bias = standard + bias_weight*prior/(Ni+1)`; ghi cách chuẩn hóa heuristic prior và `bias_weight=1`.
 - Nguồn gốc căn/log: giải thích cận Hoeffding/UCB ở bandit reward bị chặn, rồi cách áp dụng trong UCT. Không bê nguyên bảo đảm regret bandit độc lập sang cây đối kháng hoặc nói `sqrt(2)` tối ưu cho mọi trò chơi.
-- Heuristic rollout và static value là liên hệ với value estimation; repo chưa huấn luyện value network, chưa có AlphaZero/PUCT, RAVE hoặc neural MCTS.
 - Xiangqi dùng quy tắc hòa/lặp và giới hạn halfmove trong implementation; không gọi là bộ luật thi đấu chính thức đầy đủ nếu chưa xác minh luật trường chiếu/đuổi quân.
 
 ### Nguồn để tạo `references.bib`

@@ -463,8 +463,8 @@ LIVE_HTML = """<!doctype html>
             <label class="full-span">Bot 1 Strategy<select id="p0-strategy" class="strat-select"><option value="minimax">Minimax / Alpha-Beta</option><option value="mcts">MCTS + UCT</option><option value="random">Random Baseline</option><option value="external">External HTTP Agent</option></select></label>
             <label>Depth / Iters<input id="p0-budget" type="number" value="9" min="1" max="50000"></label>
             <label>UCT c / Mode<select id="p0-c"><option value="pvs_nnue">PVS + NNUE (C++ SOTA)</option><option value="pvs">PVS + Quiescence</option><option value="1.4" selected>c=1.4 / AB=On</option><option value="0.5">c=0.5</option><option value="1.0">c=1.0</option><option value="2.0">c=2.0</option><option value="no_ab">Pure Minimax (AB=Off)</option></select></label>
-            <label>Rollout / Net<select id="p0-rollout"><option value="resnet">AlphaZero ResNet (GPU)</option><option value="nnue">NNUE Leaf</option><option value="heuristic" selected>Heuristic</option><option value="random">Random</option></select></label>
-            <label>UCT Variant<select id="p0-variant"><option value="gumbel">gumbel (Seq. Halving)</option><option value="puct">puct (AlphaZero)</option><option value="standard" selected>standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
+            <label>Rollout / Leaf<select id="p0-rollout"><option value="nnue">NNUE Leaf</option><option value="heuristic" selected>Heuristic</option><option value="random">Random</option></select></label>
+            <label>UCT Variant<select id="p0-variant"><option value="puct">puct (Heuristic prior)</option><option value="standard" selected>standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
           </div>
         </div>
         <div class="player-card" id="card-p1">
@@ -475,8 +475,8 @@ LIVE_HTML = """<!doctype html>
             <label class="full-span">Bot 2 Strategy<select id="p1-strategy" class="strat-select"><option value="minimax">Minimax / Alpha-Beta</option><option value="mcts" selected>MCTS + UCT</option><option value="random">Random Baseline</option><option value="external">External HTTP Agent</option></select></label>
             <label>Depth / Iters<input id="p1-budget" type="number" value="1000" min="1" max="50000"></label>
             <label>UCT c / Mode<select id="p1-c"><option value="pvs_nnue">PVS + NNUE (C++ SOTA)</option><option value="pvs">PVS + Quiescence</option><option value="1.4" selected>c=1.4 / AB=On</option><option value="0.5">c=0.5</option><option value="1.0">c=1.0</option><option value="2.0">c=2.0</option><option value="no_ab">Pure Minimax (AB=Off)</option></select></label>
-            <label>Rollout / Net<select id="p1-rollout"><option value="resnet">AlphaZero ResNet (GPU)</option><option value="nnue">NNUE Leaf</option><option value="heuristic" selected>Heuristic</option><option value="random">Random</option></select></label>
-            <label>UCT Variant<select id="p1-variant"><option value="gumbel">gumbel (Seq. Halving)</option><option value="puct">puct (AlphaZero)</option><option value="standard" selected>standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
+            <label>Rollout / Leaf<select id="p1-rollout"><option value="nnue">NNUE Leaf</option><option value="heuristic" selected>Heuristic</option><option value="random">Random</option></select></label>
+            <label>UCT Variant<select id="p1-variant"><option value="puct">puct (Heuristic prior)</option><option value="standard" selected>standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
           </div>
         </div>
       </div>
@@ -591,7 +591,7 @@ LIVE_HTML = """<!doctype html>
       bVal = isPvs ? 4 : 2;
       $(`p${idx}-budget`).value = bVal;
     } else if (st === "mcts" && bVal <= 9) {
-      bVal = $(`p${idx}-rollout`).value === "resnet" ? 64 : defaultBudgetFor(g, "mcts");
+      bVal = defaultBudgetFor(g, "mcts");
       $(`p${idx}-budget`).value = bVal;
     }
     return {

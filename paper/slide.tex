@@ -1,0 +1,432 @@
+% Bien dich tu thu muc paper bang XeLaTeX.
+% latexmk -xelatex -interaction=nonstopmode -halt-on-error slide.tex
+\documentclass[14pt,aspectratio=169]{beamer}
+\usetheme{Copenhagen}
+
+\usepackage{fontspec}
+\setsansfont{Arial}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{tabularx,array,booktabs,graphicx,hyperref}
+\usepackage{tikz,etoolbox}
+\usetikzlibrary{arrows.meta,positioning}
+\providecommand{\slidefigures}{figures/}
+\graphicspath{{\slidefigures}}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamercovered{transparent}
+\setbeamertemplate{section in toc shaded}[default][65]
+\setbeamertemplate{footline}{%
+  \leavevmode\hbox{%
+    \begin{beamercolorbox}[wd=.75\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em]{author in head/foot}%
+      \usebeamerfont{author in head/foot}%
+      \insertsectionhead
+      \edef\footsub{\insertsubsectionhead}%
+      \ifx\footsub\empty\else\ $\rightarrow$\ \insertsubsectionhead\fi
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.25\paperwidth,ht=2.5ex,dp=1ex,center]{date in head/foot}%
+      \usebeamerfont{date in head/foot}%
+      \insertframenumber{} / \inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+}
+\makeatletter
+\patchcmd{\beamer@sectionintoc}{\vfill}{}{}{}
+\patchcmd{\beamer@sectionintoc}{\vskip1.5em}{\vskip0.35em}{}{}
+\makeatother
+\setbeamerfont{frametitle}{size=\Large}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.2ex,dp=.8ex,leftskip=.6em]{frametitle}
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}%
+}
+
+\title{Minimax, MCTS và NNUE}
+\subtitle{Tìm kiếm đối kháng trên bàn cờ}
+\author[Dao]{Lam Hoang Dao}
+\institute{Trường Đại học Công nghệ, ĐHQGHN\\Trí tuệ nhân tạo, CS2046}
+\date{}
+
+\ifdefined\presenternotes
+  \setbeameroption{show only notes}
+  \setbeamertemplate{note page}{%
+    \vspace*{.05\paperheight}%
+    \textbf{\insertframetitle}\par\medskip
+    \small\insertnote
+  }
+\fi
+\begin{document}
+
+\begin{frame}
+  \titlepage
+  \note{Giới thiệu câu hỏi chính. Khi số nước hợp lệ tăng, bot nên phân bổ ngân sách tìm kiếm như thế nào? Phần trình bày chính gồm 17 slide, khoảng 12--15 phút. Ba slide cuối dành cho vấn đáp.}
+\end{frame}
+
+\section{Giới thiệu}
+\begin{frame}{Nội dung}
+  \tableofcontents[currentsection,hideallsubsections]
+\end{frame}
+
+\begin{frame}{Bài toán tìm nước đi}
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+      \begin{block}{Trạng thái trò chơi}
+        Bàn cờ $s$, người đến lượt $p$, tập nước hợp lệ $\mathcal A(s)$.
+        \[
+          s'=T(s,a),\qquad a\in\mathcal A(s)
+        \]
+      \end{block}
+    \column{.48\textwidth}
+      \begin{block}{Ba hướng tiếp cận}
+        \begin{itemize}
+          \item Minimax và Alpha--Beta.
+          \item MCTS và các chính sách chọn nhánh.
+          \item PVS kết hợp lượng giá NNUE.
+        \end{itemize}
+      \end{block}
+  \end{columns}
+  \medskip
+  \small Tic-tac-toe $3\times3$, Gomoku $15\times15$ và cờ tướng $9\times10$.
+  \note{Tic-tac-toe thắng bằng ba quân. Gomoku thắng bằng năm quân trở lên. Các trò chơi đều có hai người chơi luân phiên và thông tin đầy đủ. Giá trị trạng thái trong Negamax lấy theo người sắp đi. Nguồn phương pháp và luật chơi trong paper, mục Introduction và Search Methods.}
+\end{frame}
+
+\section{Minimax và Alpha--Beta}
+\subsection{Minimax}
+\begin{frame}{Minimax xét phản ứng tối ưu của đối thủ}
+  \[
+    V_d(s)=
+    \begin{cases}
+      u(s), & s\text{ kết thúc},\\[2pt]
+      h(s), & d=0,\\[2pt]
+      \displaystyle\max_{a\in\mathcal C(s)}
+        \bigl[-V_{d-1}(T(s,a))\bigr], & \text{còn lại}.
+    \end{cases}
+  \]
+  \begin{itemize}
+    \item Đổi dấu khi đổi người đến lượt.
+    \item $h(s)$ ước lượng giá trị tại giới hạn độ sâu.
+    \item $\mathcal C(s)$ là tập ứng viên được tìm kiếm.
+  \end{itemize}
+  \note{Đây là dạng Negamax của Minimax. Terminal utility có thể thêm ưu tiên thắng sớm như trong code. Bàn 3x3 cho phép xét mọi nước, trong khi các bàn lớn dùng tập ứng viên. Trace src/strategies/minimax.py, MinimaxAgent.select\_move và hàm search lồng bên trong.}
+\end{frame}
+
+\subsection{Cắt tỉa}
+\begin{frame}{Alpha--Beta cắt nhánh theo cận}
+  \begin{columns}[c,onlytextwidth]
+    \column{.52\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=.85,every node/.style={font=\small},
+          edge/.style={draw,thick},cut/.style={draw,dashed,gray}]
+        \node (r) at (0,2.7) {MAX};
+        \node (a) at (-1.65,1.5) {MIN};
+        \node (b) at (1.65,1.5) {MIN};
+        \node (a1) at (-2.45,0) {$5$};
+        \node (a2) at (-.85,0) {$7$};
+        \node (b1) at (.85,0) {$3$};
+        \node[gray] (b2) at (2.45,0) {$?$};
+        \draw[edge] (r)--(a) (r)--(b) (a)--(a1) (a)--(a2) (b)--(b1);
+        \draw[cut] (b)--(b2);
+        \node[blue!70!black] at (-2.4,2.1) {$\alpha=5$};
+        \node[blue!70!black] at (2.25,.8) {$\beta=3$};
+      \end{tikzpicture}
+    \column{.44\textwidth}
+      \[
+        \alpha\geq\beta\quad\Rightarrow\quad\text{cắt nhánh}
+      \]
+      MAX đã có giá trị $5$.
+      Nhánh MIN bên phải có giá trị tối đa $3$.
+      \medskip
+
+      \small Thứ tự duyệt nước ảnh hưởng số nút được cắt.
+  \end{columns}
+  \note{Ví dụ minh họa, duyệt từ trái sang phải. MIN bên trái trả 5 nên MAX giữ alpha=5. Sau khi thấy lá 3 bên phải, beta=3 và phần còn lại không thể làm nhánh đó hấp dẫn hơn lựa chọn 5. Alpha-beta giữ giá trị của cây đã chọn. Bộ lọc ứng viên quyết định cây nào được tìm. Nguồn cơ sở alpha-beta trong paper, Knuth và Moore.}
+\end{frame}
+
+\section{MCTS}
+\subsection{Bốn bước}
+\begin{frame}{MCTS xây cây qua các lần mô phỏng}
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw=blue!60!black,fill=blue!5,rounded corners=2pt,
+                  text width=4.8cm,minimum height=1cm,align=center,font=\small},
+      link/.style={-{Latex[length=2mm]},thick,blue!70!black}]
+    \node[box] (s) {Selection\\Chọn nhánh};
+    \node[box,right=10mm of s] (e) {Expansion\\Mở một nước};
+    \node[box,below=5mm of e] (r) {Simulation\\Ước lượng kết quả};
+    \node[box,left=10mm of r] (b) {Backpropagation\\Cập nhật đường đi};
+    \draw[link] (s)--(e);
+    \draw[link] (e)--(r);
+    \draw[link] (r)--(b);
+  \end{tikzpicture}
+  \bigskip
+  \[
+    N_i\leftarrow N_i+1,
+    \qquad W_i\leftarrow W_i+r_i,
+    \qquad Q_i=\frac{W_i}{N_i}
+  \]
+  \raggedright
+  $W_i$ là tổng reward, $N_i$ là số lượt thăm nhánh.
+  \note{Một iteration thực hiện bốn bước trên. Reward lấy theo người chọn nước đi dẫn tới node con. Kết quả cuối ván cho thắng 1, hòa 0.5, thua 0. Rollout bị cắt có thể trả giá trị liên tục. Trace src/strategies/mcts.py, select\_move, \_rollout và \_Node.record.}
+\end{frame}
+
+\subsection{UCT}
+\begin{frame}{UCT cân bằng khai thác và khám phá}
+  \[
+    U_i=
+    \underbrace{\frac{W_i}{N_i}}_{\text{khai thác}}
+    +c\underbrace{\sqrt{\frac{\ln N_p}{N_i}}}_{\text{khám phá}}
+  \]
+  \begin{itemize}
+    \item $N_p$ là số lượt thăm node cha.
+    \item Nhánh ít lượt thăm nhận bonus khám phá lớn hơn.
+    \item Tăng $c$ để tăng mức khám phá.
+    \item Nước chưa thử được mở trước.
+  \end{itemize}
+  \note{Giải thích căn và ln qua bán kính tin cậy của UCB1. Với reward bị chặn, Hoeffding cho độ lệch có dạng căn của log số lượt tổng chia số mẫu. Reward trên cây thay đổi theo quá trình mở rộng, nên kết quả hữu hạn cần kiểm chứng thực nghiệm. Trace uct\_score, nhánh standard. Nguồn Auer và cộng sự, Kocsis và Szepesvari trong paper.}
+\end{frame}
+
+\begin{frame}{Bỏ căn hoặc logarithm trong UCT}
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+      \begin{block}{\texttt{no\_sqrt}}
+        \[
+          U_i=Q_i+c\frac{\ln N_p}{N_i}
+        \]
+        Bonus giảm theo $1/N_i$ khi giữ $N_p$ cố định.
+      \end{block}
+    \column{.48\textwidth}
+      \begin{block}{\texttt{no\_log}}
+        \[
+          U_i=Q_i+c\sqrt{\frac{1}{N_i}}
+        \]
+        Bonus phụ thuộc số lượt thăm node con.
+      \end{block}
+  \end{columns}
+  \medskip
+  Đo lại tỷ lệ thắng khi thay đổi quy luật khám phá.
+  \note{Hai biến thể sửa số hạng khám phá. Trong code no\_log thay ln(Np) bằng 1. Đặt cùng c, iteration, rollout và đối thủ để xem tác động của từng công thức. Ngân sách hữu hạn và cách lọc cây ảnh hưởng kết quả. Trace uct\_score, no\_sqrt và no\_log.}
+\end{frame}
+
+\begin{frame}{Variance proxy và progressive bias}
+  \begin{block}{\texttt{ucb1\_tuned}}
+    \[
+      B_i=Q_i(1-Q_i)+\sqrt{\frac{2\ln N_p}{N_i}},\qquad
+      U_i=Q_i+c\sqrt{\frac{\ln N_p}{N_i}\min(\tfrac14,B_i)}
+    \]
+  \end{block}
+  \begin{block}{\texttt{progressive\_bias}}
+    \[
+      U_i=Q_i+c\sqrt{\frac{\ln N_p}{N_i}}+\frac{\lambda P_i}{N_i+1}
+    \]
+    \small Prior heuristic $P_i$ có ảnh hưởng giảm dần khi $N_i$ tăng.
+  \end{block}
+  \note{Ở progressive bias, prior đánh giá một nước có tiềm năng tấn công hoặc phòng thủ. Đây là vị trí heuristic đi trực tiếp vào selection. Với hòa và giá trị cutoff liên tục, Q(1-Q) là một proxy thay cho phương sai mẫu. Trace uct\_score và \_move\_prior.}
+\end{frame}
+
+\subsection{Heuristic}
+\begin{frame}{Heuristic ở tập ứng viên và rollout}
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+      \begin{block}{Lọc trước expansion}
+        \[
+          \mathcal C(s)\subseteq\mathcal A(s),\qquad
+          \overline N=\frac{I}{|\mathcal C(s)|}
+        \]
+        Gomoku ưu tiên 8 ứng viên gần quân.
+      \end{block}
+    \column{.48\textwidth}
+      \begin{block}{Hướng dẫn rollout}
+        Ưu tiên thắng ngay, chặn đe dọa và các mẫu chiến thuật.
+        \[
+          z=\tanh\!\left(\frac{p(s)h(s)}{\tau_g}\right)
+        \]
+      \end{block}
+  \end{columns}
+  \medskip
+  \small Lọc cây có thể bỏ sót nước tốt. Hai thành phần được cấu hình độc lập.
+  \note{Trong code, tree\_policy=heuristic gọi \_tree\_moves ở gốc và các node con. Gomoku tái sử dụng candidates với limit=8, radius=1, giữ ngoại lệ chiến thuật. Expansion vẫn chọn ngẫu nhiên trong tập giữ lại. rollout\_policy=heuristic điều khiển phần chơi thử. Trên 3x3, bộ lọc dùng tic\_choices. Trace mcts.py/\_tree\_moves và connect\_n\_rollout.py/heuristic\_rollout.}
+\end{frame}
+
+\begin{frame}{Chọn nước sau khi tìm kiếm}
+  \[
+    a^*=\arg\max_i N_i
+  \]
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    Ví dụ minh họa & $W_i$ & $N_i$ & $Q_i$\\
+    \midrule
+    Nhánh A & 1 & 1 & 1.00\\
+    Nhánh B & 70 & 100 & 0.70\\
+    \bottomrule
+  \end{tabular}\par
+  \medskip
+  \raggedright
+  UCT dùng lượt thử để khám phá.
+  Quy tắc cuối của các variant UCT chọn nhánh có nhiều lượt thăm nhất.
+  \note{Bảng là ví dụ minh họa. Mean 1.0 từ một mẫu còn thiếu dữ liệu. Standard MCTS chọn B theo visits. Trong cây thật, quá trình selection tạo nên phân bố visits. Trace dòng chọn move cuối select\_move.}
+\end{frame}
+
+\subsection{PUCT}
+\begin{frame}{PUCT sử dụng prior của mỗi nước}
+  \[
+    U_i^{\mathrm{PUCT}}=
+      Q_i+cP_i\frac{\sqrt{N_p}}{1+N_i}
+  \]
+  \begin{itemize}
+    \item $P_i$ biểu diễn prior cho nước đi $i$.
+    \item Heuristic cung cấp prior cho từng nước.
+    \item Rollout hoặc NNUE lượng giá tại lá.
+  \end{itemize}
+  \note{PUCT thêm prior heuristic vào số hạng khám phá. Trace \_puct\_select\_or\_expand và \_heuristic\_prior\_distribution.}
+\end{frame}
+
+\section{PVS và NNUE}
+\subsection{Lượng giá học được}
+\begin{frame}{NNUE lượng giá trạng thái bàn cờ}
+  \small NNUE (Efficiently Updatable Neural Network)
+  \normalsize
+  \[
+    a_p(s)=b+\sum_{j\in F_p(s)}w_j,\qquad
+    v_\theta(s)=\tanh f_\theta(a_p,a_{-p})
+  \]
+  \begin{block}{Lượng giá tại lá}
+    \[
+      h_\theta(s)=h(s)+\operatorname{round}\bigl(k_gv_\theta(s)\bigr)
+    \]
+  \end{block}
+  \begin{itemize}
+    \item $F_p(s)$ chứa đặc trưng hoạt động theo góc nhìn $p$.
+    \item NNUE tạo giá trị trạng thái cho bộ tìm kiếm PVS.
+    \item Hệ số $k_g$ cân chỉnh đầu ra mạng với đơn vị heuristic.
+  \end{itemize}
+  \note{NNUE viết tắt của Efficiently Updatable Neural Network. Trong paper, phương pháp thứ ba là engine PVS + NNUE. Nó kết hợp tìm kiếm và hàm lượng giá học được. Gomoku dùng các mẫu năm ô, cờ tướng dùng vị trí quân tương đối với cung tướng. k\_g trong phiên bản đã đánh giá là 300,3500,75 cho ba trò. Trace nnue.py/extract\_features, compute\_accumulator, evaluate và minimax.py/\_leaf\_value.}
+\end{frame}
+
+\subsection{Tìm kiếm PVS}
+\begin{frame}{PVS tìm nhanh trên nhánh triển vọng}
+  \begin{itemize}
+    \item Nước đầu dùng cửa sổ đầy đủ $[-\beta,-\alpha]$.
+    \item Các nước sau thử bằng cửa sổ hẹp $[-\alpha-1,-\alpha]$.
+    \item Tìm lại bằng cửa sổ đầy đủ khi $\alpha<q<\beta$.
+  \end{itemize}
+  \begin{block}{Quiescence}
+    Mở rộng các diễn biến chiến thuật ở giới hạn độ sâu,
+    rồi đánh giá trạng thái lá bằng heuristic kết hợp NNUE.
+  \end{block}
+  \note{PVS tận dụng thứ tự nước đi tốt để giảm số lần tìm với cửa sổ đầy đủ. Quiescence giảm hiệu ứng chân trời ở các thế đang có đe dọa. Cấu hình PVS + NNUE có thể chạy bằng C++17. Trace minimax.py/select\_move, cpp\_bridge.py/cpp\_search\_move và cpp/engine.cpp.}
+\end{frame}
+
+\section{Thực nghiệm}
+\subsection{Thiết lập}
+\begin{frame}{Thiết lập so sánh các engine}
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    Trò chơi & AB depth & MCTS iterations & PVS depth\\
+    \midrule
+    Tic-tac-toe & 9 & 100 & 9\\
+    Gomoku & 2 & 5000 & 4\\
+    \bottomrule
+  \end{tabular}
+  \medskip
+  \raggedright
+  \begin{itemize}
+    \item Mỗi cặp đấu có 50 ván, 25 ván mỗi bên.
+    \item Grid tham số và đánh giá dùng các lịch seed khác nhau.
+    \item MCTS bật lọc cây và heuristic rollout, $c=1.4$.
+  \end{itemize}
+  \small Các engine dùng ngân sách trong bảng, thời gian suy nghĩ được đo riêng.
+  \note{Toàn chiến dịch có 2400 ván trong 48 cấu hình, gồm cả ablation, tuning, variants và cờ tướng. Bảng trình bày cấu hình của round robin ba engine trên hai game. Nominal depth có thể mở rộng qua quiescence. Cần đọc kết quả cùng ngân sách và các thành phần của từng engine. Nguồn paper/data/heuristic\_study.json và các h\_validation, h\_neural\_pairs.}
+\end{frame}
+
+\subsection{Kết quả}
+\begin{frame}{So sánh ba engine}
+  \centering
+  \includegraphics[width=.97\linewidth,height=.66\textheight,keepaspectratio]{heuristic_three_engines}
+  \[
+    \text{Score rate}=\frac{W+\tfrac12D}{n}
+  \]
+  \note{Đọc hàng là người chơi, cột là đối thủ. Gomoku MCTS thắng 48/50 trước AB và 36/50 trước PVS + NNUE. NNUE thắng 33/50 trước AB. Cả ba cặp 3x3 hòa toàn bộ. Trong cặp MCTS-NNUE, thời gian trung bình là khoảng 10305 và 35 ms mỗi nước, nên kết luận gắn với ngân sách cấu hình. Nguồn h\_validation\_ttt, h\_validation\_gomoku, h\_neural\_pairs\_ttt và h\_neural\_pairs\_gomoku.}
+\end{frame}
+
+\begin{frame}{Lọc ứng viên và chất lượng rollout}
+  \begin{columns}[c,onlytextwidth]
+    \column{.60\textwidth}
+      \includegraphics[width=\linewidth]{heuristic_ablation}
+    \column{.36\textwidth}
+      \small
+      \begin{itemize}
+        \item Gomoku, 50 ván mỗi cấu hình.
+        \item $c=0.25$, $I=1000$, cutoff $4$.
+        \item Cùng đối thủ AB depth $2$.
+      \end{itemize}
+      \medskip
+      Tăng lượt thăm cho các ứng viên còn lại.
+  \end{columns}
+  \note{Bốn cột lần lượt là tree all/random rollout, all/heuristic, heuristic/random và heuristic/heuristic. Số thắng là 0,2,47,48 trên 50. Hai yếu tố thay đổi độc lập. So sánh này đo riêng tác động lọc cây trong cấu hình cố định. Kết quả direct rollout ở cấu hình đã chọn là heuristic thắng 36/50 trước random. Nguồn h\_ablation\_gomoku và h\_rollout\_gomoku. Kết thúc phần trình bày chính, chuyển sang demo hoặc câu hỏi.}
+\end{frame}
+
+\appendix
+\section{Dự phòng}
+\subsection{Kiểm chứng}
+\begin{frame}{Kiểm chứng không thua trên bàn 3\texorpdfstring{$\times$}{x}3}
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+      \begin{block}{Lượt bot}
+        Chạy policy cố định và đi theo nước bot chọn.
+      \end{block}
+    \column{.48\textwidth}
+      \begin{block}{Lượt đối thủ}
+        Duyệt mọi phản ứng hợp lệ.
+      \end{block}
+  \end{columns}
+  \medskip
+  \begin{itemize}
+    \item $c=1.4$, $I=100$, seed $42$ tại mỗi quyết định.
+    \item Duyệt cả hai bên từ bàn trống, kiểm tra 585 trạng thái.
+    \item $0$ trạng thái kết thúc thua trong phép kiểm chứng.
+  \end{itemize}
+  \note{Số ván hòa thực nghiệm và kiểm chứng mọi phản ứng đối thủ có phạm vi khác nhau. Audit không tìm thấy terminal thua cho policy cố định này. Trace src/analysis/verify\_ttt.py/verify\_policy\_against\_all\_replies. Nguồn h\_verification\_ttt. Khi demo, dùng config đã lưu hoặc replay để thấy bảng W,N,Q ở gốc.}
+\end{frame}
+
+\subsection{Cờ tướng}
+\begin{frame}{Mốc đối chiếu cờ tướng}
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    Người chơi và đối thủ & Thắng & Hòa & Thua\\
+    \midrule
+    MCTS với AB depth 3 & 21 & 0 & 29\\
+    Heuristic với random rollout & 23 & 19 & 8\\
+    \bottomrule
+  \end{tabular}
+  \medskip
+  \raggedright
+  \begin{itemize}
+    \item MCTS dùng lọc cây, $c=1.4$, $I=64$, cutoff $8$.
+    \item Mỗi thí nghiệm có 50 ván, 25 ván mỗi bên.
+    \item Score rate của heuristic rollout là $65\%$.
+  \end{itemize}
+  \note{Đây là mốc tham chiếu của hai thí nghiệm cờ tướng, dùng các cấu hình h\_xiangqi\_ab và h\_xiangqi\_rollout. Trận thứ hai bật lọc cây cho cả hai bot. Các kết quả này sẽ dùng để đối chiếu khi có NNUE cờ tướng nâng cấp. Nguồn các summary.json tương ứng.}
+\end{frame}
+
+\subsection{Trace code}
+\begin{frame}{Các điểm vào để trace thuật toán}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Thành phần & File và hàm chính\\
+    \midrule
+    Minimax, Alpha--Beta & \texttt{src/strategies/minimax.py}, \texttt{select\_move}, \texttt{search}\\[3pt]
+    MCTS và variant & \texttt{src/strategies/mcts.py}, \texttt{uct\_score}, \texttt{select\_move}\\[3pt]
+    Lọc cây, rollout & \texttt{\_tree\_moves}, \texttt{\_rollout}, \texttt{connect\_n\_rollout.py}\\[3pt]
+    Lượng giá NNUE & \texttt{src/neural/nnue.py}, \texttt{evaluate}\\[3pt]
+    Backend PVS & \texttt{src/neural/cpp\_bridge.py}, \texttt{cpp/engine.cpp}\\
+    \bottomrule
+  \end{tabularx}
+  \note{Bắt đầu từ select\_move, theo state, legal\_moves, budget và RNG. Với PVS + NNUE, kiểm tra metrics.backend để biết có đi qua C++ hay không. Đọc \_leaf\_value để thấy cách kết hợp heuristic và NNUE. Khi trace bản Python có thể cấu hình use\_cpp=False.}
+\end{frame}
+
+\end{document}

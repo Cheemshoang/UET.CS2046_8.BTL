@@ -11,9 +11,7 @@ Dự án giữ đúng 2 class giao tiếp thống nhất (`MinimaxAgent` và `MC
 1. **`MinimaxAgent`** (`src/strategies/minimax.py` + `cpp/engine.cpp`):
    - *Cơ bản:* `alpha_beta=False` (Minimax thuần) $\rightarrow$ `alpha_beta=True` (Alpha-Beta + Heuristic).
    - *SOTA Đế chế CPU (`pvs=True, quiescence=True, eval_mode="nnue"`):* **PVS + Killer Moves + Quiescence Search + mạng thưa `NNUE` (`HalfKA` / `Line-Pattern` + `SCReLU`)** chạy trên lõi C++17 (`src/neural/cpp_engine.dll`, ~13–18 ms/nước ở `depth=4`).
-2. **`MCTSAgent`** (`src/strategies/mcts.py` + `src/neural/resnet.py`):
    - *Cơ bản:* 5 biến thể UCT (`standard`, `no_sqrt`, `no_log`, `ucb1_tuned`, `progressive_bias`) $\times$ 2 chính sách rollout (`random`, `heuristic`).
-   - *SOTA Đế chế GPU (`uct_variant="gumbel"`, `rollout_policy="resnet"`):* **Gumbel + Sequential Halving tại gốc + PUCT tại nút trong + mạng `Dual-Head AlphaZero ResNet`** chạy theo batch `FP32` trên GPU.
 
 ---
 
@@ -47,13 +45,6 @@ Dự án giữ đúng 2 class giao tiếp thống nhất (`MinimaxAgent` và `MC
   - Nhánh ít lượt thăm (ví dụ mới mở rộng $N_i = 1, W_i = 1 \Rightarrow W_i/N_i = 100\%$) có phương sai ước lượng rất lớn ($\propto 1/\sqrt{N_i}$), dễ ăn may.
   - Nhánh có $N_i$ lớn nhất đã vượt qua kiểm chứng liên tục của công thức UCT qua hàng trăm vòng lặp (khi $N \to \infty$, nhánh tối ưu có $N_{i^*} = \Omega(N)$ còn nhánh kém chỉ tăng cỡ $O(\ln N)$).
 
-### 6. Từ UCT sang PUCT & Gumbel Sequential Halving
-- **Vị trí code:** `_select_move_gumbel_or_puct` trong `src/strategies/mcts.py`.
 - **PUCT vs. UCT:** $\text{PUCT} = Q(s,a) + c \cdot P_\theta(s,a)\frac{\sqrt{N(s)}}{1 + N(s,a)}$ nhân xác suất gợi ý $P_\theta(s,a)$ từ Policy Head và cộng `1` ở mẫu số, tránh phải đi thử mù quáng toàn bộ 225 ô như UCT.
-- **Gumbel + Sequential Halving:** UCT tối ưu *Cumulative Regret* (tổng thưởng trong lúc thử), còn chọn nước cờ cần tối ưu *Simple Regret* (nước đi cuối cùng tốt nhất). Sequential Halving lọc top-$m$ ứng viên nhờ nhiễu Gumbel $g(a) = -\ln(-\ln U_a)$ rồi chia $\lceil \log_2 m \rceil$ vòng, hết mỗi vòng loại nửa dưới yếu hơn để dồn ngân sách vào các nhánh mạnh nhất (cực hiệu quả khi chỉ chạy 32–64 vòng lặp).
 
-### 7. Dual-Head AlphaZero ResNet & League Self-Play RL
-- **Vị trí code:** `src/neural/resnet.py` và `scripts/train_league_rl.py`.
-- **Mạng 2 đầu ra $(\mathbf{p}, v) = f_\theta(s)$:** Thân mạng gồm các khối `ResidualBlock` ($x + F(x)$) giữ nguyên kích thước mặt bàn cờ 2D; **Policy Head** dẫn đường cho PUCT/Gumbel, **Value Head** ($\tanh \in [-1, 1]$) thay thế hoàn toàn bước Rollout ngẫu nhiên (đáp án hoàn chỉnh cho Câu 5 đề bài!).
 - **Hàm mất mát kép:** $\mathcal{L} = (y_t - v_\theta(s))^2 - \boldsymbol{\pi}_{\text{target}}^\top \log \mathbf{p}_\theta(s)$.
-- **League Self-Play RL:** Kết hợp tự đấu (`GumbelResNet vs GumbelResNet`), đấu chéo hai đế chế (`C++ PVS+NNUE vs GumbelResNet`) và đấu với các thế hệ cũ (*Hall-of-Fame*) trên **Replay Buffer** có nhân bản đối xứng bàn cờ ($\times 8$ cho Gomoku/3×3, $\times 2$ cho Cờ tướng) để tránh học vẹt vòng tròn (*Strategy Collapse*).

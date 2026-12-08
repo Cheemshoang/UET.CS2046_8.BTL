@@ -76,23 +76,18 @@ uv run deletemyai compare-minimax configs/minimax-comparison.json
 uv run deletemyai verify-ttt
 ```
 
-Chạy đối đầu hai chế độ SOTA mở rộng (**Đế chế CPU: `PVS + Quiescence + SOTA NNUE (C++17)`** vs. **Đế chế GPU: `Gumbel Sequential Halving + Dual-Head AlphaZero ResNet`**) và huấn luyện **League Self-Play RL** nhiều giờ (hỗ trợ `--hours` và `--resume`):
+Chạy PVS + NNUE và huấn luyện NNUE bằng self-play:
 
 ```powershell
 uv sync --extra nn
 python scripts/build_cpp.py
-# Treo máy 1 lệnh duy nhất chạy cuốn chiếu theo chặng mốc với đồng hồ GPU độc lập cho từng game
-# (Gomoku = 24h GPU riêng, Cờ Tướng = 24h GPU riêng, 3x3 dừng ở 15p -> tổng ~48h15p;
-# tự đóng băng cặp resnet+nnue bất biến tại đúng 0h,0.5h,1h,2h,3h,6h,12h,24h/game và xuất bảng Elo):
-python scripts/train_league_rl.py --game all --hours 24
-# Nếu tạm dừng giữa chừng (kể cả khi dừng sau 24h đầu đã xong mốc 12h cả 2 game), chạy nối tiếp:
-python scripts/train_league_rl.py --game all --hours 24 --resume
-# Chấm giải vòng tròn Cross-Milestone Bradley-Terry Elo sau khi train xong:
-python scripts/evaluate_milestones.py --cross-milestone --games all --games-per-pair 4
+python scripts/train_parallel_pure_rl.py --hours 6
+python scripts/train_parallel_pure_rl.py --hours 6 --resume
 uv run deletemyai run --game all --opponent pvs_nnue
-uv run deletemyai run --game all --opponent gumbel_resnet
 uv run deletemyai run configs/sweeps/sota_comparison.json --jobs 4
 ```
+
+Bộ huấn luyện giữ hai luồng NNUE độc lập cho Gomoku và cờ tướng, cùng bước khởi tạo Tic-tac-toe. MCTS dùng rollout ngẫu nhiên, heuristic hoặc lượng giá NNUE; PUCT dùng prior heuristic.
 
 ## 5. Thuật toán & Kiểm thử
 

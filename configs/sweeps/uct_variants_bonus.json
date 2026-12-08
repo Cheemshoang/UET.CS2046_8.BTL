@@ -1,17 +1,35 @@
 {
-  "game": {"name": "gomoku", "size": 15, "connect": 5},
+  "game": {
+    "name": "gomoku",
+    "size": 15,
+    "connect": 5
+  },
   "players": [
     {
       "name": "UCT Standard Baseline",
       "strategy": "src.strategies.mcts:MCTSAgent",
-      "params": {"c": 1.4, "rollout_policy": "heuristic", "uct_variant": "standard"},
-      "budget": {"iterations": 500, "timeout_seconds": 30}
+      "params": {
+        "c": 1.4,
+        "rollout_policy": "heuristic",
+        "uct_variant": "standard"
+      },
+      "budget": {
+        "iterations": 500,
+        "timeout_seconds": 30
+      }
     },
     {
       "name": "UCT Variant Challenger",
       "strategy": "src.strategies.mcts:MCTSAgent",
-      "params": {"c": 1.4, "rollout_policy": "heuristic", "uct_variant": "standard"},
-      "budget": {"iterations": 500, "timeout_seconds": 30}
+      "params": {
+        "c": 1.4,
+        "rollout_policy": "heuristic",
+        "uct_variant": "standard"
+      },
+      "budget": {
+        "iterations": 500,
+        "timeout_seconds": 30
+      }
     }
   ],
   "seed": 42,
@@ -24,8 +42,7 @@
       "no_log",
       "ucb1_tuned",
       "progressive_bias",
-      "puct",
-      "gumbel"
+      "puct"
     ]
   }
 }

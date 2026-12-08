@@ -49,7 +49,7 @@ in a row), and Xiangqi ($9\times10$). Tic-tac-toe permits exact solution,
 while the larger games require depth limits and selective search.
 
 We compare minimax with alpha-beta pruning, MCTS with UCT, and learned
-evaluation through PVS--NNUE and Gumbel policy-value search.
+evaluation through PVS--NNUE.
 The experiments measure search cost, sensitivity to exploration and
 iteration budgets, rollout quality, and the scope of a non-loss claim.
 
@@ -164,17 +164,6 @@ z=\tanh\!\left(\frac{p(s)h(s)}{\tau_g}\right),
 \end{equation}
 where $p(s)$ is the player to move and $\tau_g$ is the game-specific scale.
 
-\subsubsection{Gumbel search with a policy-value network}
-A residual network produces a policy prior $P_\theta(a\mid s)$ and
-a value $v_\theta(s)$ \cite{silver2018}. Below the root, PUCT selects actions using
-\begin{equation}
-U_i^{\mathrm{PUCT}}=Q_i+
-cP_\theta(a_i\mid s)\frac{\sqrt{N_p}}{1+N_i}.
-\end{equation}
-At the root, Gumbel perturbations sample candidates and sequential halving
-allocates trials to the surviving actions \cite{danihelka2022}.
-Tactical rules and heuristic priors supplement the network.
-
 \input{neural}
 
 \suppressfloats[t]
@@ -183,7 +172,7 @@ The heuristic-tree study uses 2,400 games in 48 configurations, followed
 by 100 Xiangqi Pure-NNUE games in two additional configurations.
 Each configuration contains 50 games, with 25 per side and alternating
 player order. Seeds vary by match. The supplement retains the earlier
-all-action baselines and the separate neural checkpoint study.
+all-action baselines and additional heuristic-tree results.
 
 \subsection{Parameter Selection and Budgets}
 Standard UCT is tuned using $c\in\{0.5,1.0,1.4,2.0\}$ and
@@ -221,9 +210,8 @@ Match workers & 4 & 4 \\
 \subsection{Neural Opponents and Measurement}
 The three-engine round robin uses 50 games per pairing on Tic-tac-toe and Gomoku.
 PVS--NNUE uses fixed trained weights with quiescence and transposition
-reuse. The training campaign generated 1.44 million symmetry-augmented
-samples over 48.32 accumulated hours, including position generation
-and evaluation. Checkpoint comparisons appear in the supplement.
+reuse. Tic-tac-toe and Gomoku retain fixed hybrid NNUE weights;
+the Xiangqi follow-up uses the separate Pure-RL checkpoint.
 
 Comparisons use fixed iteration and depth budgets. Mean thinking times
 describe each player's encountered states under four match workers.

@@ -12,14 +12,13 @@ UCT_VARIANTS = (
     "ucb1_tuned",
     "progressive_bias",
     "puct",
-    "gumbel",
 )
-ROLLOUT_POLICIES = ("random", "heuristic", "resnet", "nnue")
+ROLLOUT_POLICIES = ("random", "heuristic", "nnue")
 TREE_POLICIES = ("all", "heuristic")
 
 
 def uct_score(wins, visits, parent_visits, c, variant="standard", prior=0.0, bias_weight=1.0):
-    if variant in ("puct", "gumbel"):
+    if variant in ("puct",):
         q_mean = (wins / visits) if visits > 0 else 0.5
         prob = max(1e-4, float(prior))
         return q_mean + c * prob * (math.sqrt(max(1, parent_visits)) / (1.0 + visits))
@@ -72,10 +71,7 @@ class MCTSAgent:
         max_rollout_steps=None,
         bias_weight=1.0,
         weights_path=None,
-        gumbel_max_actions=8,
-        gumbel_scale=1.0,
         tree_policy="all",
-        pure_neural=False,
     ):
         if type(c) not in (int, float) or not math.isfinite(c) or c < 0:
             raise ValueError("c must be a finite nonnegative number")
@@ -89,10 +85,6 @@ class MCTSAgent:
             raise ValueError("max_rollout_steps must be a positive integer")
         if type(bias_weight) not in (int, float) or not math.isfinite(bias_weight):
             raise ValueError("bias_weight must be a finite number")
-        if type(gumbel_max_actions) is not int or gumbel_max_actions < 2:
-            raise ValueError("gumbel_max_actions must be an integer >= 2")
-        if type(gumbel_scale) not in (int, float) or not math.isfinite(gumbel_scale) or gumbel_scale < 0:
-            raise ValueError("gumbel_scale must be a finite nonnegative number")
 
         self.game = game
         self.c = c
@@ -111,17 +103,7 @@ class MCTSAgent:
             self.max_rollout_steps = max_rollout_steps
         self.bias_weight = float(bias_weight)
         self.weights_path = weights_path
-        self.gumbel_max_actions = gumbel_max_actions
-        self.gumbel_scale = float(gumbel_scale)
-        self.pure_neural = bool(pure_neural)
-        self._resnet = None
         self._nnue = None
-
-    def _get_resnet(self):
-        if self._resnet is None:
-            from src.neural.resnet import get_resnet
-            self._resnet = get_resnet(self.game.name, weights_path=self.weights_path)
-        return self._resnet
 
     def _get_nnue(self):
         if self._nnue is None:
@@ -196,10 +178,6 @@ class MCTSAgent:
 
         if self.rollout_policy == "nnue":
             val_to_move = self._get_nnue().evaluate(state)
-            return float(val_to_move * state.to_move)
-
-        if self.rollout_policy == "resnet":
-            _, val_to_move = self._get_resnet().evaluate_single(state, [])
             return float(val_to_move * state.to_move)
 
         name = getattr(self.game, "name", "")
@@ -306,58 +284,20 @@ class MCTSAgent:
             path.append(cur)
 
     def _populate_priors_and_eval_batch(self, leaves: list[_Node], rng) -> list[float]:
-        """Evaluate a batch of leaves (batched on GPU when rollout_policy == 'resnet') and attach child_priors."""
-        outcomes = [None] * len(leaves)
-        resnet_indices = []
-        resnet_states = []
-        resnet_legals = []
-
-        for idx, leaf in enumerate(leaves):
+        outcomes = []
+        for leaf in leaves:
             term = self.game.outcome(leaf.state)
             if term is not None:
                 leaf.child_priors = {}
                 leaf.untried.clear()
-                outcomes[idx] = term
-            elif self.rollout_policy == "resnet":
-                resnet_indices.append(idx)
-                resnet_states.append(leaf.state)
-                resnet_legals.append(list(leaf.untried) if leaf.child_priors is None else [])
+                outcomes.append(term)
             else:
                 if leaf.child_priors is None:
                     leaf.child_priors = self._heuristic_prior_distribution(leaf.state, leaf.untried)
-                outcomes[idx] = self._rollout(leaf.state, rng)
-
-        if resnet_indices:
-            resnet = self._get_resnet()
-            batch_out = resnet.evaluate_batch(resnet_states, resnet_legals)
-            is_gomoku = getattr(self.game, "name", "") == "gomoku"
-            if is_gomoku:
-                from src.games.evaluation import winning_cells
-            for idx, (probs, val_to_move) in zip(resnet_indices, batch_out):
-                leaf = leaves[idx]
-                if leaf.child_priors is None:
-                    if self.pure_neural:
-                        leaf.child_priors = {m: probs.get(m, 0.0) for m in leaf.untried}
-                    else:
-                        h_probs = self._heuristic_prior_distribution(leaf.state, leaf.untried)
-                        w_nn = (0.96 if getattr(self.game, "name", "") == "xiangqi" else 0.85) if resnet.has_trained_weights else 0.35
-                        leaf.child_priors = {
-                            m: w_nn * probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0)
-                            for m in leaf.untried
-                        }
-                if is_gomoku and not self.pure_neural:
-                    b_bb, w_bb = self.game.to_bitboards(leaf.state.board)
-                    own_bb, opp_bb = (b_bb, w_bb) if leaf.state.to_move == 1 else (w_bb, b_bb)
-                    occ = own_bb | opp_bb
-                    if winning_cells(self.game, own_bb, occ):
-                        val_to_move = 0.99
-                    elif winning_cells(self.game, opp_bb, occ).bit_count() >= 2:
-                        val_to_move = -0.99
-                outcomes[idx] = float(val_to_move * leaf.state.to_move)
-
+                outcomes.append(self._rollout(leaf.state, rng))
         return outcomes
 
-    def _select_move_gumbel_or_puct(self, state: State, legal_moves: list[Move], iterations: int, rng) -> Decision:
+    def _select_move_puct(self, state: State, legal_moves: list[Move], iterations: int, rng) -> Decision:
         root = _Node(state, state.to_move, list(legal_moves))
         nodes = 1
 
@@ -395,24 +335,9 @@ class MCTSAgent:
         else:
             imm_blocks = []
 
-        if self.rollout_policy == "resnet":
-            resnet = self._get_resnet()
-            r_probs, root_val = resnet.evaluate_single(state, legal_moves)
-            if self.pure_neural:
-                root_priors = {m: r_probs.get(m, 0.0) for m in legal_moves}
-            else:
-                h_probs = self._heuristic_prior_distribution(state, legal_moves)
-                w_nn = (0.96 if getattr(self.game, "name", "") == "xiangqi" else 0.85) if resnet.has_trained_weights else 0.35
-                root_priors = {m: w_nn * r_probs.get(m, 0.0) + (1.0 - w_nn) * h_probs.get(m, 0.0) for m in legal_moves}
-            root_val = float(root_val)
-        elif self.rollout_policy == "nnue":
-            root_priors = self._heuristic_prior_distribution(state, legal_moves)
-            root_val = float(self._get_nnue().evaluate(state))
-        else:
-            root_priors = self._heuristic_prior_distribution(state, legal_moves)
-            root_val = float(self._truncated_value(state) * state.to_move)
+        root_priors = self._heuristic_prior_distribution(state, legal_moves)
 
-        if imm_blocks and not self.pure_neural:
+        if imm_blocks:
             block_set = set(imm_blocks)
             boost = 1.0 / len(imm_blocks)
             root_priors = {m: (0.85 * boost + 0.15 * root_priors[m]) if m in block_set else (0.15 * root_priors[m]) for m in legal_moves}
@@ -420,140 +345,19 @@ class MCTSAgent:
             root_priors = {m: p / tot_p for m, p in root_priors.items()}
 
         root.child_priors = root_priors
-        fast_apply = getattr(self.game, "apply_trusted_move", self.game.apply_move)
-
-        if self.uct_variant == "puct":
-            for _ in range(iterations):
-                path, leaf = self._puct_select_or_expand(root)
-                if len(path) > 1 and leaf.visits == 0:
-                    nodes += 1
-                outcome = self._populate_priors_and_eval_batch([leaf], rng)[0]
-                for visited in path:
-                    visited.record(outcome)
-            chosen = min(root.children, key=lambda m: (-root.children[m].visits, m))
-            policy_target = [
-                [list(m), round(root.children[m].visits / max(1, root.visits), 6)]
-                for m in legal_moves
-                if m in root.children
-            ]
-        else:
-            # Gumbel AlphaZero: Gumbel-Top-m + Sequential Halving at root, batched across disjoint subtrees
-            logits = {m: math.log(max(1e-8, root_priors.get(m, 1e-8))) for m in legal_moves}
-            gumbels = {}
-            for m in legal_moves:
-                if self.gumbel_scale == 0.0:
-                    gumbels[m] = 0.0
-                else:
-                    u = min(1.0 - 1e-12, max(1e-12, rng.random()))
-                    gumbels[m] = self.gumbel_scale * (-math.log(-math.log(u)))
-
-            m_init = min(self.gumbel_max_actions, len(legal_moves), iterations)
-            active = sorted(legal_moves, key=lambda m: (-(gumbels[m] + logits[m]), m))[:m_init]
-
-            if len(legal_moves) == 1:
-                active = list(legal_moves)
-
-            num_phases = max(1, math.ceil(math.log2(len(active)))) if len(active) > 1 else 1
-            sims_done = 0
-
-            def _mixed_value_stm() -> float:
-                """Mixed value approximation v_mix (Danihelka et al., ICLR 2022, Eq. 11) in state.to_move's perspective."""
-                vis_n = 0
-                pi_sum = 0.0
-                pi_q_sum = 0.0
-                for mv, ch in root.children.items():
-                    if ch.visits > 0:
-                        q_mv = 2.0 * (ch.wins / ch.visits) - 1.0
-                        p_mv = root_priors.get(mv, 0.0)
-                        vis_n += ch.visits
-                        pi_sum += p_mv
-                        pi_q_sum += p_mv * q_mv
-                if vis_n > 0 and pi_sum > 1e-8:
-                    q_bar = pi_q_sum / pi_sum
-                    return (root_val + vis_n * q_bar) / (1.0 + vis_n)
-                return root_val
-
-            for phase_idx in range(num_phases):
-                rem = iterations - sims_done
-                if rem <= 0:
-                    break
-                phases_left = num_phases - phase_idx
-                phase_budget = rem if phases_left == 1 else max(1, rem // phases_left)
-
-                step_offset = 0
-                while step_offset < phase_budget:
-                    chunk = min(len(active), phase_budget - step_offset)
-                    batch_paths = []
-                    batch_leaves = []
-
-                    for j in range(chunk):
-                        mv = active[(step_offset + j) % len(active)]
-                        ch = root.children.get(mv)
-                        if ch is None:
-                            if mv in root.untried:
-                                root.untried.remove(mv)
-                            nxt = fast_apply(state, mv)
-                            nxt_legal = self._tree_moves(nxt, self.game.legal_moves(nxt))
-                            ch = _Node(nxt, state.to_move, list(nxt_legal), prior=root_priors[mv])
-                            root.children[mv] = ch
-                            nodes += 1
-                            batch_paths.append([root, ch])
-                            batch_leaves.append(ch)
-                        else:
-                            sub_path, leaf = self._puct_select_or_expand(ch)
-                            if len(sub_path) > 1 and leaf.visits == 0:
-                                nodes += 1
-                            batch_paths.append([root] + sub_path)
-                            batch_leaves.append(leaf)
-
-                    outcomes = self._populate_priors_and_eval_batch(batch_leaves, rng)
-                    for path, out in zip(batch_paths, outcomes):
-                        for visited in path:
-                            visited.record(out)
-
-                    step_offset += chunk
-                    sims_done += chunk
-
-                if phase_idx < num_phases - 1 and len(active) > 1:
-                    max_n = max((root.children[m].visits for m in active if m in root.children), default=1)
-                    v_mix = _mixed_value_stm()
-                    scored_active = []
-                    for m in active:
-                        ch = root.children.get(m)
-                        q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix
-                        sigma_q = (50.0 + max_n) * 0.15 * q_hat
-                        scored_active.append((gumbels[m] + logits[m] + sigma_q, m))
-                    scored_active.sort(key=lambda item: (-item[0], item[1]))
-                    keep = max(1, (len(active) + 1) // 2)
-                    active = [m for _, m in scored_active[:keep]]
-
-            max_n_final = max((ch.visits for ch in root.children.values()), default=1)
-            v_mix_final = _mixed_value_stm()
-            if len(active) == 1:
-                chosen = active[0]
-            else:
-                def _final_gumbel_key(m):
-                    ch = root.children.get(m)
-                    q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix_final
-                    sigma_q = (50.0 + max_n_final) * 0.15 * q_hat
-                    return (-(gumbels[m] + logits[m] + sigma_q), -(ch.visits if ch else 0), m)
-                chosen = min(active, key=_final_gumbel_key)
-
-            # Completed Policy Target (Danihelka et al., ICLR 2022) for RL policy head training
-            completed_logits = []
-            for m in legal_moves:
-                ch = root.children.get(m)
-                q_hat = (2.0 * (ch.wins / ch.visits) - 1.0) if (ch and ch.visits > 0) else v_mix_final
-                sigma_q = (50.0 + max_n_final) * 0.15 * q_hat
-                completed_logits.append(logits[m] + sigma_q)
-            max_cl = max(completed_logits)
-            cl_exps = [math.exp(cl - max_cl) for cl in completed_logits]
-            cl_sum = sum(cl_exps) or 1.0
-            policy_target = [
-                [list(m), round(e / cl_sum, 6)]
-                for m, e in zip(legal_moves, cl_exps)
-            ]
-
+        for _ in range(iterations):
+            path, leaf = self._puct_select_or_expand(root)
+            if len(path) > 1 and leaf.visits == 0:
+                nodes += 1
+            outcome = self._populate_priors_and_eval_batch([leaf], rng)[0]
+            for visited in path:
+                visited.record(outcome)
+        chosen = min(root.children, key=lambda m: (-root.children[m].visits, m))
+        policy_target = [
+            [list(m), round(root.children[m].visits / max(1, root.visits), 6)]
+            for m in legal_moves
+            if m in root.children
+        ]
         return Decision(chosen, {
             "nodes": nodes,
             "iterations": root.visits,
@@ -591,8 +395,8 @@ class MCTSAgent:
 
         root_moves = self._tree_moves(state, legal_moves)
         root_candidate_count = len(root_moves)
-        if self.uct_variant in ("puct", "gumbel"):
-            decision = self._select_move_gumbel_or_puct(state, root_moves, iterations, rng)
+        if self.uct_variant in ("puct",):
+            decision = self._select_move_puct(state, root_moves, iterations, rng)
             decision.metrics.update(
                 tree_policy=self.tree_policy,
                 root_legal_count=len(legal_moves),

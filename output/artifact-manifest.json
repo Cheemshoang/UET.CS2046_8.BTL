@@ -12,58 +12,45 @@
   "files": [
     {
       "path": "paper/main.pdf",
-      "bytes": 300682,
-      "sha256": "753a9e3098594a0dd87e92c18bbe24a11cdd02cf34af917527d6c0bbeeeae308"
+      "bytes": 298441,
+      "sha256": "e446e927ac2db7f6ba46966fefb6327814806b858ddaf633517fa690f5a1b3fc"
     },
     {
       "path": "paper/supplement.pdf",
-      "bytes": 416999,
-      "sha256": "f27040e51e64b0212346dcd6cd842c5d46bf995bed9255f433a7f2c7d291d55a"
+      "bytes": 381084,
+      "sha256": "91052b4cb3c6dd4bae50dfd376b44638fed9effb1178b61aded9080cafc2b781"
     },
     {
       "path": "paper/slides/talk.pdf",
-      "bytes": 110059,
-      "sha256": "4ced3bb7078a722f43d33be4403d032686431924e59f2568eb3651072c71d8a2"
+      "bytes": 128401,
+      "sha256": "62201781394853dcde3eddcccd52eab082520a72d3a11e4c873498a9a074ce8d"
     },
     {
       "path": "paper/slides/notes.pdf",
-      "bytes": 118842,
-      "sha256": "ed0eb74477319dc05084f1af95ecc18da345901c4b2390875333f2a1f19bfae1"
+      "bytes": 75766,
+      "sha256": "7030af0c7751c2f06251e83b2c84f29995f7238776ede216582818ec0cd12d11"
     },
     {
       "path": "output/paper-data.zip",
-      "bytes": 23064305,
-      "sha256": "e31a22b39c580b1863764707ff6ad83fc1e12e92c5f01c6d4d39d934cccfaba7"
+      "bytes": 23087138,
+      "sha256": "8a460af3eb026830ed4f21b33fd3c8c4f3493482dfa3e866a8c4bb6043af01e9"
     },
     {
       "path": "output/paper-source.zip",
-      "bytes": 201536,
-      "sha256": "d5cc439eca7421f38ea77762d3f7ad67d0d1bce289d6b3fdf8a04fe83f57cad7"
+      "bytes": 185175,
+      "sha256": "3e7d3109eb334a81c51d9f8bba3630a49995d58f45085805d523256af4b7f5b4"
     },
     {
       "path": "output/slides-source.zip",
-      "bytes": 36914,
-      "sha256": "d62bdb29e0737764464c9f719bccba511fb71ef95b420619a96c239a98d31a89"
+      "bytes": 36751,
+      "sha256": "29500d5af48378f594a006658b1bc1546216e4d95b62ccc3350844c46a84eba9"
+    },
+    {
+      "path": "paper/slide.pdf",
+      "bytes": 128397,
+      "sha256": "9c1c691b0094425a228b671a88a564a5e79147c6ebc9cb884247c4be91b8e42a"
     }
   ],
-  "neural_study": {
-    "report_commit": "7943ef2ce8b189ecb8b2f13aa774b101a5d56e60",
-    "reported_games": 2070,
-    "raw_games_available": false,
-    "comparison": "final snapshot row per game",
-    "sources": [
-      {
-        "path": "docs/milestones_summary.csv",
-        "bytes": 2546,
-        "sha256": "9c1b7d860bdde11aa1600fc2607d28126a50d7d6668e2c4f5a1a7e8ad93cce11"
-      },
-      {
-        "path": "docs/ieee-paper-results.md",
-        "bytes": 13881,
-        "sha256": "4c2318324ed266ec806e2af6262741d9d086a0045ae003365261e77bdec020f1"
-      }
-    ]
-  },
   "heuristic_study": {
     "games": 2400,
     "cohorts": 48,
@@ -80,5 +67,14 @@
     "full_replays": true,
     "reference": "paper/data/xiangqi_neural_study.json",
     "validation": "paper/data/xiangqi_neural_validation.json"
+  },
+  "current_runtime": {
+    "search_methods": [
+      "Alpha-beta",
+      "Classical MCTS",
+      "Heuristic-prior PUCT",
+      "PVS + NNUE"
+    ],
+    "validation": "paper/data/removal_validation.json"
   }
 }
