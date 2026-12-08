@@ -38,6 +38,10 @@ def get_cpp_lib():
         lib.cpp_eval_nnue.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int8), ctypes.c_int]
         lib.cpp_eval_nnue.restype = ctypes.c_float
 
+        if hasattr(lib, "cpp_eval_nnue_raw"):
+            lib.cpp_eval_nnue_raw.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int8), ctypes.c_int]
+            lib.cpp_eval_nnue_raw.restype = ctypes.c_float
+
         if hasattr(lib, "cpp_compute_zobrist"):
             lib.cpp_compute_zobrist.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int8), ctypes.c_int]
             lib.cpp_compute_zobrist.restype = ctypes.c_uint64
@@ -111,6 +115,23 @@ def cpp_eval_nnue_state(game_name: str, state, weights_path: str | Path | None =
     return float(lib.cpp_eval_nnue(gid, b_arr, int(state.to_move)))
 
 
+def cpp_eval_nnue_raw_state(game_name: str, state, weights_path: str | Path | None = None) -> float | None:
+    lib = get_cpp_lib()
+    if lib is None or game_name not in GAME_IDS or not hasattr(lib, "cpp_eval_nnue_raw"):
+        return None
+    gid = GAME_IDS[game_name]
+    w_path = Path(weights_path) if weights_path is not None else default_nnue_path(game_name)
+    if not w_path.is_file():
+        from src.neural.nnue import get_nnue
+        ev = get_nnue(game_name)
+        ev.save(w_path)
+    if not lib.cpp_load_nnue(gid, str(w_path).encode("utf-8")):
+        return None
+    b_len = len(state.board)
+    b_arr = (ctypes.c_int8 * b_len)(*state.board)
+    return float(lib.cpp_eval_nnue_raw(gid, b_arr, int(state.to_move)))
+
+
 def cpp_compute_zobrist(game_name: str, state) -> int | None:
     lib = get_cpp_lib()
     if lib is None or game_name not in GAME_IDS or not hasattr(lib, "cpp_compute_zobrist"):
@@ -142,8 +163,8 @@ def cpp_search_move(
         return None
 
     gid = GAME_IDS[game.name]
-    eval_flag = 1 if eval_mode == "nnue" else 0
-    if eval_flag == 1:
+    eval_flag = 2 if eval_mode == "pure_nnue" else (1 if eval_mode == "nnue" else 0)
+    if eval_flag in (1, 2):
         w_path = Path(nnue_weights) if nnue_weights is not None else default_nnue_path(game.name)
         if not w_path.is_file():
             from src.neural.nnue import get_nnue
@@ -242,3 +263,28 @@ def cpp_search_move(
         "candidate_limit": None if is_small else max_candidates,
         "candidates": [{"move": mv, "score": sc} for sc, mv in scored],
     })
+
+
+def make_pure_nnue_pvs_agent(
+    game,
+    max_candidates: int = 16,
+    quiescence: bool = True,
+    nnue_weights=None,
+    radius: int = 2,
+):
+    """Construct a C++17 PVS + Pure NNUE (`0%` heuristic leaf eval) MinimaxAgent without altering minimax.py."""
+    from src.strategies.minimax import MinimaxAgent
+
+    bot = MinimaxAgent(
+        game,
+        max_candidates=max_candidates,
+        radius=radius,
+        alpha_beta=True,
+        pvs=True,
+        quiescence=quiescence,
+        eval_mode="nnue",
+        nnue_weights=nnue_weights,
+        use_cpp=True,
+    )
+    bot.eval_mode = "pure_nnue"
+    return bot

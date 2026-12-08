@@ -106,7 +106,14 @@ struct GomokuWindow {
     int group_offset;
 };
 
+struct CellWinRef {
+    int win_id;
+    int pos;
+};
+
 std::vector<GomokuWindow> g_gomoku_windows;
+std::vector<CellWinRef> g_gomoku_cell_windows[225];
+constexpr int NNUE_POW3[5] = {1, 3, 9, 27, 81};
 
 void init_gomoku_windows() {
     if (!g_gomoku_windows.empty()) return;
@@ -124,10 +131,48 @@ void init_gomoku_windows() {
                 bool border = !(br >= 0 && br < 15 && bc >= 0 && bc < 15) ||
                               !(ar >= 0 && ar < 15 && ac >= 0 && ac < 15);
                 w.group_offset = (is_diag * 2 + (border ? 1 : 0)) * 243;
+                int wid = static_cast<int>(g_gomoku_windows.size());
                 g_gomoku_windows.push_back(w);
+                for (int k = 0; k < 5; ++k) {
+                    g_gomoku_cell_windows[w.cells[k]].push_back({wid, k});
+                }
             }
         }
     }
+}
+
+inline int xq_find_kb_board(const int8_t* board, int persp) {
+    if (persp == 1) {
+        const int rs[3] = {9, 8, 7};
+        const int cs[3] = {4, 3, 5};
+        for (int r : rs)
+            for (int c : cs)
+                if (board[r * 9 + c] == 1) return (r - 7) * 3 + (c - 3);
+        for (int i = 0; i < 90; ++i)
+            if (board[i] == 1) return i % 9;
+    } else {
+        const int rs[3] = {0, 1, 2};
+        const int cs[3] = {4, 3, 5};
+        for (int r : rs)
+            for (int c : cs)
+                if (board[r * 9 + c] == -1) return ((9 - r) - 7) * 3 + ((8 - c) - 3);
+        for (int i = 0; i < 90; ++i)
+            if (board[i] == -1) return (89 - i) % 9;
+    }
+    return 4;
+}
+
+inline int xq_halfka_feat(int kb, int piece, int sq, int persp) {
+    int kind = std::abs(piece) - 1;
+    int rel = (persp == 1) ? sq : (89 - sq);
+    int slot = (piece * persp > 0 ? 0 : 7) + kind;
+    return (kb * 14 + slot) * 90 + rel;
+}
+
+inline int nnue_phase_bucket_from_count(int game_id, int count) {
+    if (game_id == GAME_TTT) return 0;
+    if (game_id == GAME_GOMOKU) return count < 16 ? 0 : (count < 48 ? 1 : 2);
+    return count > 22 ? 0 : (count > 12 ? 1 : 2);
 }
 
 inline float screlu(float x) {
@@ -188,98 +233,10 @@ bool load_nnue_internal(int game_id, const char* path) {
     return true;
 }
 
-float eval_nnue_board(int game_id, const int8_t* board, int to_move) {
+float eval_nnue_head_raw(int game_id, const float* acc_us, const float* acc_them, int bucket) {
     const NNUEModel& m = g_nnue[game_id];
-    if (!m.loaded) return 0.0f;
-
     const int h1 = m.h1;
-    float acc_us[256];
-    float acc_them[256];
-    std::memcpy(acc_us, m.b1.data(), h1 * sizeof(float));
-    std::memcpy(acc_them, m.b1.data(), h1 * sizeof(float));
-
-    auto add_feat = [&](float* acc, int f) {
-        const float* row = &m.w1[static_cast<size_t>(f) * h1];
-        for (int k = 0; k < h1; ++k) acc[k] += row[k];
-    };
-
-    int bucket = 0;
-    if (game_id == GAME_TTT) {
-        for (int i = 0; i < 9; ++i) {
-            int s = board[i];
-            if (s != 0) {
-                add_feat(acc_us, (s == to_move ? 0 : 1) * 9 + i);
-                add_feat(acc_them, (s == -to_move ? 0 : 1) * 9 + i);
-            }
-        }
-    } else if (game_id == GAME_GOMOKU) {
-        init_gomoku_windows();
-        int stones = 0;
-        for (int i = 0; i < 225; ++i) {
-            int s = board[i];
-            if (s != 0) {
-                ++stones;
-                add_feat(acc_us, (s == to_move ? 0 : 1) * 225 + i);
-                add_feat(acc_them, (s == -to_move ? 0 : 1) * 225 + i);
-            }
-        }
-        if (stones > 0) {
-            for (const auto& w : g_gomoku_windows) {
-                int s0 = board[w.cells[0]], s1 = board[w.cells[1]], s2 = board[w.cells[2]],
-                    s3 = board[w.cells[3]], s4 = board[w.cells[4]];
-                if (!(s0 | s1 | s2 | s3 | s4)) continue;
-                auto enc = [](int s, int p) { return s == 0 ? 0 : (s == p ? 1 : 2); };
-                int code_u = enc(s0, to_move) + 3 * enc(s1, to_move) + 9 * enc(s2, to_move) +
-                             27 * enc(s3, to_move) + 81 * enc(s4, to_move);
-                int code_t = enc(s0, -to_move) + 3 * enc(s1, -to_move) + 9 * enc(s2, -to_move) +
-                             27 * enc(s3, -to_move) + 81 * enc(s4, -to_move);
-                add_feat(acc_us, 450 + w.group_offset + code_u);
-                add_feat(acc_them, 450 + w.group_offset + code_t);
-            }
-        }
-        bucket = stones < 16 ? 0 : (stones < 48 ? 1 : 2);
-    } else {
-        auto find_kb = [&](int persp) {
-            if (persp == 1) {
-                const int rs[3] = {9, 8, 7};
-                const int cs[3] = {4, 3, 5};
-                for (int r : rs)
-                    for (int c : cs)
-                        if (board[r * 9 + c] == 1) return (r - 7) * 3 + (c - 3);
-                for (int i = 0; i < 90; ++i)
-                    if (board[i] == 1) return i % 9;
-            } else {
-                const int rs[3] = {0, 1, 2};
-                const int cs[3] = {4, 3, 5};
-                for (int r : rs)
-                    for (int c : cs)
-                        if (board[r * 9 + c] == -1) return ((9 - r) - 7) * 3 + ((8 - c) - 3);
-                for (int i = 0; i < 90; ++i)
-                    if (board[i] == -1) return (89 - i) % 9;
-            }
-            return 4;
-        };
-        int kb_us = find_kb(to_move);
-        int kb_them = find_kb(-to_move);
-        int non_empty = 0;
-        for (int i = 0; i < 90; ++i) {
-            int p = board[i];
-            if (p != 0) {
-                ++non_empty;
-                int kind = std::abs(p) - 1;
-                int rel_u = to_move == 1 ? i : (89 - i);
-                int slot_u = (p * to_move > 0 ? 0 : 7) + kind;
-                add_feat(acc_us, (kb_us * 14 + slot_u) * 90 + rel_u);
-
-                int rel_t = (-to_move) == 1 ? i : (89 - i);
-                int slot_t = (p * (-to_move) > 0 ? 0 : 7) + kind;
-                add_feat(acc_them, (kb_them * 14 + slot_t) * 90 + rel_t);
-            }
-        }
-        bucket = non_empty > 22 ? 0 : (non_empty > 12 ? 1 : 2);
-    }
-
-    int in_dim = 2 * h1;
+    const int in_dim = 2 * h1;
     float z0[512];
     for (int k = 0; k < h1; ++k) z0[k] = screlu(acc_us[k]);
     for (int k = 0; k < h1; ++k) z0[h1 + k] = screlu(acc_them[k]);
@@ -300,7 +257,76 @@ float eval_nnue_board(int game_id, const int8_t* board, int to_move) {
     }
     float out = hd.b4;
     for (int i = 0; i < 32; ++i) out += hd.w4[i] * l2[i];
-    return std::tanh(out);
+    return out;
+}
+
+float eval_nnue_board_raw(int game_id, const int8_t* board, int to_move) {
+    const NNUEModel& m = g_nnue[game_id];
+    if (!m.loaded) return 0.0f;
+
+    const int h1 = m.h1;
+    float acc_us[256];
+    float acc_them[256];
+    std::memcpy(acc_us, m.b1.data(), h1 * sizeof(float));
+    std::memcpy(acc_them, m.b1.data(), h1 * sizeof(float));
+
+    auto add_feat = [&](float* acc, int f) {
+        const float* row = &m.w1[static_cast<size_t>(f) * h1];
+        for (int k = 0; k < h1; ++k) acc[k] += row[k];
+    };
+
+    int count = 0;
+    if (game_id == GAME_TTT) {
+        for (int i = 0; i < 9; ++i) {
+            int s = board[i];
+            if (s != 0) {
+                ++count;
+                add_feat(acc_us, (s == to_move ? 0 : 1) * 9 + i);
+                add_feat(acc_them, (s == -to_move ? 0 : 1) * 9 + i);
+            }
+        }
+    } else if (game_id == GAME_GOMOKU) {
+        init_gomoku_windows();
+        for (int i = 0; i < 225; ++i) {
+            int s = board[i];
+            if (s != 0) {
+                ++count;
+                add_feat(acc_us, (s == to_move ? 0 : 1) * 225 + i);
+                add_feat(acc_them, (s == -to_move ? 0 : 1) * 225 + i);
+            }
+        }
+        if (count > 0) {
+            for (const auto& w : g_gomoku_windows) {
+                int s0 = board[w.cells[0]], s1 = board[w.cells[1]], s2 = board[w.cells[2]],
+                    s3 = board[w.cells[3]], s4 = board[w.cells[4]];
+                if (!(s0 | s1 | s2 | s3 | s4)) continue;
+                auto enc = [](int s, int p) { return s == 0 ? 0 : (s == p ? 1 : 2); };
+                int code_u = enc(s0, to_move) + 3 * enc(s1, to_move) + 9 * enc(s2, to_move) +
+                             27 * enc(s3, to_move) + 81 * enc(s4, to_move);
+                int code_t = enc(s0, -to_move) + 3 * enc(s1, -to_move) + 9 * enc(s2, -to_move) +
+                             27 * enc(s3, -to_move) + 81 * enc(s4, -to_move);
+                add_feat(acc_us, 450 + w.group_offset + code_u);
+                add_feat(acc_them, 450 + w.group_offset + code_t);
+            }
+        }
+    } else {
+        int kb_us = xq_find_kb_board(board, to_move);
+        int kb_them = xq_find_kb_board(board, -to_move);
+        for (int i = 0; i < 90; ++i) {
+            int p = board[i];
+            if (p != 0) {
+                ++count;
+                add_feat(acc_us, xq_halfka_feat(kb_us, p, i, to_move));
+                add_feat(acc_them, xq_halfka_feat(kb_them, p, i, -to_move));
+            }
+        }
+    }
+    int bucket = nnue_phase_bucket_from_count(game_id, count);
+    return eval_nnue_head_raw(game_id, acc_us, acc_them, bucket);
+}
+
+float eval_nnue_board(int game_id, const int8_t* board, int to_move) {
+    return std::tanh(eval_nnue_board_raw(game_id, board, to_move));
 }
 
 // ---------------- ConnectN Rules & Tactical Heuristics ----------------
@@ -475,6 +501,54 @@ int cn_count_winning_cells(int8_t* board, int size, int connect, int player, int
     return count;
 }
 
+inline bool cn_has_near_player_stone(const int8_t* board, int r, int c, int player) {
+    for (int d = 0; d < 4; ++d) {
+        int dr = DIRS4[d][0], dc = DIRS4[d][1];
+        for (int s : {-2, -1, 1, 2}) {
+            int nr = r + dr * s, nc = c + dc * s;
+            if (nr >= 0 && nr < 15 && nc >= 0 && nc < 15 && board[nr * 15 + nc] == player) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Fast exact count of newly created winning cells after placing `player` at (r, c)
+// when `player` currently has 0 winning cells on the board.
+int cn_count_local_winning_cells_after(int8_t* board, int r, int c, int player) {
+    int count = 0;
+    board[r * 15 + c] = static_cast<int8_t>(player);
+    for (int d = 0; d < 4 && count < 2; ++d) {
+        int dr = DIRS4[d][0], dc = DIRS4[d][1];
+        for (int step = -4; step <= 4; ++step) {
+            if (step == 0) continue;
+            int nr = r + dr * step, nc = c + dc * step;
+            if (nr < 0 || nr >= 15 || nc < 0 || nc >= 15) continue;
+            int nidx = nr * 15 + nc;
+            if (board[nidx] != 0) continue;
+            board[nidx] = static_cast<int8_t>(player);
+            bool w = cn_check_win_at(board, 15, 5, nr, nc);
+            board[nidx] = 0;
+            if (w && ++count >= 2) break;
+        }
+    }
+    board[r * 15 + c] = 0;
+    return count;
+}
+
+bool cn_has_live_four_creation(int8_t* board, int player) {
+    for (int i = 0; i < 225; ++i) {
+        if (board[i] != 0) continue;
+        int r = i / 15, c = i % 15;
+        if (!cn_has_near_player_stone(board, r, c, player)) continue;
+        if (cn_point_score(board, 15, 5, r, c, player) >= CN_GAPPED_FOUR) {
+            if (cn_count_local_winning_cells_after(board, r, c, player) >= 2) return true;
+        }
+    }
+    return false;
+}
+
 void cn_generate_candidates(int8_t* board, int size, int connect, int to_move, int limit, int radius, std::vector<Move>& out) {
     out.clear();
     if (size == 3) {
@@ -545,12 +619,12 @@ void cn_generate_candidates(int8_t* board, int size, int connect, int to_move, i
         }
         if (attacking >= 2) forks.push_back(cd.m);
         if (defending >= 2) defenses.push_back(cd.m);
-        ranked.push_back({attacking > 0 ? 1 : 0, 11 * cd.atk + 10 * cd.dfn, cd.m});
+        int threat_bonus = (attacking == 1 ? 45000 : 0) + (defending == 1 ? 55000 : 0);
+        ranked.push_back({0, 11 * cd.atk + 10 * cd.dfn + threat_bonus, cd.m});
     }
     if (!forks.empty()) { out = std::move(forks); return; }
 
     std::sort(ranked.begin(), ranked.end(), [](const Rk& x, const Rk& y) {
-        if (x.has_threat != y.has_threat) return x.has_threat > y.has_threat;
         if (x.prio != y.prio) return x.prio > y.prio;
         return x.m < y.m;
     });
@@ -1027,7 +1101,7 @@ struct SearchCtx {
     bool alpha_beta;
     bool pvs;
     bool quiescence;
-    int eval_mode; // 0 = heuristic, 1 = nnue
+    int eval_mode; // 0 = heuristic, 1 = nnue (legacy hybrid), 2 = pure_nnue (0% heuristic)
     bool can_abort = false;
     std::chrono::steady_clock::time_point deadline;
 
@@ -1039,12 +1113,116 @@ struct SearchCtx {
     uint64_t zobrist = 0;
     std::vector<uint64_t> history;
 
+    struct AccEntry {
+        float p1[256];
+        float m1[256];
+        int count = 0;
+        int kb_p1 = 4;
+        int kb_m1 = 4;
+    };
+    std::vector<AccEntry> acc_stack;
+    int acc_sp = 0;
+    bool use_inc_acc = false;
+
     std::vector<TTEntry> tt;
     Move killers[128][2]{};
     int64_t nodes = 0;
     int64_t cutoffs = 0;
 
     SearchCtx() : tt(TT_SIZE) {}
+
+    inline void acc_add_feat(float* acc, int f) const {
+        const NNUEModel& m = g_nnue[game_id];
+        const int h1 = m.h1;
+        const float* row = &m.w1[static_cast<size_t>(f) * h1];
+        for (int k = 0; k < h1; ++k) acc[k] += row[k];
+    }
+
+    inline void acc_sub_feat(float* acc, int f) const {
+        const NNUEModel& m = g_nnue[game_id];
+        const int h1 = m.h1;
+        const float* row = &m.w1[static_cast<size_t>(f) * h1];
+        for (int k = 0; k < h1; ++k) acc[k] -= row[k];
+    }
+
+    void refresh_xq_persp(float* acc, int kb, int persp) const {
+        const NNUEModel& m = g_nnue[game_id];
+        std::memcpy(acc, m.b1.data(), m.h1 * sizeof(float));
+        for (int i = 0; i < 90; ++i) {
+            int p = board[i];
+            if (p != 0) acc_add_feat(acc, xq_halfka_feat(kb, p, i, persp));
+        }
+    }
+
+    void init_root_accumulator() {
+        use_inc_acc = false;
+        acc_sp = 0;
+        if ((eval_mode != 1 && eval_mode != 2) || !g_nnue[game_id].loaded) return;
+        const NNUEModel& m = g_nnue[game_id];
+        acc_stack.resize(256);
+        AccEntry& root = acc_stack[0];
+        std::memcpy(root.p1, m.b1.data(), m.h1 * sizeof(float));
+        std::memcpy(root.m1, m.b1.data(), m.h1 * sizeof(float));
+        root.count = 0;
+        root.kb_p1 = 4;
+        root.kb_m1 = 4;
+
+        if (game_id == GAME_TTT) {
+            for (int i = 0; i < 9; ++i) {
+                int s = board[i];
+                if (s != 0) {
+                    ++root.count;
+                    acc_add_feat(root.p1, (s == 1 ? 0 : 1) * 9 + i);
+                    acc_add_feat(root.m1, (s == -1 ? 0 : 1) * 9 + i);
+                }
+            }
+        } else if (game_id == GAME_GOMOKU) {
+            init_gomoku_windows();
+            for (int i = 0; i < 225; ++i) {
+                int s = board[i];
+                if (s != 0) {
+                    ++root.count;
+                    acc_add_feat(root.p1, (s == 1 ? 0 : 1) * 225 + i);
+                    acc_add_feat(root.m1, (s == -1 ? 0 : 1) * 225 + i);
+                }
+            }
+            if (root.count > 0) {
+                for (const auto& w : g_gomoku_windows) {
+                    int s0 = board[w.cells[0]], s1 = board[w.cells[1]], s2 = board[w.cells[2]],
+                        s3 = board[w.cells[3]], s4 = board[w.cells[4]];
+                    if (!(s0 | s1 | s2 | s3 | s4)) continue;
+                    auto enc = [](int s, int p) { return s == 0 ? 0 : (s == p ? 1 : 2); };
+                    int code_p1 = enc(s0, 1) + 3 * enc(s1, 1) + 9 * enc(s2, 1) + 27 * enc(s3, 1) + 81 * enc(s4, 1);
+                    int code_m1 = enc(s0, -1) + 3 * enc(s1, -1) + 9 * enc(s2, -1) + 27 * enc(s3, -1) + 81 * enc(s4, -1);
+                    acc_add_feat(root.p1, 450 + w.group_offset + code_p1);
+                    acc_add_feat(root.m1, 450 + w.group_offset + code_m1);
+                }
+            }
+        } else {
+            root.kb_p1 = xq_find_kb_board(board, 1);
+            root.kb_m1 = xq_find_kb_board(board, -1);
+            for (int i = 0; i < 90; ++i) {
+                int p = board[i];
+                if (p != 0) {
+                    ++root.count;
+                    acc_add_feat(root.p1, xq_halfka_feat(root.kb_p1, p, i, 1));
+                    acc_add_feat(root.m1, xq_halfka_feat(root.kb_m1, p, i, -1));
+                }
+            }
+        }
+        use_inc_acc = true;
+    }
+
+    float eval_current_nnue_raw(int to_move) const {
+        if (use_inc_acc && acc_sp < static_cast<int>(acc_stack.size())) {
+            const AccEntry& e = acc_stack[acc_sp];
+            const float* acc_us = (to_move == 1) ? e.p1 : e.m1;
+            const float* acc_them = (to_move == 1) ? e.m1 : e.p1;
+            int bucket = nnue_phase_bucket_from_count(game_id, e.count);
+            return eval_nnue_head_raw(game_id, acc_us, acc_them, bucket);
+        }
+        return eval_nnue_board_raw(game_id, board, to_move);
+    }
 
     inline void check_time() {
         if (can_abort && (nodes & 511) == 0) {
@@ -1075,16 +1253,28 @@ struct SearchCtx {
         return 99;
     }
 
-    int64_t leaf_eval(int to_move) {
-        if (game_id == GAME_GOMOKU) {
+    int64_t leaf_eval(int to_move, bool skip_gomoku_tactics = false) {
+        if (game_id == GAME_GOMOKU && !skip_gomoku_tactics) {
             if (cn_count_winning_cells(board, 15, 5, to_move) >= 1) return WIN_SCORE - 1;
-            if (cn_count_winning_cells(board, 15, 5, -to_move) >= 2) return -WIN_SCORE + 2;
+            int e_wins = cn_count_winning_cells(board, 15, 5, -to_move);
+            if (e_wins >= 2) return -WIN_SCORE + 2;
+            if (e_wins == 0 && cn_has_live_four_creation(board, to_move)) return WIN_SCORE - 3;
+        }
+        if (eval_mode == 2) {
+            if (!g_nnue[game_id].loaded) return 0;
+            float raw_logit = eval_current_nnue_raw(to_move);
+            float pure_scale = (game_id == GAME_XIANGQI) ? 400.0f : (game_id == GAME_GOMOKU ? 3500.0f : 300.0f);
+            int64_t sc = static_cast<int64_t>(std::llround(raw_logit * pure_scale));
+            constexpr int64_t MAX_NNUE_SC = WIN_SCORE / 4;
+            if (sc > MAX_NNUE_SC) sc = MAX_NNUE_SC;
+            else if (sc < -MAX_NNUE_SC) sc = -MAX_NNUE_SC;
+            return sc;
         }
         int64_t h_val = (game_id == GAME_XIANGQI)
                             ? xq_evaluate(board, to_move)
                             : cn_evaluate(board, size, connect, to_move);
         if (eval_mode == 1 && g_nnue[game_id].loaded) {
-            float nv = eval_nnue_board(game_id, board, to_move);
+            float nv = std::tanh(eval_current_nnue_raw(to_move));
             float n_scale = (game_id == GAME_XIANGQI) ? 75.0f : (game_id == GAME_GOMOKU ? 3500.0f : 300.0f);
             return h_val + static_cast<int64_t>(std::llround(nv * n_scale));
         }
@@ -1097,12 +1287,50 @@ struct SearchCtx {
         int prev_clock;
         uint64_t prev_zob;
         int8_t captured;
+        bool pushed_acc;
     };
 
     Undo do_move(const Move& m, int to_move) {
-        Undo u{last_move, has_last, halfmove_clock, zobrist, 0};
+        Undo u{last_move, has_last, halfmove_clock, zobrist, 0, false};
         if (game_id != GAME_XIANGQI) {
             int idx = m.a * size + m.b;
+            if (use_inc_acc && acc_sp + 1 < static_cast<int>(acc_stack.size())) {
+                const int h1 = g_nnue[game_id].h1;
+                AccEntry& cur = acc_stack[acc_sp];
+                AccEntry& nxt = acc_stack[acc_sp + 1];
+                std::memcpy(nxt.p1, cur.p1, h1 * sizeof(float));
+                std::memcpy(nxt.m1, cur.m1, h1 * sizeof(float));
+                nxt.count = cur.count + 1;
+                nxt.kb_p1 = cur.kb_p1;
+                nxt.kb_m1 = cur.kb_m1;
+                if (game_id == GAME_TTT) {
+                    acc_add_feat(nxt.p1, (to_move == 1 ? 0 : 1) * 9 + idx);
+                    acc_add_feat(nxt.m1, (to_move == -1 ? 0 : 1) * 9 + idx);
+                } else {
+                    acc_add_feat(nxt.p1, (to_move == 1 ? 0 : 1) * 225 + idx);
+                    acc_add_feat(nxt.m1, (to_move == -1 ? 0 : 1) * 225 + idx);
+                    auto enc = [](int s, int p) { return s == 0 ? 0 : (s == p ? 1 : 2); };
+                    int add_p1 = (to_move == 1) ? 1 : 2;
+                    int add_m1 = (to_move == -1) ? 1 : 2;
+                    for (const auto& ref : g_gomoku_cell_windows[idx]) {
+                        const auto& w = g_gomoku_windows[ref.win_id];
+                        int s0 = board[w.cells[0]], s1 = board[w.cells[1]], s2 = board[w.cells[2]],
+                            s3 = board[w.cells[3]], s4 = board[w.cells[4]];
+                        int old_p1 = enc(s0, 1) + 3 * enc(s1, 1) + 9 * enc(s2, 1) + 27 * enc(s3, 1) + 81 * enc(s4, 1);
+                        int old_m1 = enc(s0, -1) + 3 * enc(s1, -1) + 9 * enc(s2, -1) + 27 * enc(s3, -1) + 81 * enc(s4, -1);
+                        if (old_p1 != 0) {
+                            acc_sub_feat(nxt.p1, 450 + w.group_offset + old_p1);
+                            acc_sub_feat(nxt.m1, 450 + w.group_offset + old_m1);
+                        }
+                        int new_p1 = old_p1 + add_p1 * NNUE_POW3[ref.pos];
+                        int new_m1 = old_m1 + add_m1 * NNUE_POW3[ref.pos];
+                        acc_add_feat(nxt.p1, 450 + w.group_offset + new_p1);
+                        acc_add_feat(nxt.m1, 450 + w.group_offset + new_m1);
+                    }
+                }
+                ++acc_sp;
+                u.pushed_acc = true;
+            }
             board[idx] = static_cast<int8_t>(to_move);
             --empty_count;
             zobrist ^= ZOB.cn_piece[to_move == 1 ? 0 : 1][idx] ^ ZOB.cn_turn;
@@ -1111,6 +1339,36 @@ struct SearchCtx {
             int8_t pc = board[fi];
             u.captured = board[ti];
             board[fi] = 0; board[ti] = pc;
+            if (use_inc_acc && acc_sp + 1 < static_cast<int>(acc_stack.size())) {
+                const int h1 = g_nnue[game_id].h1;
+                AccEntry& cur = acc_stack[acc_sp];
+                AccEntry& nxt = acc_stack[acc_sp + 1];
+                nxt.count = cur.count - (u.captured != 0 ? 1 : 0);
+                nxt.kb_p1 = cur.kb_p1;
+                nxt.kb_m1 = cur.kb_m1;
+
+                if (pc == 1 || u.captured == 1) {
+                    nxt.kb_p1 = xq_find_kb_board(board, 1);
+                    refresh_xq_persp(nxt.p1, nxt.kb_p1, 1);
+                } else {
+                    std::memcpy(nxt.p1, cur.p1, h1 * sizeof(float));
+                    acc_sub_feat(nxt.p1, xq_halfka_feat(nxt.kb_p1, pc, fi, 1));
+                    acc_add_feat(nxt.p1, xq_halfka_feat(nxt.kb_p1, pc, ti, 1));
+                    if (u.captured != 0) acc_sub_feat(nxt.p1, xq_halfka_feat(nxt.kb_p1, u.captured, ti, 1));
+                }
+
+                if (pc == -1 || u.captured == -1) {
+                    nxt.kb_m1 = xq_find_kb_board(board, -1);
+                    refresh_xq_persp(nxt.m1, nxt.kb_m1, -1);
+                } else {
+                    std::memcpy(nxt.m1, cur.m1, h1 * sizeof(float));
+                    acc_sub_feat(nxt.m1, xq_halfka_feat(nxt.kb_m1, pc, fi, -1));
+                    acc_add_feat(nxt.m1, xq_halfka_feat(nxt.kb_m1, pc, ti, -1));
+                    if (u.captured != 0) acc_sub_feat(nxt.m1, xq_halfka_feat(nxt.kb_m1, u.captured, ti, -1));
+                }
+                ++acc_sp;
+                u.pushed_acc = true;
+            }
             zobrist ^= ZOB.xq_piece[pc + 7][fi] ^ ZOB.xq_piece[pc + 7][ti] ^ ZOB.xq_turn;
             if (u.captured != 0) zobrist ^= ZOB.xq_piece[u.captured + 7][ti];
             halfmove_clock = (u.captured != 0) ? 0 : (halfmove_clock + 1);
@@ -1131,6 +1389,7 @@ struct SearchCtx {
             board[ti] = u.captured;
             history.pop_back();
         }
+        if (u.pushed_acc && acc_sp > 0) --acc_sp;
         last_move = u.prev_last;
         has_last = u.prev_has_last;
         halfmove_clock = u.prev_clock;
@@ -1143,7 +1402,8 @@ struct SearchCtx {
         check_time();
         int out = outcome(to_move);
         if (out != 99) return out == 0 ? 0 : out * to_move * (WIN_SCORE - ply);
-        if (q_depth >= 4) return leaf_eval(to_move);
+        int max_qd = (game_id == GAME_GOMOKU) ? 8 : 4;
+        if (q_depth >= max_qd) return leaf_eval(to_move);
 
         if (game_id == GAME_XIANGQI) {
             if (xq_is_in_check(board, to_move)) {
@@ -1214,6 +1474,41 @@ struct SearchCtx {
                 undo_move(fm, to_move, u);
                 return val;
             }
+            // e_cnt == 0: Exact 3-ply Mate Theorem (unblocked Live-Four / Double-Four creation wins in 3 plies)
+            // plus bounded offensive Continuous-Four (VCF) extension for q_depth <= 3.
+            struct VcfCand { int atk; Move m; };
+            std::vector<VcfCand> vcf_moves;
+            for (int i = 0; i < 225; ++i) {
+                if (board[i] != 0) continue;
+                int r = i / 15, c = i % 15;
+                if (!cn_has_near_player_stone(board, r, c, to_move)) continue;
+                int atk = cn_point_score(board, 15, 5, r, c, to_move);
+                if (atk >= CN_GAPPED_FOUR) {
+                    int wc = cn_count_local_winning_cells_after(board, r, c, to_move);
+                    if (wc >= 2) return WIN_SCORE - ply - 3;
+                    if (wc == 1 && q_depth <= 3) {
+                        vcf_moves.push_back({atk, Move{static_cast<int16_t>(r), static_cast<int16_t>(c), 0, 0}});
+                    }
+                }
+            }
+            int64_t best_q = leaf_eval(to_move, true);
+            if (best_q >= beta) { ++cutoffs; return best_q; }
+            if (best_q > alpha) alpha = best_q;
+            if (!vcf_moves.empty()) {
+                std::sort(vcf_moves.begin(), vcf_moves.end(), [](const VcfCand& x, const VcfCand& y) {
+                    return x.atk != y.atk ? x.atk > y.atk : x.m < y.m;
+                });
+                int lim = std::min(3, static_cast<int>(vcf_moves.size()));
+                for (int k = 0; k < lim; ++k) {
+                    Undo u = do_move(vcf_moves[k].m, to_move);
+                    int64_t val = -quiesce(-to_move, -beta, -alpha, q_depth + 1, ply + 1);
+                    undo_move(vcf_moves[k].m, to_move, u);
+                    if (val > best_q) best_q = val;
+                    if (val > alpha) alpha = val;
+                    if (alpha >= beta) { ++cutoffs; break; }
+                }
+            }
+            return best_q;
         }
         return leaf_eval(to_move);
     }
@@ -1341,6 +1636,10 @@ EXPORT_API float cpp_eval_nnue(int game_id, const int8_t* board, int to_move) {
     return eval_nnue_board(game_id, board, to_move);
 }
 
+EXPORT_API float cpp_eval_nnue_raw(int game_id, const int8_t* board, int to_move) {
+    return eval_nnue_board_raw(game_id, board, to_move);
+}
+
 EXPORT_API uint64_t cpp_compute_zobrist(int game_id, const int8_t* board_in, int to_move) {
     int board_len = (game_id == GAME_TTT) ? 9 : (game_id == GAME_GOMOKU ? 225 : 90);
     uint64_t z = 0;
@@ -1429,6 +1728,8 @@ EXPORT_API int cpp_pvs_search(
     } else if (game_id == GAME_XIANGQI) {
         ctx.history.push_back(ctx.zobrist);
     }
+
+    ctx.init_root_accumulator();
 
     auto now = std::chrono::steady_clock::now();
     auto budget_ms = static_cast<int64_t>(timeout_seconds * 850.0);

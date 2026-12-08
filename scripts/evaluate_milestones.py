@@ -336,7 +336,7 @@ def _build_anchors(game, fast_live: bool = False) -> dict[str, tuple[object, dic
     }
 
 
-def _build_sota_bots(game, milestone_dir: Path, fast_live: bool = False):
+def _build_sota_bots(game, milestone_dir: Path, fast_live: bool = False, pure_neural: bool = False):
     name = game.name
     r_pt, n_pt = milestone_weight_paths(milestone_dir, name)
     is_xq = name == "xiangqi"
@@ -356,24 +356,33 @@ def _build_sota_bots(game, milestone_dir: Path, fast_live: bool = False):
             weights_path=str(r_pt),
             gumbel_max_actions=16 if (is_xq and not fast_live) else 8,
             gumbel_scale=0.05 if name == "tic_tac_toe" else 0.08,
+            pure_neural=pure_neural,
         )
         if r_pt.is_file()
         else None
     )
-    pvs_bot = (
-        MinimaxAgent(
-            game,
-            max_candidates=cand,
-            alpha_beta=True,
-            pvs=True,
-            quiescence=True,
-            eval_mode="nnue",
-            nnue_weights=str(n_pt),
-            use_cpp=True,
-        )
-        if n_pt.is_file()
-        else None
-    )
+    if n_pt.is_file():
+        if pure_neural:
+            from src.neural.cpp_bridge import make_pure_nnue_pvs_agent
+            pvs_bot = make_pure_nnue_pvs_agent(
+                game,
+                max_candidates=cand,
+                quiescence=True,
+                nnue_weights=str(n_pt),
+            )
+        else:
+            pvs_bot = MinimaxAgent(
+                game,
+                max_candidates=cand,
+                alpha_beta=True,
+                pvs=True,
+                quiescence=True,
+                eval_mode="nnue",
+                nnue_weights=str(n_pt),
+                use_cpp=True,
+            )
+    else:
+        pvs_bot = None
     az_lim = {"iterations": az_iters, "timeout_seconds": 15.0}
     pvs_lim = {"depth": pvs_depth, "timeout_seconds": 15.0}
     return az_bot, az_lim, pvs_bot, pvs_lim
