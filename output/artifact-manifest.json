@@ -9,13 +9,13 @@
   "files": [
     {
       "path": "paper/main.pdf",
-      "bytes": 260638,
-      "sha256": "2806cf8ff0d18d2f4721cbac7ae71fda7b938822c0b8c1145a35fd86f17e418c"
+      "bytes": 279333,
+      "sha256": "d33929e808bfe99add2963b5943e91ebb0a665faf6c808a3b9be1c9478e992a8"
     },
     {
       "path": "paper/supplement.pdf",
-      "bytes": 328670,
-      "sha256": "bc03522a4f343b0ad674c2fccc809325fa92e5a89b17bd0f2a369b789054f311"
+      "bytes": 328659,
+      "sha256": "c41dd9d960ff5d95fa2ff8f472383c76a252b1b7f7782c63597882a2cbb8dc80"
     },
     {
       "path": "paper/slides/talk.pdf",
@@ -34,8 +34,8 @@
     },
     {
       "path": "output/paper-source.zip",
-      "bytes": 181093,
-      "sha256": "2a4e34e2b2f689f6c7262115ec773f57ad9ee943cf45d121d412f2b53bfa606d"
+      "bytes": 180634,
+      "sha256": "c14a1001d6258e8e1b166ca2292a8143b5431c41b4b63c8ad6a50d21ec891bbf"
     },
     {
       "path": "output/slides-source.zip",
