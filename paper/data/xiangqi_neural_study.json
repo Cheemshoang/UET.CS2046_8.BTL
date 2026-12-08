@@ -1,0 +1,327 @@
+{
+  "games": 100,
+  "source_commit": "a07ec830c60b0feb6a079427b06d7c067d8bf609",
+  "baseline_dataset": "h_xiangqi_ab",
+  "checkpoint": {
+    "dest": "nnue_xiangqi.nnue",
+    "src": "milestones/8.5h/nnue_xiangqi.nnue",
+    "game": "xiangqi",
+    "engine": "C++17 PVS + PureNNUE (0% heuristic)",
+    "milestone": "8.5h",
+    "selection_reason": "Peak Official Fairy-Stockfish UCI Elo (7h/8h/8.5h Champion Guard)",
+    "external_elo": "1781.8 +- 132.8 (38.0/54, 70.4%)",
+    "h2h_vs_heuristic": "5.0/12 (41.7%, -56.0 Elo)",
+    "bytes": 5918368,
+    "sha256": "2694e8c7e71bfde9692d5ae1aa6ad5af18c631f400a2e2d6599e21561ab370ff"
+  },
+  "native_pure_nnue_decisions": 3650,
+  "sha256": {
+    "src/neural/weights/pure_rl/nnue_xiangqi.nnue": "2694e8c7e71bfde9692d5ae1aa6ad5af18c631f400a2e2d6599e21561ab370ff",
+    "cpp/engine.cpp": "4c7a269c148b8e854be344b6b342fa5a6c92506db6fb22768ad4bc6c950952ae",
+    "src/neural/cpp_engine.dll": "6161391b76009f0287caea5d9199eaeceac04063cfddec88657774b29b5dfa4e",
+    "src/neural/cpp_bridge.py": "45ed61e4a2fea5960e0f8245c7298d86f9be8924bf89b5700fe6a6e6595cb0dc",
+    "src/strategies/minimax.py": "8372551478f43f011f7208cb51c4677092af795d396e8d3c45b3258838e76027",
+    "src/strategies/mcts.py": "6ef8bb78d4415a4c831b3de21fc45f2cfde4a8dbe90d3c1410edd0b4cfdf0b26",
+    "configs/paper/heuristic/h_neural_pairs_xiangqi.json": "8e845fb07e1071d00776408924bb989292c385c75d01bb49370cca3ca573f7aa"
+  },
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "xiangqi",
+          "max_halfmoves": 120
+        },
+        "players": [
+          {
+            "name": "Xiangqi Alpha-Beta",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 16
+            },
+            "budget": {
+              "depth": 3,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "Xiangqi PVS PureNNUE 8.5h",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "pvs": true,
+              "quiescence": true,
+              "use_tt": true,
+              "max_candidates": 16,
+              "radius": 1,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "games": 50,
+        "seed": 172042,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 76.26,
+      "players": [
+        {
+          "player": {
+            "name": "Xiangqi Alpha-Beta",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 16
+            },
+            "budget": {
+              "depth": 3,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 0,
+          "losses": 50,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            },
+            "second": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 1.0,
+          "score_rate": 0.0,
+          "moves": 1894,
+          "mean_think_ms": 1101.7095079197466,
+          "median_think_ms": 929.605,
+          "mean_nodes": 678.344772967265,
+          "mean_cutoffs": 169.33790918690602
+        },
+        {
+          "player": {
+            "name": "Xiangqi PVS PureNNUE 8.5h",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "pvs": true,
+              "quiescence": true,
+              "use_tt": true,
+              "max_candidates": 16,
+              "radius": 1,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 50,
+          "draws": 0,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            },
+            "second": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 1.0,
+          "loss_rate": 0.0,
+          "score_rate": 1.0,
+          "moves": 1919,
+          "mean_think_ms": 138.18193017196455,
+          "median_think_ms": 104.121,
+          "mean_nodes": 6338.3058884835855,
+          "mean_cutoffs": 4851.650859822825
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "xiangqi",
+          "max_halfmoves": 120
+        },
+        "players": [
+          {
+            "name": "Xiangqi MCTS Heuristic",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 8,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 64,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "Xiangqi PVS PureNNUE 8.5h",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "pvs": true,
+              "quiescence": true,
+              "use_tt": true,
+              "max_candidates": 16,
+              "radius": 1,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "games": 50,
+        "seed": 173042,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 68.74,
+      "players": [
+        {
+          "player": {
+            "name": "Xiangqi MCTS Heuristic",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 8,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 64,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 0,
+          "draws": 0,
+          "losses": 50,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 1706,
+          "root_revisit_decisions": 1706,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            },
+            "second": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 1.0,
+          "score_rate": 0.0,
+          "moves": 1706,
+          "mean_think_ms": 704.27603985932,
+          "median_think_ms": 750.175,
+          "mean_nodes": 62.78253223915592,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "Xiangqi PVS PureNNUE 8.5h",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "pvs": true,
+              "quiescence": true,
+              "use_tt": true,
+              "max_candidates": 16,
+              "radius": 1,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 50,
+          "draws": 0,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            },
+            "second": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 1.0,
+          "loss_rate": 0.0,
+          "score_rate": 1.0,
+          "moves": 1731,
+          "mean_think_ms": 139.54728422876948,
+          "median_think_ms": 134.142,
+          "mean_nodes": 7558.305025996534,
+          "mean_cutoffs": 5825.099364529174
+        }
+      ]
+    }
+  ]
+}

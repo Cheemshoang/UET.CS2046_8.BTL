@@ -50,3 +50,16 @@ Regenerate the new figures, tables, and results text with:
     python -m scripts.render_heuristic_results
 
 The Xiangqi reference configurations are h_xiangqi_ab.json and h_xiangqi_rollout.json in configs/paper/heuristic. They preserve the fixed opponents, seeds, search budgets, side schedules, and draw limits for subsequent NNUE comparisons. Search configurations and weight hashes accompany the results.
+
+## Pure-NNUE Xiangqi follow-up
+
+The separate `h_neural_pairs_xiangqi.json` protocol fixes the shipped Pure-RL 8.5-hour Xiangqi checkpoint at `src/neural/weights/pure_rl/nnue_xiangqi.nnue`, PVS depth 4, quiescence, and a nominal top-16 candidate cap. It schedules 50 games against depth-3 alpha-beta and 50 against heuristic-tree MCTS at 64 iterations and rollout cutoff 8, with 25 games per side in each pairing. These are configured-budget comparisons, not equal-time trials. Pure NNUE uses the raw network logit scaled by 400 without an additive handcrafted static score; search still uses ordering and candidate filtering.
+
+Run from the repository root, using the existing installed simulation dependencies and native C++ backend:
+
+    python -c "import json; from pathlib import Path; from scripts.run_heuristic_study import run_dataset; run_dataset('h_neural_pairs_xiangqi', json.loads(Path('configs/paper/heuristic/h_neural_pairs_xiangqi.json').read_text()))"
+    python -m scripts.render_xiangqi_neural_results
+
+The renderer requires complete replay-verified cohorts and checks every NNUE decision's native backend and evaluation mode. It writes `xiangqi_neural_results.tex`, the three-engine Xiangqi figure, the W/D/L and thinking-time table, and `data/xiangqi_neural_study.json` with the checkpoint hash and source provenance. The earlier alpha-beta--MCTS pairing is reused as an explicitly labeled reference; the Tic-tac-toe and Gomoku results retain their earlier hybrid NNUE checkpoints. To collect a new repeat rather than reuse an archive, run the CLI with the same config and a new output directory, then aggregate it under a new dataset name.
+
+The completed follow-up recorded 50 wins, no draws, and no losses against each opponent, with no technical failures. All 3,650 NNUE decisions used the native pure evaluator and completed depth 4. The main study now contains 2,500 games in 50 cohorts; including the separately retained 2,450-game classical baseline gives 4,950 archived main games. The four pilot games are excluded. Fresh PDF and follow-up validation are recorded in `data/xiangqi_neural_validation.json`; `data/validation.json` retains the historical classical-baseline checks.

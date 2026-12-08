@@ -176,6 +176,17 @@
     "raw_sha256": "24588913749fa12a181924b1804d25486892f2b04ea90bed8d27806c702b7366"
   },
   {
+    "dataset": "h_neural_pairs_xiangqi",
+    "summary": "paper/data/experiments/h_neural_pairs_xiangqi/summary.json",
+    "source_run": "runs/heuristic/h_neural_pairs_xiangqi/20261208-115152-8a071569",
+    "source_commit": "a07ec830c60b0feb6a079427b06d7c067d8bf609",
+    "games": 100,
+    "cohorts": 2,
+    "technical_games": 0,
+    "wall_seconds": 964.1131023999988,
+    "raw_sha256": "0545360bafc4a49f98fbcf2f10097ea07a65b92c3cc745dca72536f677eac811"
+  },
+  {
     "dataset": "h_rollout_gomoku",
     "summary": "paper/data/experiments/h_rollout_gomoku/summary.json",
     "source_run": "runs/heuristic/h_rollout_gomoku/20261208-044807-0b083ba1",

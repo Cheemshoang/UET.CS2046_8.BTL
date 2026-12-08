@@ -11,10 +11,33 @@ v_\theta(s)=\tanh f_\theta(a_{p(s)},a_{-p(s)}).
 The network uses both players' accumulators and a game-phase output head.
 Gomoku features describe five-cell patterns. Xiangqi features describe
 piece locations relative to the general's palace square.
-The leaf evaluator combines heuristic and network values,
+For the Tic-tac-toe and Gomoku round robins, the leaf evaluator combines
+heuristic and network values,
 \begin{equation}
 h_\theta(s)=h(s)+\operatorname{round}(k_gv_\theta(s)),
 \end{equation}
 with $k_g=300$, $3500$, and $75$ for Tic-tac-toe, Gomoku, and Xiangqi.
 A Xiangqi soldier is worth 100 heuristic units.
 Tactical terminal and immediate-threat checks take priority.
+
+The Xiangqi follow-up uses a separately trained Pure-RL checkpoint and
+the raw network output $\ell_\theta(s)=f_\theta(a_{p(s)},a_{-p(s)})$,
+\begin{equation}
+h_{\mathrm{pure}}(s)=\operatorname{round}(400\ell_\theta(s)).
+\end{equation}
+No handcrafted static value is added in this mode. Move ordering,
+candidate filtering, quiescence, and terminal rules remain part of search.
+For added features $F^+$ and removed features $F^-$, the C++ search updates
+\begin{equation}
+a_p(s')=a_p(s)+\sum_{j\in F^+}w_j-\sum_{j\in F^-}w_j.
+\end{equation}
+An accumulator stack restores the previous value on undo. A general move
+refreshes the affected HalfKA perspective. During training, the feature
+embedding is factorized as
+\begin{equation}
+w_{k,t,x}=u_{k,t,x}+v_{t,x}+r_t,
+\end{equation}
+where $k$, $t$, and $x$ denote the general bucket, piece type, and square.
+The terms are folded into one table for inference. Thus the new experiment
+changes both the trained evaluator and its evaluation mode; it is not a
+controlled ablation of incremental updates.

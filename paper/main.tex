@@ -31,7 +31,9 @@ then won 48/50 fresh evaluation games and 36/50 against PVS--NNUE at the stated 
 round robin examine the resulting search behavior.
 On Tic-tac-toe, exhaustive opponent-reply traversal found no losses
 for the selected fixed-seed policy.
-The study contains 2,400 side-balanced games and reports search budgets
+A Xiangqi follow-up with a Pure-RL NNUE checkpoint won 50/50 games
+against each classical opponent at the stated budgets.
+The study contains 2,500 side-balanced games and reports search budgets
 alongside playing strength.
 \end{abstract}
 
@@ -177,7 +179,8 @@ Tactical rules and heuristic priors supplement the network.
 
 \suppressfloats[t]
 \section{Experimental Protocol}\label{sec:setup}
-The heuristic-tree study uses 2,400 games in 48 configurations.
+The heuristic-tree study uses 2,400 games in 48 configurations, followed
+by 100 Xiangqi Pure-NNUE games in two additional configurations.
 Each configuration contains 50 games, with 25 per side and alternating
 player order. Seeds vary by match. The supplement retains the earlier
 all-action baselines and the separate neural checkpoint study.
@@ -258,6 +261,7 @@ These are corpus-specific measurements, not universal speedup bounds.
 \end{table}
 
 \input{heuristic_results}
+\input{xiangqi_neural_results}
 \section{Discussion and conclusion}
 Heuristic candidate filtering concentrated MCTS trials on plausible
 continuations and substantially improved Gomoku play against the tested
