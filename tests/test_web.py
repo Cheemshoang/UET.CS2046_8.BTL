@@ -1,4 +1,6 @@
 import json
+import hashlib
+from pathlib import Path
 import threading
 import unittest
 from urllib.error import HTTPError
@@ -162,3 +164,35 @@ class WebServerTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as ctx:
             self._request(f"/api/games/{gid}/act", {"turn_id": 0, "move": [0, 0]})
         self.assertEqual(ctx.exception.code, 409)
+
+    def test_pure_nnue_preset_uses_shipped_checkpoint_on_each_game(self):
+        weights = Path(__file__).resolve().parents[1] / "src/neural/weights/pure_rl"
+        manifest = json.loads((weights / "manifest.json").read_text())
+        hashes = {w["dest"]: w["sha256"] for w in manifest["weights"]}
+        status, catalog = self._request("/api/catalog")
+        self.assertIn("pvs_nnue", catalog["strategies"])
+        for game in ("tic_tac_toe", "gomoku", "xiangqi"):
+            with self.subTest(game=game):
+                status, session = self._request("/api/games", {
+                    "game": game, "mode": "eve",
+                    "bot": {"strategy": "pvs_nnue"},
+                    "bot2": {"strategy": "random"},
+                })
+                self.assertEqual(status, 201)
+                player = session["players"][0]
+                params = player["params"]
+                short = "ttt" if game == "tic_tac_toe" else game
+                expected = weights / f"nnue_{short}.nnue"
+                self.assertEqual(Path(params["nnue_weights"]), expected)
+                self.assertEqual(hashlib.sha256(expected.read_bytes()).hexdigest(), hashes[expected.name])
+                self.assertEqual(params["eval_mode"], "pure_nnue")
+                self.assertTrue(params["pvs"] and params["quiescence"] and params["use_cpp"])
+                self.assertEqual(player["budget"]["depth"], 9 if game == "tic_tac_toe" else 4)
+                if game == "xiangqi":
+                    self.assertEqual(params["max_candidates"], 16)
+                status, after = self._request(f"/api/games/{session['id']}/step", {})
+                self.assertEqual(status, 200)
+                self.assertEqual(len(after["moves"]), 1)
+                metrics = after["moves"][0]["metrics"]
+                self.assertEqual(metrics["backend"], "cpp17")
+                self.assertEqual(metrics["eval_mode"], "pure_nnue")

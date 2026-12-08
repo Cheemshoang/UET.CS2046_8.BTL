@@ -89,6 +89,8 @@ uv run deletemyai run configs/sweeps/sota_comparison.json --jobs 4
 
 Bộ huấn luyện giữ hai luồng NNUE độc lập cho Gomoku và cờ tướng, cùng bước khởi tạo Tic-tac-toe. MCTS dùng rollout ngẫu nhiên, heuristic hoặc lượng giá NNUE; PUCT dùng prior heuristic.
 
+Trên web, chọn **Strategy → PVS + Pure NNUE** rồi **New Match**. Preset này dùng backend C++ và trọng số trong `src/neural/weights/pure_rl/`: Tic-tac-toe mốc 0,25 giờ, Gomoku 7,5 giờ, cờ tướng 8,5 giờ. Độ sâu mặc định là 9 cho Tic-tac-toe và 4 cho hai game lớn; cờ tướng giữ 16 ứng viên như phép thử trong paper. Các điều khiển UCT chỉ hiện khi chọn MCTS, còn Minimax có mục search riêng. Preset CLI `--opponent pvs_nnue` vẫn là cấu hình hybrid cũ.
+
 ## 5. Thuật toán & Kiểm thử
 
 - **`ConnectN` (3×3 & Gomoku 15×15):** Tối ưu kiểm tra thắng 4 hướng bằng phép dịch **Bitboard** $O(1)$, băm **Zobrist** $O(1)$ và hàm lượng giá mẫu hình chiến thuật (`FIVE`, `LIVE_FOUR`, `DEAD_FOUR`, `GAPPED_FOUR`, `LIVE_THREE`, ...) có trọng số theo lượt đi (`tempo`).
