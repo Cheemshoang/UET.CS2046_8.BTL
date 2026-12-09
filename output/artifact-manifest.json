@@ -33,8 +33,8 @@
     },
     {
       "path": "output/paper-source.zip",
-      "bytes": 39593,
-      "sha256": "4507a1cb4473e59915c480d62afa5e01f6809a807c2c6b1c975816bcac2a9ce7"
+      "bytes": 39547,
+      "sha256": "ec865a8e996b0d09359e497d202e71c9409ccfe3d8620518d35adf3d0357b6e0"
     },
     {
       "path": "output/slides-source.zip",
@@ -113,8 +113,8 @@
     },
     {
       "path": "paper/main.pdf",
-      "bytes": 281324,
-      "sha256": "52dfa3d0003652ae41389b638429e715c94b80bff67547091a1df133cfce37a8"
+      "bytes": 279208,
+      "sha256": "050479e469d3de8b7146b0c8e6fc06752eea14bc0ec1ddf59dea6e64296a4358"
     },
     {
       "path": "paper/slide.pdf",
@@ -393,5 +393,20 @@
     ],
     "checks": "Claims checked against equal_time_statistics.csv; semicolon separators verified; rendered pages inspected; no undefined or overfull warnings in final build",
     "pending_full_replay_games": 10800
+  },
+  "final_editorial_check": {
+    "date": "2026-12-09",
+    "paper_pages": 6,
+    "corrected": [
+      "Figure 1 caption simplified to archived training milestone logs",
+      "Author location changed to Hanoi, Vietnam",
+      "Equation 17 branch label changed to opponent turn"
+    ],
+    "verified": [
+      "Table X uses semicolons in both reviewed cells",
+      "Table I Xiangqi missing-value dashes match Table VII",
+      "PDF displays alpha/beta window and leading minus in Equation 2 correctly"
+    ],
+    "build": "No overfull boxes or unresolved citations/references in final log"
   }
 }

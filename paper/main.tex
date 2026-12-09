@@ -17,7 +17,7 @@
 
 \author{\IEEEauthorblockN{Lam Hoang Dao, Ha Phan Nguyen}
 \IEEEauthorblockA{25021773@vnu.edu.vn, 25021927@vnu.edu.vn
-\\Hanoi, VietNam
+\\Hanoi, Vietnam
 }}
 
 \maketitle
@@ -348,7 +348,7 @@ With $\lambda=0.92$, backward targets are
 \begin{equation}
 G_t=\begin{cases}
 (1-\lambda)b_t+\lambda G_{t+1}, & \text{learner turn},\\
-\lambda G_{t+1}, & \text{opponent, terminal},
+\lambda G_{t+1}, & \text{opponent turn},
 \end{cases}
 \end{equation}
 and $y_t=p(s_t)G_t$. Opponent turns without a learner value in truncated
@@ -381,8 +381,7 @@ validation at each point. Lines connect logged scores without smoothing.
 \includegraphics[width=\columnwidth]{training_evaluation}
 \caption{Pure-RL external evaluation scores through milestone 8.5h.
 Stars mark the checkpoints used in the paper: Gomoku 7.5h and Xiangqi
-8.5h. Sources: the corresponding \texttt{pvs\_nnue\_milestones.csv}
-files under \texttt{docs/pure\_rl\_milestones/}. Both axes are linear.}
+8.5h. Sources: archived training milestone logs. Both axes are linear.}
 \label{fig:training-evaluation}\end{figure}
 
 \subsubsection{Internal PVS Verification}
