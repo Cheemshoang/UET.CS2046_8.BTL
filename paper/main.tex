@@ -1,0 +1,226 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithmic}
+\usepackage{url}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Classical and Learned Search in Tic-Tac-Toe, Gomoku, and Xiangqi}
+
+\author{\IEEEauthorblockN{Lam Hoang Dao, Ha Phan Nguyen}
+\IEEEauthorblockA{25021773@vnu.edu.vn, 25021927@vnu.edu.vn
+\\Hanoi, VietNam
+}}
+
+\maketitle
+
+\begin{abstract}
+We compare alpha-beta, Monte Carlo tree search (MCTS), and PVS--NNUE
+on Tic-tac-toe, Gomoku, and Xiangqi. Candidate filtering raised Gomoku
+random-rollout wins against depth-two alpha-beta from 0/50 to 47/50;
+adding heuristic rollout gave 48/50. Selected MCTS won 48/50 held-out
+games. Pure NNUE raised its Gomoku score against MCTS from 28\% to 62\%,
+retaining 66\% against alpha-beta. Xiangqi Pure NNUE won 50/50 against
+each classical opponent at the stated budgets. Exhaustive traversal
+found no losses for the fixed Tic-tac-toe policies. The study covers
+2,500 comparison games, 250 primary reference games, and 50 sensitivity
+games, all side-balanced. Ratings distinguish internal Tic-tac-toe Elo,
+estimated Gomocup-calibrated Elo, and nominal Xiangqi engine-relative Elo.
+\end{abstract}
+
+\begin{IEEEkeywords}
+adversarial search, minimax, alpha-beta pruning, Monte Carlo tree search,
+UCT, board games
+\end{IEEEkeywords}
+
+\section{Introduction}\label{sec:introduction}
+We compare minimax/alpha-beta, MCTS/UCT, and PVS--NNUE on
+Tic-tac-toe ($3\times3$, three in a row), Gomoku ($15\times15$, five or
+more), and Xiangqi ($9\times10$). Exact solution is feasible for
+Tic-tac-toe; larger boards require selective search. Alpha-beta preserves
+the searched tree's minimax value \cite{knuth1975}; UCT extends bandit
+exploration to trees \cite{auer2002,kocsis2006}. We measure search cost,
+exploration, rollout quality, learned evaluation, and non-loss scope,
+varying tree filtering and rollout independently \cite{browne2012}.
+\section{Search Methods}\label{sec:methods}
+\subsection{Minimax and Alpha--Beta}
+For player-to-move static value $h(s)$, terminal utility $u_d(s)$,
+and depth $d$, negamax computes
+\begin{equation}
+V_d(s)=\begin{cases}
+u_d(s), & s\text{ terminal},\\
+h(s), & d=0,\\
+\displaystyle\max_{a\in\mathcal{C}(s)}-V_{d-1}(T(s,a)), & \text{otherwise}.
+\end{cases}\label{eq:negamax}
+\end{equation}
+$T(s,a)$ applies action $a$. The candidate set $\mathcal C(s)$ contains
+all legal Tic-tac-toe actions and a subset on larger boards. Terminal
+utility dominates $h(s)$ and favors earlier wins.
+Alpha-beta searches a window $[\alpha,\beta]$. For each child,
+\begin{align}
+q&=-\operatorname{Search}(T(s,a),d-1,-\beta,-\alpha),\\
+\alpha&\leftarrow\max(\alpha,q),\qquad
+\alpha\geq\beta\ \Rightarrow\ \text{cut off}.
+\end{align}
+Its worst-case cost is $O(b^d)$, improving to $O(b^{d/2})$ with ideal
+move ordering, for branching factor $b$ and depth $d$ \cite{knuth1975}.
+Candidate filtering changes the searched tree.
+
+\subsection{Monte Carlo Tree Search}
+Each decision starts a fresh tree. An iteration selects a path, expands
+one untried action, simulates, and backpropagates. For incoming mover
+$p_i\in\{-1,+1\}$ and outcome $z\in[-1,1]$ from player $+1$'s viewpoint,
+\begin{equation}
+r_i=\frac{1+p_i z}{2},\qquad
+N_i\leftarrow N_i+1,\qquad W_i\leftarrow W_i+r_i.
+\end{equation}
+Wins/draws/losses contribute $1,1/2,0$. With child visits $N_i$, parent
+visits $N_p$, reward sum $W_i$, and $Q_i=W_i/N_i$, standard UCT is
+\begin{equation}
+U_i=Q_i+c\sqrt{\frac{\ln N_p}{N_i}},\qquad c\geq0.
+\label{eq:uct}
+\end{equation}
+Untried actions are expanded first. For $N_i=0$, set $U_i=+\infty$.
+
+For the UCT-based variants, the final action maximizes visit count,
+\begin{equation}
+a^*=\underset{a_i\in\mathrm{children}(s)}{\arg\max}\;N_i,
+\label{eq:finalmove}
+\end{equation}
+with coordinate-order tie-breaking. Visits reduce reliance on noisy
+means from few samples.
+
+\subsubsection{Heuristic Candidate Filtering}
+The improved tree uses a candidate set $\mathcal{C}(s)\subseteq\mathcal{A}(s)$
+at every node. Tic-tac-toe prioritizes immediate wins, blocks, and forks.
+Gomoku uses a nominal top-eight set within radius one; Xiangqi uses a
+nominal top-sixteen set, retaining tactical exceptions.
+Expansion samples an untried action from $\mathcal{C}(s)$.
+Once all candidates are expanded, UCT selects among their children.
+For root budget $I$, the mean visit allocation is
+\begin{equation}
+\sum_{a\in\mathcal{C}(s)}N(s,a)=I,\qquad
+\overline N(s)=\frac{I}{|\mathcal{C}(s)|}.
+\end{equation}
+A missed candidate remains outside the search. Rollout policy is configured
+independently.
+
+\subsubsection{Exploration and UCT Variants}
+For independent rewards in $[0,1]$, Hoeffding's inequality gives
+\begin{equation}
+\Pr(\mu_i-\widehat\mu_i\geq\epsilon)
+\leq e^{-2N_i\epsilon^2}.
+\end{equation}
+Taking $\delta=N_p^{-4}$ gives
+$\epsilon=\sqrt{2\ln N_p/N_i}$, motivating the UCB1 exploration term
+\cite{auer2002}. Tree-search rewards evolve as descendants are explored,
+so finite-budget behavior must also be measured.
+
+Besides standard UCT, we test
+\begin{align}
+U_i^{\mathrm{no\ sqrt}}&=Q_i+c\frac{\ln N_p}{N_i},\\
+U_i^{\mathrm{no\ log}}&=Q_i+c\sqrt{\frac{1}{N_i}}.
+\end{align}
+Both ablations retain the expansion, rollout and backpropagation rules.
+
+\subsubsection{Rollout Evaluation}
+Random rollout samples legal moves uniformly. Heuristic rollout uses
+winning moves, defensive moves, and local tactical patterns.
+At a nonterminal cutoff, a static score is converted to player $+1$'s value,
+\begin{equation}
+z=\tanh\!\left(\frac{p(s)h(s)}{\tau_g}\right),
+\end{equation}
+where $p(s)$ is the player to move and $\tau_g$ is the game-specific scale.
+
+\input{neural}
+
+\suppressfloats[t]
+\section{Experimental Protocol}\label{sec:setup}
+The study contains 2,200 heuristic-tree games, 300 Pure-NNUE comparison
+games, 250 primary calibration games, and 50 reference-sensitivity games.
+Every configuration has 50 games, alternating sides (25 each) with
+match-specific seeds. Earlier all-action baselines are in the supplement.
+\subsection{Parameter Selection and Budgets}
+Standard UCT is tuned using $c\in\{0.5,1.0,1.4,2.0\}$ and
+$I\in\{100,1000,5000\}$ against fixed alpha-beta opponents.
+For $n$ games with $n_w$ wins and $n_d$ draws,
+\begin{equation}
+\mathrm{WR}=\frac{n_w}{n},\qquad
+\mathrm{SR}=\frac{n_w+\tfrac12 n_d}{n}.
+\end{equation}
+Selection maximizes SR, then favors lower $I$, $c$ closer to 1.4,
+and smaller $c$. Validation, variant comparison, and rollout comparison
+use fresh seeds. The three UCT policies share the standard-selected
+parameters. Rollout comparisons hold tree policy, $c$, $I$, and cutoff fixed.
+The ablation independently crosses tree filtering and rollout at
+$c=0.25$, $I=1000$, and cutoff four.
+
+\begin{table}[t]\centering
+\caption{Heuristic-Tree Search Settings}\label{tab:settings}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Setting & Tic-tac-toe & Gomoku \\
+\midrule
+Alpha-beta depth & 9 & 2 \\
+Selected $c$ & 1.4 & 1.4 \\
+Selected iterations & 100 & 5000 \\
+Heuristic rollout cutoff & 9 & 4 \\
+PVS--NNUE nominal depth & 9 & 4 \\
+Games per pairing & 50 & 50 \\
+MCTS turn timeout (s) & 30 & 120 \\
+Match workers & 4 & 4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Neural Opponents and Measurement}
+PVS--NNUE uses quiescence, transposition reuse, and Pure-RL checkpoints
+at 0.25, 7.5, and 8.5 training hours for Tic-tac-toe, Gomoku, and Xiangqi.
+Archived hybrid checkpoints are upgrade references. Budgets are fixed
+by depth/iterations, not equal time. Four workers run each batch;
+overlapping Gomoku batches preclude controlled speedup claims. Replays
+check legal moves, outcomes, side schedules, and MCTS visit conservation;
+technical failures are counted separately. Xiangqi uses alpha-beta depth
+three, 64 MCTS iterations, cutoff eight, and a 120-capture-free-ply limit.
+\begin{figure*}[t]\centering
+\includegraphics[width=.95\textwidth]{pure_nnue_comparison}
+\caption{Three-engine score matrices, NNUE upgrade and estimated Gomoku Elo. Matrix cells give the row player's score over 50 side-balanced
+games. Alpha-beta--MCTS cells reuse the held-out reference; Pure-NNUE
+pairings are new. Elo uses EULRING 2016 as the common Freestyle15
+reference, 50 games per player; bars show conditional 95\% intervals.}
+\label{fig:threeengines}
+\end{figure*}
+
+\section{Experimental Results}\label{sec:results}
+\subsection{Pruning Cost on Fixed Positions}
+On six Tic-tac-toe positions (depth nine) and eleven Gomoku positions
+(depth three) from pilot replays, all root values agreed between
+minimax and alpha-beta. Table~\ref{tab:pruning} averages median times
+from three repetitions per position. Mean node counts fell by factors
+of 131.7 and 2.17, respectively; these are corpus-specific reductions.
+\begin{table}[t]
+\caption{Mean Search Cost on Matched Positions}
+\label{tab:pruning}
+\centering
+\input{tables/search_rows}
+\end{table}
+
+\input{heuristic_results}
+\input{xiangqi_neural_results}
+\section{Discussion and conclusion}
+Candidate filtering substantially improved Gomoku play against the
+tested alpha-beta opponent; the ablation separates its effect from
+rollout guidance. Pure NNUE improved the matched-budget MCTS matchup.
+Non-loss verification applies only to the fixed seed, budget, policy,
+and empty-board start. Larger-game filtering can omit good actions.
+Ratings depend on references and conditions; equal-time evaluation and
+separate checkpoint/backend ablations remain future work.
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

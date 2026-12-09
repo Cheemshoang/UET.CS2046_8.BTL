@@ -1,0 +1,11 @@
+{
+  "pilot_run": "runs/paper/pilot-e6-gomoku/20261130-113634-b555374a",
+  "pilot_games": 2,
+  "game_thinking_seconds": [
+    160.41747800000002,
+    168.33342100000002
+  ],
+  "estimated_50_game_seconds_at_4_workers": 2054.69311875,
+  "conservative_seconds": 3082.039678125,
+  "main_limit_seconds": 3600
+}

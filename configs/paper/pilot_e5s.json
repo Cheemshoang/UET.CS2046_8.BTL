@@ -1,0 +1,50 @@
+{
+  "game": {
+    "name": "gomoku",
+    "size": 15,
+    "connect": 5
+  },
+  "players": [
+    {
+      "name": "Alpha-Beta Baseline",
+      "strategy": "src.strategies.minimax:MinimaxAgent",
+      "params": {
+        "alpha_beta": true,
+        "move_ordering": true,
+        "iterative_deepening": false,
+        "use_tt": false,
+        "max_candidates": 8,
+        "radius": 1
+      },
+      "budget": {
+        "depth": 2,
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "name": "MCTS Challenger",
+      "strategy": "src.strategies.mcts:MCTSAgent",
+      "params": {
+        "c": 1.4,
+        "uct_variant": "standard",
+        "rollout_policy": "random",
+        "max_rollout_steps": 225,
+        "bias_weight": 1.0
+      },
+      "budget": {
+        "iterations": 1000,
+        "timeout_seconds": 120
+      }
+    }
+  ],
+  "seed": 900042,
+  "games": 2,
+  "swap_sides": true,
+  "sweep": {
+    "players.1.params.uct_variant": [
+      "standard",
+      "no_sqrt",
+      "no_log"
+    ]
+  }
+}

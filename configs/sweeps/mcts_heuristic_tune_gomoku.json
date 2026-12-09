@@ -1,0 +1,131 @@
+[
+  {
+    "game": {
+      "name": "gomoku",
+      "size": 15,
+      "connect": 5
+    },
+    "players": [
+      {
+        "name": "Alpha-Beta",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "move_ordering": true,
+          "iterative_deepening": false,
+          "use_tt": false,
+          "max_candidates": 8,
+          "radius": 1
+        },
+        "budget": {
+          "depth": 2,
+          "timeout_seconds": 120
+        }
+      },
+      {
+        "name": "MCTS reference",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {
+          "c": 1.4,
+          "rollout_policy": "heuristic",
+          "uct_variant": "standard",
+          "max_rollout_steps": 16,
+          "tree_policy": "heuristic"
+        },
+        "budget": {
+          "iterations": 300,
+          "timeout_seconds": 120
+        }
+      }
+    ],
+    "seed": 90042,
+    "games": 4,
+    "swap_sides": true
+  },
+  {
+    "game": {
+      "name": "gomoku",
+      "size": 15,
+      "connect": 5
+    },
+    "players": [
+      {
+        "name": "Alpha-Beta",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "move_ordering": true,
+          "iterative_deepening": false,
+          "use_tt": false,
+          "max_candidates": 8,
+          "radius": 1
+        },
+        "budget": {
+          "depth": 2,
+          "timeout_seconds": 120
+        }
+      },
+      {
+        "name": "MCTS focused_short",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {
+          "c": 0.25,
+          "rollout_policy": "heuristic",
+          "uct_variant": "standard",
+          "max_rollout_steps": 4,
+          "tree_policy": "heuristic"
+        },
+        "budget": {
+          "iterations": 1000,
+          "timeout_seconds": 120
+        }
+      }
+    ],
+    "seed": 90042,
+    "games": 4,
+    "swap_sides": true
+  },
+  {
+    "game": {
+      "name": "gomoku",
+      "size": 15,
+      "connect": 5
+    },
+    "players": [
+      {
+        "name": "Alpha-Beta",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "move_ordering": true,
+          "iterative_deepening": false,
+          "use_tt": false,
+          "max_candidates": 8,
+          "radius": 1
+        },
+        "budget": {
+          "depth": 2,
+          "timeout_seconds": 120
+        }
+      },
+      {
+        "name": "MCTS focused_static",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {
+          "c": 0.25,
+          "rollout_policy": "heuristic",
+          "uct_variant": "standard",
+          "max_rollout_steps": 1,
+          "tree_policy": "heuristic"
+        },
+        "budget": {
+          "iterations": 1000,
+          "timeout_seconds": 120
+        }
+      }
+    ],
+    "seed": 90042,
+    "games": 4,
+    "swap_sides": true
+  }
+]

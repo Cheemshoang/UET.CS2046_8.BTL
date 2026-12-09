@@ -1,0 +1,165 @@
+{
+  "dataset": "h_validation_ttt",
+  "source_run": "runs/heuristic/h_validation_ttt/20261208-011050-e255604e",
+  "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-12-08T01:10:50.903324+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "src.strategies.mcts:MCTSAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 4.57417200000009,
+  "raw_sha256": "9b94dd13f8c52464e14bfb9a1cb408e3ab359e224eec946bfc70f89c10dda614",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=1.4, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 9,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 130042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 39.22923111111111,
+          "median_think_ms": 3.789,
+          "mean_nodes": 727.0044444444444,
+          "mean_cutoffs": 327.90222222222224
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.4, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 9,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 225,
+          "root_revisit_decisions": 225,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 2.5862444444444446,
+          "median_think_ms": 2.0,
+          "mean_nodes": 19.057777777777776,
+          "mean_cutoffs": 0
+        }
+      ]
+    }
+  ]
+}

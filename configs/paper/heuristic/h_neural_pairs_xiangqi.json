@@ -1,0 +1,93 @@
+[
+  {
+    "game": {
+      "name": "xiangqi",
+      "max_halfmoves": 120
+    },
+    "players": [
+      {
+        "name": "Xiangqi Alpha-Beta",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "move_ordering": true,
+          "iterative_deepening": false,
+          "use_tt": true,
+          "max_candidates": 16
+        },
+        "budget": {
+          "depth": 3,
+          "timeout_seconds": 120
+        }
+      },
+      {
+        "name": "Xiangqi PVS PureNNUE 8.5h",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "pvs": true,
+          "quiescence": true,
+          "use_tt": true,
+          "max_candidates": 16,
+          "radius": 1,
+          "eval_mode": "pure_nnue",
+          "use_cpp": true,
+          "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+        },
+        "budget": {
+          "depth": 4,
+          "timeout_seconds": 120
+        }
+      }
+    ],
+    "games": 50,
+    "seed": 172042,
+    "swap_sides": true
+  },
+  {
+    "game": {
+      "name": "xiangqi",
+      "max_halfmoves": 120
+    },
+    "players": [
+      {
+        "name": "Xiangqi MCTS Heuristic",
+        "strategy": "src.strategies.mcts:MCTSAgent",
+        "params": {
+          "c": 1.4,
+          "uct_variant": "standard",
+          "rollout_policy": "heuristic",
+          "max_rollout_steps": 8,
+          "bias_weight": 1.0,
+          "tree_policy": "heuristic"
+        },
+        "budget": {
+          "iterations": 64,
+          "timeout_seconds": 120
+        }
+      },
+      {
+        "name": "Xiangqi PVS PureNNUE 8.5h",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "pvs": true,
+          "quiescence": true,
+          "use_tt": true,
+          "max_candidates": 16,
+          "radius": 1,
+          "eval_mode": "pure_nnue",
+          "use_cpp": true,
+          "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+        },
+        "budget": {
+          "depth": 4,
+          "timeout_seconds": 120
+        }
+      }
+    ],
+    "games": 50,
+    "seed": 173042,
+    "swap_sides": true
+  }
+]

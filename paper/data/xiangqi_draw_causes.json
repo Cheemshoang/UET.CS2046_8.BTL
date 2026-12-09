@@ -1,0 +1,205 @@
+{
+  "source_run": "runs/paper/e8-xiangqi/20261201-134442-43f860f0",
+  "draw_counts": {
+    "repetition": 32
+  },
+  "draws": [
+    {
+      "seed": 40142,
+      "plies": 101,
+      "cause": "repetition",
+      "halfmove_clock": 18
+    },
+    {
+      "seed": 40143,
+      "plies": 86,
+      "cause": "repetition",
+      "halfmove_clock": 25
+    },
+    {
+      "seed": 40144,
+      "plies": 104,
+      "cause": "repetition",
+      "halfmove_clock": 13
+    },
+    {
+      "seed": 40145,
+      "plies": 68,
+      "cause": "repetition",
+      "halfmove_clock": 45
+    },
+    {
+      "seed": 40147,
+      "plies": 64,
+      "cause": "repetition",
+      "halfmove_clock": 20
+    },
+    {
+      "seed": 40148,
+      "plies": 188,
+      "cause": "repetition",
+      "halfmove_clock": 43
+    },
+    {
+      "seed": 40149,
+      "plies": 14,
+      "cause": "repetition",
+      "halfmove_clock": 9
+    },
+    {
+      "seed": 40151,
+      "plies": 66,
+      "cause": "repetition",
+      "halfmove_clock": 14
+    },
+    {
+      "seed": 40152,
+      "plies": 164,
+      "cause": "repetition",
+      "halfmove_clock": 56
+    },
+    {
+      "seed": 40156,
+      "plies": 64,
+      "cause": "repetition",
+      "halfmove_clock": 9
+    },
+    {
+      "seed": 40157,
+      "plies": 110,
+      "cause": "repetition",
+      "halfmove_clock": 27
+    },
+    {
+      "seed": 40161,
+      "plies": 38,
+      "cause": "repetition",
+      "halfmove_clock": 8
+    },
+    {
+      "seed": 40162,
+      "plies": 54,
+      "cause": "repetition",
+      "halfmove_clock": 13
+    },
+    {
+      "seed": 40163,
+      "plies": 328,
+      "cause": "repetition",
+      "halfmove_clock": 90
+    },
+    {
+      "seed": 40164,
+      "plies": 178,
+      "cause": "repetition",
+      "halfmove_clock": 27
+    },
+    {
+      "seed": 40165,
+      "plies": 50,
+      "cause": "repetition",
+      "halfmove_clock": 17
+    },
+    {
+      "seed": 40166,
+      "plies": 387,
+      "cause": "repetition",
+      "halfmove_clock": 115
+    },
+    {
+      "seed": 40168,
+      "plies": 148,
+      "cause": "repetition",
+      "halfmove_clock": 16
+    },
+    {
+      "seed": 40171,
+      "plies": 80,
+      "cause": "repetition",
+      "halfmove_clock": 25
+    },
+    {
+      "seed": 40174,
+      "plies": 92,
+      "cause": "repetition",
+      "halfmove_clock": 17
+    },
+    {
+      "seed": 40175,
+      "plies": 22,
+      "cause": "repetition",
+      "halfmove_clock": 9
+    },
+    {
+      "seed": 40178,
+      "plies": 128,
+      "cause": "repetition",
+      "halfmove_clock": 15
+    },
+    {
+      "seed": 40179,
+      "plies": 46,
+      "cause": "repetition",
+      "halfmove_clock": 12
+    },
+    {
+      "seed": 40181,
+      "plies": 76,
+      "cause": "repetition",
+      "halfmove_clock": 28
+    },
+    {
+      "seed": 40182,
+      "plies": 203,
+      "cause": "repetition",
+      "halfmove_clock": 19
+    },
+    {
+      "seed": 40183,
+      "plies": 34,
+      "cause": "repetition",
+      "halfmove_clock": 19
+    },
+    {
+      "seed": 40184,
+      "plies": 90,
+      "cause": "repetition",
+      "halfmove_clock": 16
+    },
+    {
+      "seed": 40185,
+      "plies": 41,
+      "cause": "repetition",
+      "halfmove_clock": 14
+    },
+    {
+      "seed": 40186,
+      "plies": 80,
+      "cause": "repetition",
+      "halfmove_clock": 10
+    },
+    {
+      "seed": 40187,
+      "plies": 66,
+      "cause": "repetition",
+      "halfmove_clock": 8
+    },
+    {
+      "seed": 40189,
+      "plies": 52,
+      "cause": "repetition",
+      "halfmove_clock": 33
+    },
+    {
+      "seed": 40191,
+      "plies": 189,
+      "cause": "repetition",
+      "halfmove_clock": 21
+    }
+  ],
+  "heuristic_score_interval": [
+    0.48,
+    0.64
+  ],
+  "mean_time_ratio_heuristic_to_random": 27.80157813358891
+}

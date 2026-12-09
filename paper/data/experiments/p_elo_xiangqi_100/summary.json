@@ -1,0 +1,308 @@
+{
+  "dataset": "p_elo_xiangqi_100",
+  "source_run": "runs/heuristic/p_elo_xiangqi_100/20261209-010204-3bc9e862",
+  "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-12-09T01:02:04.969768+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "scripts.run_xiangqi_elo_study:RatedFairyAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 1723.392739,
+  "raw_sha256": "dddd8486b7a01bba215213fe8000931afdf321c7dc176ceb9e1512e8b087fdf5",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "xiangqi",
+          "max_halfmoves": 120
+        },
+        "players": [
+          {
+            "name": "Xiangqi PVS PureNNUE 8.5h",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "pvs": true,
+              "quiescence": true,
+              "use_tt": true,
+              "max_candidates": 16,
+              "radius": 1,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "Fairy-Stockfish 14 (nominal UCI_Elo 1500)",
+            "strategy": "scripts.run_xiangqi_elo_study:RatedFairyAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\fairy_stockfish\\fairy-stockfish-largeboard_x86-64-modern.exe",
+              "target_elo": 1500,
+              "rank_base": 1,
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "games": 50,
+        "seed": 272042,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 94.62,
+      "players": [
+        {
+          "player": {
+            "name": "Xiangqi PVS PureNNUE 8.5h",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "pvs": true,
+              "quiescence": true,
+              "use_tt": true,
+              "max_candidates": 16,
+              "radius": 1,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 44,
+          "draws": 4,
+          "losses": 2,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 23,
+              "draws": 2,
+              "losses": 0
+            },
+            "second": {
+              "wins": 21,
+              "draws": 2,
+              "losses": 2
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.88,
+          "loss_rate": 0.04,
+          "score_rate": 0.92,
+          "moves": 2377,
+          "mean_think_ms": 176.1594896928902,
+          "median_think_ms": 151.755,
+          "mean_nodes": 7519.783761043332,
+          "mean_cutoffs": 5732.984013462347
+        },
+        {
+          "player": {
+            "name": "Fairy-Stockfish 14 (nominal UCI_Elo 1500)",
+            "strategy": "scripts.run_xiangqi_elo_study:RatedFairyAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\fairy_stockfish\\fairy-stockfish-largeboard_x86-64-modern.exe",
+              "target_elo": 1500,
+              "rank_base": 1,
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 2,
+          "draws": 4,
+          "losses": 44,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 2,
+              "draws": 2,
+              "losses": 21
+            },
+            "second": {
+              "wins": 0,
+              "draws": 2,
+              "losses": 23
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.04,
+          "loss_rate": 0.88,
+          "score_rate": 0.08,
+          "moves": 2354,
+          "mean_think_ms": 1342.5121542056074,
+          "median_think_ms": 1329.387,
+          "mean_nodes": 0,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "xiangqi",
+          "max_halfmoves": 120
+        },
+        "players": [
+          {
+            "name": "Xiangqi PVS PureNNUE 8.5h",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "pvs": true,
+              "quiescence": true,
+              "use_tt": true,
+              "max_candidates": 16,
+              "radius": 1,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "Fairy-Stockfish 14 (nominal UCI_Elo 2000)",
+            "strategy": "scripts.run_xiangqi_elo_study:RatedFairyAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\fairy_stockfish\\fairy-stockfish-largeboard_x86-64-modern.exe",
+              "target_elo": 2000,
+              "rank_base": 1,
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "games": 50,
+        "seed": 273042,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 90.78,
+      "players": [
+        {
+          "player": {
+            "name": "Xiangqi PVS PureNNUE 8.5h",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "pvs": true,
+              "quiescence": true,
+              "use_tt": true,
+              "max_candidates": 16,
+              "radius": 1,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 4,
+          "draws": 8,
+          "losses": 38,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 5,
+              "losses": 20
+            },
+            "second": {
+              "wins": 4,
+              "draws": 3,
+              "losses": 18
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.08,
+          "loss_rate": 0.76,
+          "score_rate": 0.16,
+          "moves": 2262,
+          "mean_think_ms": 132.7938103448276,
+          "median_think_ms": 103.94149999999999,
+          "mean_nodes": 5968.14323607427,
+          "mean_cutoffs": 4602.588417329796
+        },
+        {
+          "player": {
+            "name": "Fairy-Stockfish 14 (nominal UCI_Elo 2000)",
+            "strategy": "scripts.run_xiangqi_elo_study:RatedFairyAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\fairy_stockfish\\fairy-stockfish-largeboard_x86-64-modern.exe",
+              "target_elo": 2000,
+              "rank_base": 1,
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 38,
+          "draws": 8,
+          "losses": 4,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 18,
+              "draws": 3,
+              "losses": 4
+            },
+            "second": {
+              "wins": 20,
+              "draws": 5,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.76,
+          "loss_rate": 0.08,
+          "score_rate": 0.84,
+          "moves": 2277,
+          "mean_think_ms": 1280.7174119455424,
+          "median_think_ms": 1243.955,
+          "mean_nodes": 0,
+          "mean_cutoffs": 0
+        }
+      ]
+    }
+  ]
+}

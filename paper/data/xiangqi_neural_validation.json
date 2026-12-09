@@ -1,0 +1,52 @@
+{
+  "scope": "100-game Pure-NNUE Xiangqi follow-up; previous cohorts retain their original provenance",
+  "date_local": "2026-12-08",
+  "source_commit": "a07ec830c60b0feb6a079427b06d7c067d8bf609",
+  "games": 100,
+  "cohorts": 2,
+  "side_schedule_per_cohort": [
+    25,
+    25
+  ],
+  "pilot_games_excluded": 4,
+  "technical_games": 0,
+  "raw_sha256_verified": true,
+  "all_games_replayed_before_aggregation": true,
+  "native_pure_nnue_decisions": 3650,
+  "native_completed_depth_histogram": {
+    "4": 3650
+  },
+  "reference_compatibility": "MCTS matched pre-merge decisions and metrics on three fixed Xiangqi positions; Python/C++ checkpoint value parity checked on the same positions.",
+  "tests_passed": [
+    "tests.test_pure_nnue_config",
+    "tests.test_simulation",
+    "tests.test_mcts_tree_policy",
+    "tests.test_paper_statistics",
+    "tests.test_mcts",
+    "tests.test_xiangqi",
+    "tests.test_xiangqi_heuristic",
+    "tests.test_minimax_heuristic",
+    "tests.test_strategies",
+    "tests.test_connect_n_rollout",
+    "tests.test_games"
+  ],
+  "not_run": [
+    "Torch-dependent training suite",
+    "equal-time strength comparison"
+  ],
+  "main_pdf_pages": 5,
+  "main_pdf_sha256": "e446e927ac2db7f6ba46966fefb6327814806b858ddaf633517fa690f5a1b3fc",
+  "abstract_words": 135,
+  "visually_checked_pages": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "latex": "No fatal errors, overfull boxes or undefined citations/references; two underfull text boxes visually checked.",
+  "source_zip_clean_build_passed": true,
+  "source_zip_clean_build_pages": 5,
+  "source_zip_rendered_pages_match_final": true,
+  "source_zip_sha256": "3e7d3109eb334a81c51d9f8bba3630a49995d58f45085805d523256af4b7f5b4"
+}

@@ -1,0 +1,28 @@
+\section{Additional Heuristic-Tree Results}
+The new cohorts use 50 games per configuration and 25 games per side.
+The parameter grid uses heuristic filtering and heuristic rollout,
+with cutoff nine for Tic-tac-toe and four for Gomoku.
+The three UCT policies share the standard-UCT-selected parameters.
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{tuning_heuristic_ttt}
+\caption{Heuristic-tree Tic-tac-toe parameter sweep against exact alpha-beta.
+Every point contains 50 draws.}
+\end{figure}
+\begin{figure*}[t]\centering
+\includegraphics[width=.95\textwidth]{heuristic_variants}
+\caption{Heuristic-tree UCT variants against alpha-beta. Error bars use
+2,000 side-stratified bootstrap resamples. Constant sampled outcomes give
+zero-width intervals.}
+\end{figure*}
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{heuristic_ablation}
+\caption{Gomoku tree and rollout ablation at $c=0.25$, 1,000 iterations,
+and cutoff four. Each bar represents 50 side-balanced games.}
+\end{figure}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{heuristic_xiangqi}
+\caption{Xiangqi reference outcomes. Each row has 50 side-balanced games.
+MCTS uses heuristic filtering, $c=1.4$, 64 iterations, and cutoff eight.
+The second row shows the heuristic-rollout player's results.}
+\end{figure}

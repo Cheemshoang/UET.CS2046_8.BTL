@@ -1,0 +1,44 @@
+{
+  "game": {
+    "name": "gomoku",
+    "size": 15,
+    "connect": 5
+  },
+  "players": [
+    {
+      "name": "Alpha-Beta Baseline",
+      "strategy": "src.strategies.minimax:MinimaxAgent",
+      "params": {
+        "alpha_beta": true,
+        "move_ordering": true,
+        "iterative_deepening": false,
+        "use_tt": false,
+        "max_candidates": 8,
+        "radius": 1
+      },
+      "budget": {
+        "depth": 3,
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "name": "Pure Minimax",
+      "strategy": "src.strategies.minimax:MinimaxAgent",
+      "params": {
+        "alpha_beta": false,
+        "move_ordering": true,
+        "iterative_deepening": false,
+        "use_tt": false,
+        "max_candidates": 8,
+        "radius": 1
+      },
+      "budget": {
+        "depth": 3,
+        "timeout_seconds": 120
+      }
+    }
+  ],
+  "seed": 30142,
+  "games": 50,
+  "swap_sides": true
+}

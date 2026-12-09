@@ -1,0 +1,1688 @@
+{
+  "dataset": "e2_ttt",
+  "source_run": "runs/paper/e2/20261130-105805-5651d7eb",
+  "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-11-30T10:58:05.709704+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "src.strategies.mcts:MCTSAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 74.213,
+  "raw_sha256": "25eee8f93ced25a00e3c1a7ade3646f401e60210826af0ad59845615479ac6a4",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=0.5, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.36,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 15,
+          "draws": 35,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 15,
+              "draws": 10,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.3,
+          "loss_rate": 0.0,
+          "score_rate": 0.65,
+          "moves": 209,
+          "mean_think_ms": 35.2208995215311,
+          "median_think_ms": 3.485,
+          "mean_nodes": 756.0765550239234,
+          "mean_cutoffs": 341.7894736842105
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=0.5, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 35,
+          "losses": 15,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 10,
+              "losses": 15
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.3,
+          "score_rate": 0.35,
+          "moves": 209,
+          "mean_think_ms": 3.280224880382775,
+          "median_think_ms": 3.074,
+          "mean_nodes": 57.717703349282296,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=0.5, iterations=1000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 30.23383111111111,
+          "median_think_ms": 2.726,
+          "mean_nodes": 720.9022222222222,
+          "mean_cutoffs": 324.8488888888889
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=0.5, iterations=1000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 27.82288888888889,
+          "median_think_ms": 21.958,
+          "mean_nodes": 318.0711111111111,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=0.5, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 32.09023555555556,
+          "median_think_ms": 2.649,
+          "mean_nodes": 723.4044444444445,
+          "mean_cutoffs": 325.79555555555555
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=0.5, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 141.25772,
+          "median_think_ms": 116.624,
+          "mean_nodes": 775.5066666666667,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=1.0, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.32,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 13,
+          "draws": 37,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 13,
+              "draws": 12,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.26,
+          "loss_rate": 0.0,
+          "score_rate": 0.63,
+          "moves": 208,
+          "mean_think_ms": 38.80985576923077,
+          "median_think_ms": 3.4275,
+          "mean_nodes": 751.2740384615385,
+          "mean_cutoffs": 340.3317307692308
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.0, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 37,
+          "losses": 13,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 12,
+              "losses": 13
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.26,
+          "score_rate": 0.37,
+          "moves": 208,
+          "mean_think_ms": 3.614014423076923,
+          "median_think_ms": 3.753,
+          "mean_nodes": 60.71153846153846,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=1.0, iterations=1000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.92,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 2,
+          "draws": 48,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 2,
+              "draws": 23,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.04,
+          "loss_rate": 0.0,
+          "score_rate": 0.52,
+          "moves": 223,
+          "mean_think_ms": 29.976026905829595,
+          "median_think_ms": 2.706,
+          "mean_nodes": 728.1434977578475,
+          "mean_cutoffs": 327.9775784753363
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.0, iterations=1000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 48,
+          "losses": 2,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 23,
+              "losses": 2
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.04,
+          "score_rate": 0.48,
+          "moves": 223,
+          "mean_think_ms": 28.07265470852018,
+          "median_think_ms": 21.643,
+          "mean_nodes": 377.9730941704036,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=1.0, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 31.285093333333332,
+          "median_think_ms": 2.38,
+          "mean_nodes": 723.7555555555556,
+          "mean_cutoffs": 325.9511111111111
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.0, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 134.9169688888889,
+          "median_think_ms": 102.695,
+          "mean_nodes": 1161.8133333333333,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=1.4, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.38,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 13,
+          "draws": 37,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 12,
+              "draws": 13,
+              "losses": 0
+            },
+            "second": {
+              "wins": 1,
+              "draws": 24,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.26,
+          "loss_rate": 0.0,
+          "score_rate": 0.63,
+          "moves": 210,
+          "mean_think_ms": 31.70381904761905,
+          "median_think_ms": 3.3145,
+          "mean_nodes": 748.5285714285715,
+          "mean_cutoffs": 338.9952380952381
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.4, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 37,
+          "losses": 13,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 24,
+              "losses": 1
+            },
+            "second": {
+              "wins": 0,
+              "draws": 13,
+              "losses": 12
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.26,
+          "score_rate": 0.37,
+          "moves": 209,
+          "mean_think_ms": 3.1432344497607656,
+          "median_think_ms": 3.126,
+          "mean_nodes": 62.961722488038276,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=1.4, iterations=1000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.96,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 1,
+          "draws": 49,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 1,
+              "draws": 24,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.02,
+          "loss_rate": 0.0,
+          "score_rate": 0.51,
+          "moves": 224,
+          "mean_think_ms": 32.31215625,
+          "median_think_ms": 2.393,
+          "mean_nodes": 724.7723214285714,
+          "mean_cutoffs": 326.5
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.4, iterations=1000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 49,
+          "losses": 1,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 24,
+              "losses": 1
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.02,
+          "score_rate": 0.49,
+          "moves": 224,
+          "mean_think_ms": 29.646848214285715,
+          "median_think_ms": 23.4765,
+          "mean_nodes": 390.19642857142856,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=1.4, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 31.727964444444446,
+          "median_think_ms": 3.395,
+          "mean_nodes": 724.0222222222222,
+          "mean_cutoffs": 326.05333333333334
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.4, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 150.71321333333333,
+          "median_think_ms": 116.923,
+          "mean_nodes": 1326.9955555555555,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=2.0, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 2.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.18,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 17,
+          "draws": 33,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 16,
+              "draws": 9,
+              "losses": 0
+            },
+            "second": {
+              "wins": 1,
+              "draws": 24,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.34,
+          "loss_rate": 0.0,
+          "score_rate": 0.67,
+          "moves": 205,
+          "mean_think_ms": 34.22630243902439,
+          "median_think_ms": 3.107,
+          "mean_nodes": 770.0487804878048,
+          "mean_cutoffs": 348.49756097560976
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=2.0, iterations=100)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 2.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 100,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 33,
+          "losses": 17,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 24,
+              "losses": 1
+            },
+            "second": {
+              "wins": 0,
+              "draws": 9,
+              "losses": 16
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.34,
+          "score_rate": 0.33,
+          "moves": 204,
+          "mean_think_ms": 3.2820343137254904,
+          "median_think_ms": 3.1725,
+          "mean_nodes": 64.94117647058823,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=2.0, iterations=1000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 2.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.96,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 1,
+          "draws": 49,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 1,
+              "draws": 24,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.02,
+          "loss_rate": 0.0,
+          "score_rate": 0.51,
+          "moves": 224,
+          "mean_think_ms": 33.79780803571428,
+          "median_think_ms": 2.714,
+          "mean_nodes": 723.0044642857143,
+          "mean_cutoffs": 325.79464285714283
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=2.0, iterations=1000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 2.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 1000,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 49,
+          "losses": 1,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 24,
+              "losses": 1
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.02,
+          "score_rate": 0.49,
+          "moves": 224,
+          "mean_think_ms": 31.377767857142857,
+          "median_think_ms": 24.447499999999998,
+          "mean_nodes": 406.17857142857144,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Standard (c=2.0, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 2.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 42,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 9,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 30.655844444444444,
+          "median_think_ms": 2.886,
+          "mean_nodes": 723.6622222222222,
+          "mean_cutoffs": 325.93333333333334
+        },
+        {
+          "player": {
+            "name": "MCTS Standard (c=2.0, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 2.0,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 50,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.0,
+          "score_rate": 0.5,
+          "moves": 225,
+          "mean_think_ms": 145.05916888888888,
+          "median_think_ms": 98.673,
+          "mean_nodes": 1455.9644444444446,
+          "mean_cutoffs": 0
+        }
+      ]
+    }
+  ]
+}

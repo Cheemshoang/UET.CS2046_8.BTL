@@ -1,0 +1,41 @@
+\subsection{Heuristic-Tree Parameter Sensitivity}
+All 12 Tic-tac-toe configurations drew all 50 games against depth-nine
+alpha-beta. The selection rule chose $c=1.4$, $I=100$.
+Gomoku tuning win rates ranged from 68\% to 92\%. The selected configuration used $c=1.4$ and $I=5000$, then scored 48 wins, 0 draws, and 2 losses on 50 fresh evaluation games.
+At 100 iterations, root children were revisited in 3445/3445 decisions.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{tuning_heuristic_gomoku}
+\caption{Gomoku with heuristic tree filtering and rollout cutoff four.
+Each point uses 50 games against depth-two alpha-beta.}
+\end{figure}
+\subsection{Separating Tree Filtering and Rollout}
+Table~\ref{tab:treeablation} fixes $c=0.25$, $I=1000$, rollout cutoff four,
+and the depth-two alpha-beta opponent. Each row has 25 games per side.
+With random rollout, filtering changed wins from 0/50 to 47/50. Heuristic rollout with filtering won 48/50 games.
+
+\begin{table}[t]\centering\footnotesize
+\caption{Gomoku Tree and Rollout Ablation}\label{tab:treeablation}
+\input{tables/heuristic_ablation_rows}
+\end{table}
+Heuristic versus random rollout gave 36/0/14 W/D/L in Gomoku with the selected $c$, $I$, filtering and cutoff four.
+All 50 Tic-tac-toe rollout games drew.
+
+\subsection{UCT Variants}
+The three policies use the selected parameters and heuristic filtering,
+with 50 fresh games per row (Table~\ref{tab:newvariants}).
+\begin{table}[t]\centering\footnotesize
+\caption{Heuristic-Tree MCTS Variants Against Alpha-Beta. TTT denotes Tic-tac-toe.}\label{tab:newvariants}
+\input{tables/heuristic_variant_rows}
+\end{table}
+\input{pure_nnue_results}
+\subsection{Policy Verification and Root Statistics}
+Exhaustive traversal of 585 Tic-tac-toe states found 0 losing terminals for selected MCTS: empty-board start, both sides, seed 42 reset per decision.
+
+\begin{table}[t]\centering\footnotesize
+\caption{First Held-Out Gomoku MCTS Decision, Seed 130042}
+\input{tables/heuristic_root_rows}
+\end{table}
+Root coordinates are zero-based; visits sum to $I$, and the most-visited move is played.
+\subsection{Xiangqi Extension}
+Filtered MCTS ($I=64$, cutoff eight) scored 21/0/29 W/D/L against depth-three AB. Heuristic versus random rollout, both filtered, gave 23/19/8. Each pairing has 50 side-balanced games.

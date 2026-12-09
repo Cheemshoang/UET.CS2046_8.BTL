@@ -2,14 +2,21 @@ import math
 from dataclasses import dataclass, field
 
 from src.contracts import Decision, Move, State
-from src.games.evaluation import evaluate, point_score
-from src.strategies.connect_n_rollout import heuristic_rollout
+from src.games.evaluation import candidates, evaluate
+from src.strategies.connect_n_rollout import heuristic_rollout, tic_choices
 
-UCT_VARIANTS = ("standard", "no_sqrt", "no_log", "ucb1_tuned", "progressive_bias")
-ROLLOUT_POLICIES = ("random", "heuristic")
+UCT_VARIANTS = (
+    "standard",
+    "no_sqrt",
+    "no_log",
+)
+ROLLOUT_POLICIES = ("random", "heuristic", "nnue")
+TREE_POLICIES = ("all", "heuristic")
 
 
-def uct_score(wins, visits, parent_visits, c, variant="standard", prior=0.0, bias_weight=1.0):
+def uct_score(wins, visits, parent_visits, c, variant="standard"):
+    if variant not in UCT_VARIANTS:
+        raise ValueError(f"Unsupported uct_variant: {variant}")
     if visits == 0:
         return math.inf
     mean = wins / visits
@@ -17,15 +24,7 @@ def uct_score(wins, visits, parent_visits, c, variant="standard", prior=0.0, bia
         return mean + c * math.sqrt(math.log(parent_visits) / visits)
     if variant == "no_sqrt":
         return mean + c * (math.log(parent_visits) / visits)
-    if variant == "no_log":
-        return mean + c * math.sqrt(1.0 / visits)
-    if variant == "ucb1_tuned":
-        ln_n = math.log(parent_visits)
-        variance_bound = mean * (1.0 - mean) + math.sqrt(2.0 * ln_n / visits)
-        return mean + c * math.sqrt((ln_n / visits) * min(0.25, variance_bound))
-    if variant == "progressive_bias":
-        return mean + c * math.sqrt(math.log(parent_visits) / visits) + (bias_weight * prior) / (visits + 1.0)
-    raise ValueError(f"Unsupported uct_variant: {variant}")
+    return mean + c * math.sqrt(1.0 / visits)
 
 
 @dataclass
@@ -36,7 +35,6 @@ class _Node:
     children: dict[Move, "_Node"] = field(default_factory=dict)
     visits: int = 0
     wins: float = 0.0
-    prior: float = 0.0
 
     def record(self, outcome):
         self.visits += 1
@@ -56,12 +54,16 @@ class MCTSAgent:
         rollout_policy="random",
         uct_variant="standard",
         max_rollout_steps=None,
-        bias_weight=1.0,
+        bias_weight=1.0,  # Accepted for replaying archived configs; unused by retained policies.
+        weights_path=None,
+        tree_policy="all",
     ):
         if type(c) not in (int, float) or not math.isfinite(c) or c < 0:
             raise ValueError("c must be a finite nonnegative number")
         if rollout_policy not in ROLLOUT_POLICIES:
             raise ValueError(f"rollout_policy must be one of {ROLLOUT_POLICIES}")
+        if tree_policy not in TREE_POLICIES:
+            raise ValueError(f"tree_policy must be one of {TREE_POLICIES}")
         if uct_variant not in UCT_VARIANTS:
             raise ValueError(f"uct_variant must be one of {UCT_VARIANTS}")
         if max_rollout_steps is not None and (type(max_rollout_steps) is not int or max_rollout_steps < 1):
@@ -72,25 +74,43 @@ class MCTSAgent:
         self.game = game
         self.c = c
         self.rollout_policy = rollout_policy
+        self.tree_policy = tree_policy
         self.uct_variant = uct_variant
         if max_rollout_steps is None:
-            self.max_rollout_steps = 60 if getattr(game, "name", "") == "xiangqi" else 225
+            game_name = getattr(game, "name", "")
+            if game_name == "xiangqi":
+                self.max_rollout_steps = 60
+            elif game_name == "gomoku" and rollout_policy == "heuristic":
+                self.max_rollout_steps = 36
+            else:
+                self.max_rollout_steps = 225
         else:
             self.max_rollout_steps = max_rollout_steps
-        self.bias_weight = float(bias_weight)
+        self.weights_path = weights_path
+        self._nnue = None
 
-    def _move_prior(self, state: State, move: Move) -> float:
+    def _get_nnue(self):
+        if self._nnue is None:
+            from src.neural.nnue import get_nnue
+            self._nnue = get_nnue(self.game.name, weights_path=self.weights_path)
+        return self._nnue
+
+    def _tree_moves(self, state, legal_moves):
+        legal = list(legal_moves)
+        if self.tree_policy == "all" or not legal:
+            return legal
         name = getattr(self.game, "name", "")
-        if name in ("tic_tac_toe", "gomoku"):
-            atk = point_score(self.game, state.board, move, state.to_move)
-            dfn = point_score(self.game, state.board, move, -state.to_move)
-            raw = atk + 0.9 * dfn
-            return math.tanh(raw / 5000.0)
-        if name == "xiangqi":
-            from src.games.xiangqi_eval import move_priority
-            raw = move_priority(self.game, state, move)
-            return math.tanh(raw / 1000.0)
-        return 0.0
+        if name == "tic_tac_toe":
+            black, white = self.game.to_bitboards(state.board)
+            own, enemy = (black, white) if state.to_move == 1 else (white, black)
+            preferred = [divmod(i, 3) for i in tic_choices(own, enemy)]
+        elif name in ("gomoku", "xiangqi"):
+            # shortcut: fixed top-8/top-16 caps can miss good moves; widen after tactical failures.
+            preferred = candidates(self.game, state, limit=16 if name == "xiangqi" else 8, radius=1)
+        else:
+            return legal
+        allowed = set(legal)
+        return [move for move in preferred if move in allowed] or legal
 
     def _truncated_value(self, state: State) -> float:
         """Convert static evaluation at cutoff depth into [-1.0, 1.0] from player 1's perspective."""
@@ -103,6 +123,10 @@ class MCTSAgent:
         outcome = self.game.outcome(state)
         if outcome is not None:
             return outcome
+
+        if self.rollout_policy == "nnue":
+            val_to_move = self._get_nnue().evaluate(state)
+            return float(val_to_move * state.to_move)
 
         name = getattr(self.game, "name", "")
         is_connect_n = name in ("tic_tac_toe", "gomoku")
@@ -174,9 +198,10 @@ class MCTSAgent:
         if not legal_moves or self.game.outcome(state) is not None:
             raise ValueError("MCTS requires a nonterminal state with legal moves")
 
-        root = _Node(state, state.to_move, list(legal_moves))
+        root_moves = self._tree_moves(state, legal_moves)
+        root_candidate_count = len(root_moves)
+        root = _Node(state, state.to_move, root_moves)
         nodes = 1
-        use_prior = self.uct_variant == "progressive_bias"
 
         for _ in range(iterations):
             node, path = root, [root]
@@ -189,20 +214,16 @@ class MCTSAgent:
                         node.visits,
                         self.c,
                         variant=self.uct_variant,
-                        prior=child.prior,
-                        bias_weight=self.bias_weight,
                     ),
                 )
                 path.append(node)
             if node.untried:
                 move = node.untried.pop(rng.randrange(len(node.untried)))
                 next_state = self.game.apply_move(node.state, move)
-                prior = self._move_prior(node.state, move) if use_prior else 0.0
                 child = _Node(
                     next_state,
                     node.state.to_move,
-                    self.game.legal_moves(next_state),
-                    prior=prior,
+                    self._tree_moves(next_state, self.game.legal_moves(next_state)),
                 )
                 node.children[move] = child
                 node = child
@@ -220,6 +241,9 @@ class MCTSAgent:
             "c": self.c,
             "rollout": self.rollout_policy,
             "uct_variant": self.uct_variant,
+            "tree_policy": self.tree_policy,
+            "root_legal_count": len(legal_moves),
+            "root_candidate_count": root_candidate_count,
             "candidates": [
                 {
                     "move": m,
@@ -232,8 +256,6 @@ class MCTSAgent:
                         root.visits,
                         self.c,
                         variant=self.uct_variant,
-                        prior=child.prior,
-                        bias_weight=self.bias_weight,
                     ),
                 }
                 for m, child in sorted(root.children.items())

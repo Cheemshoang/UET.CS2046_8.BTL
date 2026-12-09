@@ -1,0 +1,67 @@
+{
+  "scope": "Common-opponent Gomoku Elo view plus VS Code compilation setup",
+  "date_local": "2026-12-09",
+  "primary_gomoku_games": 150,
+  "games_per_player": 50,
+  "first_second_per_pair": [
+    25,
+    25
+  ],
+  "primary_reference": "EULRING 2016, published Freestyle15 rating 1268",
+  "primary_estimates": {
+    "Alpha-beta": {
+      "elo": 1070.2,
+      "ci95": 111.8,
+      "games": 50
+    },
+    "MCTS": {
+      "elo": 1281.8,
+      "ci95": 95.9,
+      "games": 50
+    },
+    "Pure NNUE": {
+      "elo": 1268.0,
+      "ci95": 95.8,
+      "games": 50
+    }
+  },
+  "pela_games_preserved": 50,
+  "pela_outcome": [
+    6,
+    0,
+    44
+  ],
+  "two_reference_sensitivity": {
+    "elo": 1248.3,
+    "ci95": 78.2,
+    "games": 100
+  },
+  "selection_timing": "Exploratory reanalysis selected after the two-reference outcomes were inspected; not independent validation",
+  "raw_archive_sha256": "afea7240e3ab8ece618a11809e3fe68025577671e1761421ee9e69c5f24b3268",
+  "raw_records_modified": false,
+  "new_matches_run": 0,
+  "tests": "7 Pure NNUE protocol and Elo tests passed, including equal 50-game reference coverage",
+  "main_pdf_pages": 5,
+  "slides": 24,
+  "note_pages": 23,
+  "desktop_compiler": "success",
+  "clean_source_builds_match_all_pages": true,
+  "vscode": {
+    "extension": "LaTeX Workshop 10.20.1",
+    "settings": ".vscode/settings.json",
+    "settings_sha256": "5f4f2c5a40c0f9c3b97375c418177939e7a9dbd14f9bf990e113d20098d6266d",
+    "directive": "% !LW recipe = latexmk (XeLaTeX)",
+    "installed_parser_match": true,
+    "recipe_command_compiled_from_workspace_root": true,
+    "gui_build_not_tested": true
+  },
+  "artifacts_sha256": {
+    "paper/main.pdf": "01c6316a30bad208dd18b2b7e1e2d00813b86f3b0831627c48fe49226cac8d42",
+    "paper/slide.pdf": "41a5fd0daf93b34852c034437dda18c38777022391c4f391a0003a9e691132b4",
+    "paper/slides/notes.pdf": "5e320c562479717a2746b179308fee06e7e567312aa734fef2db37a84d536074",
+    "output/paper-source.zip": "33b57c34768f9025401621972343948bae09f29296f85d821db9c3f2c0f12e5a",
+    "output/slides-source.zip": "023e21eb68f940e996cb57297edb60481836d45bead3bc07740981db4d589a65"
+  },
+  "subsequent_editorial_validation": "paper/data/paper_five_page_validation.json",
+  "subsequent_elo_label_validation": "paper/data/elo_label_validation.json"
+}

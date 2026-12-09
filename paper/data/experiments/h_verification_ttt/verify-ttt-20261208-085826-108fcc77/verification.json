@@ -1,0 +1,49 @@
+[
+  {
+    "label": "Heuristic-tree MCTS",
+    "strategy": "mcts",
+    "params": {
+      "c": 1.4,
+      "uct_variant": "standard",
+      "rollout_policy": "heuristic",
+      "max_rollout_steps": 9,
+      "bias_weight": 1.0,
+      "tree_policy": "heuristic"
+    },
+    "budget": {
+      "iterations": 100,
+      "timeout_seconds": 30
+    },
+    "seed": 42,
+    "never_loses": true,
+    "elapsed_ms": 969.82,
+    "total_reachable_states": 585,
+    "total_bot_decisions": 435,
+    "total_terminal_wins": 215,
+    "total_terminal_draws": 20,
+    "total_terminal_losses": 0,
+    "counterexample": null,
+    "sides": {
+      "X": {
+        "bot_side": 1,
+        "never_loses": true,
+        "reachable_states": 180,
+        "bot_decisions": 143,
+        "terminal_wins": 87,
+        "terminal_draws": 8,
+        "terminal_losses": 0,
+        "counterexample": null
+      },
+      "O": {
+        "bot_side": -1,
+        "never_loses": true,
+        "reachable_states": 405,
+        "bot_decisions": 292,
+        "terminal_wins": 128,
+        "terminal_draws": 12,
+        "terminal_losses": 0,
+        "counterexample": null
+      }
+    }
+  }
+]

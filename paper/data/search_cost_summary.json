@@ -1,0 +1,38 @@
+[
+  {
+    "game": "tic_tac_toe",
+    "alpha_beta": false,
+    "positions": 6,
+    "depth": 9,
+    "mean_nodes": 92947,
+    "mean_cutoffs": 0,
+    "mean_median_ms": 1396.6959833245103
+  },
+  {
+    "game": "tic_tac_toe",
+    "alpha_beta": true,
+    "positions": 6,
+    "depth": 9,
+    "mean_nodes": 705.8333333333334,
+    "mean_cutoffs": 329.3333333333333,
+    "mean_median_ms": 20.64428333930361
+  },
+  {
+    "game": "gomoku",
+    "alpha_beta": false,
+    "positions": 11,
+    "depth": 3,
+    "mean_nodes": 260.72727272727275,
+    "mean_cutoffs": 0,
+    "mean_median_ms": 42.25122728067535
+  },
+  {
+    "game": "gomoku",
+    "alpha_beta": true,
+    "positions": 11,
+    "depth": 3,
+    "mean_nodes": 120,
+    "mean_cutoffs": 25.90909090909091,
+    "mean_median_ms": 29.086336355910383
+  }
+]

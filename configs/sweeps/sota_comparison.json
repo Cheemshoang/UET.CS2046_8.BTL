@@ -1,0 +1,78 @@
+[
+  {
+    "game": {
+      "name": "gomoku",
+      "size": 15,
+      "connect": 5
+    },
+    "players": [
+      {
+        "name": "Alpha-Beta Baseline (d=2)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "max_candidates": 8
+        },
+        "budget": {
+          "depth": 2,
+          "timeout_seconds": 30
+        }
+      },
+      {
+        "name": "PVS + NNUE C++17 (d=4)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "pvs": true,
+          "quiescence": true,
+          "eval_mode": "nnue",
+          "max_candidates": 8
+        },
+        "budget": {
+          "depth": 4,
+          "timeout_seconds": 30
+        }
+      }
+    ],
+    "seed": 42,
+    "games": 50,
+    "swap_sides": true
+  },
+  {
+    "game": {
+      "name": "xiangqi"
+    },
+    "players": [
+      {
+        "name": "Alpha-Beta Baseline (d=2)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "max_candidates": 12
+        },
+        "budget": {
+          "depth": 2,
+          "timeout_seconds": 30
+        }
+      },
+      {
+        "name": "PVS + HalfKA NNUE C++17 (d=4)",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "pvs": true,
+          "quiescence": true,
+          "eval_mode": "nnue",
+          "max_candidates": 12
+        },
+        "budget": {
+          "depth": 4,
+          "timeout_seconds": 30
+        }
+      }
+    ],
+    "seed": 242,
+    "games": 50,
+    "swap_sides": true
+  }
+]

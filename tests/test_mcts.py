@@ -4,10 +4,19 @@ import unittest
 
 from src.contracts import State
 from src.games.connect_n import ConnectN
-from src.strategies.mcts import MCTSAgent, _Node, uct_score
+from src.strategies.mcts import MCTSAgent, UCT_VARIANTS, _Node, uct_score
 
 
 class MCTSTests(unittest.TestCase):
+    def test_only_three_policies_are_available(self):
+        self.assertEqual(UCT_VARIANTS, ("standard", "no_sqrt", "no_log"))
+        for variant in ("ucb1_tuned", "progressive_bias", "puct", "unknown"):
+            with self.subTest(variant=variant):
+                with self.assertRaises(ValueError):
+                    MCTSAgent(ConnectN(), uct_variant=variant)
+                with self.assertRaises(ValueError):
+                    uct_score(0, 0, 0, 1.4, variant=variant)
+
     def test_uct_matches_pdf_and_prioritizes_unvisited(self):
         expected = 7 / 10 + 1.41 * math.sqrt(math.log(21) / 10)
         self.assertAlmostEqual(uct_score(7, 10, 21, 1.41), expected)
@@ -108,7 +117,7 @@ class MCTSTests(unittest.TestCase):
                 state = game_cfg.apply_move(state, (7, 7))
                 state = game_cfg.apply_move(state, (7, 8))
             legal = game_cfg.legal_moves(state)
-            for variant in ("standard", "no_sqrt", "no_log", "ucb1_tuned", "progressive_bias"):
+            for variant in ("standard", "no_sqrt", "no_log"):
                 for policy in ("random", "heuristic"):
                     with self.subTest(game=game_cfg.name, variant=variant, policy=policy):
                         bot = MCTSAgent(game_cfg, c=1.4, rollout_policy=policy, uct_variant=variant)

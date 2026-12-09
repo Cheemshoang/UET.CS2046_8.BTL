@@ -1,0 +1,26 @@
+{
+  "latex-workshop.latex.build.enableMagicComments": true,
+  "latex-workshop.latex.recipe.default": "first",
+  "latex-workshop.latex.recipes": [
+    {
+      "name": "latexmk (pdfLaTeX)",
+      "tools": ["latexmk-pdf"]
+    },
+    {
+      "name": "latexmk (XeLaTeX)",
+      "tools": ["latexmk-xe"]
+    }
+  ],
+  "latex-workshop.latex.tools": [
+    {
+      "name": "latexmk-pdf",
+      "command": "latexmk",
+      "args": ["-cd", "-pdf", "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-halt-on-error", "-outdir=%OUTDIR%", "%DOC%"]
+    },
+    {
+      "name": "latexmk-xe",
+      "command": "latexmk",
+      "args": ["-cd", "-xelatex", "-synctex=1", "-interaction=nonstopmode", "-file-line-error", "-halt-on-error", "-outdir=%OUTDIR%", "%DOC%"]
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "dataset": "e1_gomoku",
+  "source_run": "runs/paper/e1-gomoku/20261130-111053-65619c22",
+  "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-11-30T11:10:53.898522+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 1,
+    "strategies": [
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 55.215,
+  "raw_sha256": "f35dccdb430a7786e652c97064cad5e05850901dfbcfc18098a60ec0e90a991b",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 3,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "Pure Minimax",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": false,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 3,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "seed": 30142,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 31.16,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 3,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 25,
+          "draws": 0,
+          "losses": 25,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 22,
+              "draws": 0,
+              "losses": 3
+            },
+            "second": {
+              "wins": 3,
+              "draws": 0,
+              "losses": 22
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.5,
+          "loss_rate": 0.5,
+          "score_rate": 0.5,
+          "moves": 779,
+          "mean_think_ms": 26.219607188703467,
+          "median_think_ms": 25.146,
+          "mean_nodes": 106.85750962772785,
+          "mean_cutoffs": 23.930680359435172
+        },
+        {
+          "player": {
+            "name": "Pure Minimax",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": false,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 3,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 25,
+          "draws": 0,
+          "losses": 25,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "by_side": {
+            "first": {
+              "wins": 22,
+              "draws": 0,
+              "losses": 3
+            },
+            "second": {
+              "wins": 3,
+              "draws": 0,
+              "losses": 22
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.5,
+          "loss_rate": 0.5,
+          "score_rate": 0.5,
+          "moves": 779,
+          "mean_think_ms": 42.509802310654685,
+          "median_think_ms": 36.445,
+          "mean_nodes": 243.9165596919127,
+          "mean_cutoffs": 0
+        }
+      ]
+    }
+  ]
+}

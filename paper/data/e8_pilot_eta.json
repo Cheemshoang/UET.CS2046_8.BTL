@@ -1,0 +1,13 @@
+{
+  "source_run": "runs/paper/pilot-e8-xiangqi/20261201-133626-db9a2908",
+  "pilot_games": 2,
+  "pilot_wall_seconds": 392.9111863,
+  "sum_elapsed_seconds": 720.1229510000001,
+  "sum_thinking_seconds": 719.6505119999999,
+  "main_games": 50,
+  "main_jobs": 4,
+  "base_estimate_seconds": 4500.76844375,
+  "conservative_estimate_seconds": 6751.152665625001,
+  "main_limit_seconds": 7200,
+  "rule": "Project all 50 games from both complete side-swapped pilots; 1.5x allowance; no use of pilot outcomes for tuning."
+}

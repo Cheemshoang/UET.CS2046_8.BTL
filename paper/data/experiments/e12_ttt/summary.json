@@ -1,0 +1,306 @@
+{
+  "dataset": "e12_ttt",
+  "source_run": "runs/paper/e12-ttt/20261130-151738-37734251",
+  "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-11-30T15:17:38.966666+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "src.strategies.mcts:MCTSAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 10.6200431,
+  "raw_sha256": "e9424fa414c9e9b97f1369a2294b9ad5ac523abff6be4150c03eff088d6219b9",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Rollout Challenger (rollout_policy=random)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 500,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 60042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.84,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 4,
+          "draws": 46,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 4,
+              "draws": 21,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.08,
+          "loss_rate": 0.0,
+          "score_rate": 0.54,
+          "moves": 221,
+          "mean_think_ms": 47.84531221719457,
+          "median_think_ms": 3.887,
+          "mean_nodes": 727.4977375565611,
+          "mean_cutoffs": 328.38009049773757
+        },
+        {
+          "player": {
+            "name": "MCTS Rollout Challenger (rollout_policy=random)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "random",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 500,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 46,
+          "losses": 4,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 221,
+          "root_revisit_decisions": 221,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 21,
+              "losses": 4
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.08,
+          "score_rate": 0.46,
+          "moves": 221,
+          "mean_think_ms": 20.53464253393665,
+          "median_think_ms": 16.907,
+          "mean_nodes": 195.66968325791856,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "tic_tac_toe",
+          "size": 3,
+          "connect": 3
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "name": "MCTS Rollout Challenger (rollout_policy=heuristic)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 500,
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 60042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 8.84,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 9,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 4,
+          "draws": 46,
+          "losses": 0,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 4,
+              "draws": 21,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.08,
+          "loss_rate": 0.0,
+          "score_rate": 0.54,
+          "moves": 221,
+          "mean_think_ms": 43.15206334841629,
+          "median_think_ms": 3.575,
+          "mean_nodes": 700.1221719457013,
+          "mean_cutoffs": 318.1764705882353
+        },
+        {
+          "player": {
+            "name": "MCTS Rollout Challenger (rollout_policy=heuristic)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 0.5,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 225,
+              "bias_weight": 1.0
+            },
+            "budget": {
+              "iterations": 500,
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 0,
+          "draws": 46,
+          "losses": 4,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 221,
+          "root_revisit_decisions": 221,
+          "by_side": {
+            "first": {
+              "wins": 0,
+              "draws": 25,
+              "losses": 0
+            },
+            "second": {
+              "wins": 0,
+              "draws": 21,
+              "losses": 4
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.0,
+          "loss_rate": 0.08,
+          "score_rate": 0.46,
+          "moves": 221,
+          "mean_think_ms": 20.0801221719457,
+          "median_think_ms": 13.961,
+          "mean_nodes": 171.45248868778282,
+          "mean_cutoffs": 0
+        }
+      ]
+    }
+  ]
+}

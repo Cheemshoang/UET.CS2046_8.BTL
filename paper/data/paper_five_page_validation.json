@@ -1,0 +1,39 @@
+{
+  "scope": "Editorial shortening of the main paper; experiments and search implementation unchanged",
+  "date_local": "2026-12-09",
+  "before_pages": 6,
+  "main_pdf_pages": 5,
+  "tex_source_word_tokens_before": 3222,
+  "tex_source_word_tokens_after": 2382,
+  "word_count_method": "Alphabetic tokens in five main TeX sources, including command names and captions",
+  "font_and_margins_unchanged": true,
+  "formulas_tables_and_figures_retained": true,
+  "new_matches_run": 0,
+  "visually_checked_pages": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "desktop_compile": "success",
+  "local_compile": "success",
+  "source_zip_clean_build_passed": true,
+  "source_zip_all_pages_pixel_identical": true,
+  "layout_diagnostics": "No overfull boxes or undefined references/citations. Underfull spacing warnings visually reviewed.",
+  "main_pdf_sha256": "01c6316a30bad208dd18b2b7e1e2d00813b86f3b0831627c48fe49226cac8d42",
+  "source_zip_sha256": "33b57c34768f9025401621972343948bae09f29296f85d821db9c3f2c0f12e5a",
+  "sources_sha256": {
+    "paper/main.tex": "69c1538d9fb7c721ee7e8ae4d048cbb413733b783a8b49ebc77e13765cecc7fe",
+    "paper/neural.tex": "bcf6b5abc3af6a1faa2b6e83535fade2065bef107d1307a5d7ff709a736e2573",
+    "paper/heuristic_results.tex": "26b66e11e8bd89b7369169ef8cea27ab1e7c4511b45070448032339bf3db1fbf",
+    "paper/pure_nnue_results.tex": "032ba5f43f96de5bd2526f7e6378af104bbcffb5b9c742e21952767498c7fae9",
+    "paper/xiangqi_neural_results.tex": "a8b7893b256b6039f98820758c747923bf6bb2ee790ee8dae7312277255dd8cb"
+  },
+  "not_run": [
+    "New matches",
+    "Full repository test suite",
+    "VS Code GUI build"
+  ],
+  "subsequent_elo_label_validation": "paper/data/elo_label_validation.json"
+}

@@ -1,0 +1,12 @@
+{
+  "os": "Windows 11 build 26300",
+  "ram_bytes": 25598787584,
+  "device": "CPU",
+  "python": "3.14.0",
+  "gpu_used": false,
+  "cpu": {
+    "Name": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "NumberOfCores": 4,
+    "NumberOfLogicalProcessors": 8
+  }
+}

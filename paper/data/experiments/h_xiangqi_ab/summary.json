@@ -1,0 +1,162 @@
+{
+  "dataset": "h_xiangqi_ab",
+  "source_run": "runs/heuristic/h_xiangqi_ab/20261208-085827-4d0f90f8",
+  "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-12-08T08:58:27.937372+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "src.strategies.mcts:MCTSAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ]
+  },
+  "wall_seconds": 896.2032485000018,
+  "raw_sha256": "3578c57483d94068b40c61e0899baf48595cd2d38fc42d07f9c9ff6b8d4652dc",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "xiangqi",
+          "max_halfmoves": 120
+        },
+        "players": [
+          {
+            "name": "Xiangqi Alpha-Beta",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 16
+            },
+            "budget": {
+              "depth": 3,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "Xiangqi MCTS Heuristic",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 8,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 64,
+              "timeout_seconds": 120
+            }
+          }
+        ],
+        "games": 50,
+        "seed": 170042,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 44.8,
+      "players": [
+        {
+          "player": {
+            "name": "Xiangqi Alpha-Beta",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 16
+            },
+            "budget": {
+              "depth": 3,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 29,
+          "draws": 0,
+          "losses": 21,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 23,
+              "draws": 0,
+              "losses": 2
+            },
+            "second": {
+              "wins": 6,
+              "draws": 0,
+              "losses": 19
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.58,
+          "loss_rate": 0.42,
+          "score_rate": 0.58,
+          "moves": 1122,
+          "mean_think_ms": 2013.2878770053476,
+          "median_think_ms": 2041.376,
+          "mean_nodes": 862.6675579322638,
+          "mean_cutoffs": 193.6818181818182
+        },
+        {
+          "player": {
+            "name": "Xiangqi MCTS Heuristic",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 8,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 64,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 21,
+          "draws": 0,
+          "losses": 29,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 1118,
+          "root_revisit_decisions": 1118,
+          "by_side": {
+            "first": {
+              "wins": 19,
+              "draws": 0,
+              "losses": 6
+            },
+            "second": {
+              "wins": 2,
+              "draws": 0,
+              "losses": 23
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.42,
+          "loss_rate": 0.58,
+          "score_rate": 0.42,
+          "moves": 1118,
+          "mean_think_ms": 1041.8834141323794,
+          "median_think_ms": 995.6085,
+          "mean_nodes": 62.310375670840784,
+          "mean_cutoffs": 0
+        }
+      ]
+    }
+  ]
+}

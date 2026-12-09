@@ -1,0 +1,20 @@
+{
+  "date_local": "2026-12-08",
+  "retained_mcts_decision_and_metrics_comparisons": 36,
+  "reference_commit": "e095194d1d3019618d2dfc412629645952594fea",
+  "tests": "40 selected unit tests passed (4 optional Torch tests skipped); 3 NNUE tool tests passed; 2 web API tests passed outside the socket-restricted sandbox.",
+  "training_smoke": "Not run: PyTorch is not installed.",
+  "pdf_pages": {
+    "main": 5,
+    "supplement": 10,
+    "slide": 20,
+    "presenter_notes": 19
+  },
+  "visually_checked": "All main, supplement, slide and notes pages checked; no overfull boxes or undefined citations/references.",
+  "existing_raw_match_logs_unchanged": true,
+  "source_bundle_clean_builds_and_raster_comparisons": {
+    "paper_pages": 5,
+    "slide_pages": 20,
+    "all_match_inspected_output": true
+  }
+}

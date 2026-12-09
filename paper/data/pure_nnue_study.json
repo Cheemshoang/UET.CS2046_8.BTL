@@ -1,0 +1,601 @@
+{
+  "new_games": 200,
+  "new_cohorts": 4,
+  "calibration_games": 300,
+  "gomoku_calibration_games": 200,
+  "primary_gomoku_calibration_games": 150,
+  "gomoku_sensitivity_games": 50,
+  "xiangqi_calibration_games": 100,
+  "calibration_cohorts": 6,
+  "rating_model": "Gomoku: published Freestyle15 anchors; Xiangqi: nominal UCI_Elo references. Anchored score likelihood, half-game draw prior, conditional 95% Fisher intervals. Sweeps: one-sided bound only. TTT: three-player Bradley-Terry, AB=1000, 0.4 virtual draw games per pair.",
+  "external_elo": {
+    "Alpha-beta": {
+      "elo": 1070.2,
+      "ci95": 111.8,
+      "games": 50
+    },
+    "MCTS": {
+      "elo": 1281.8,
+      "ci95": 95.9,
+      "games": 50
+    },
+    "Pure NNUE": {
+      "elo": 1268.0,
+      "ci95": 95.8,
+      "games": 50
+    }
+  },
+  "anchors": {
+    "source": "https://gomocup.org/elo-ratings/",
+    "accessed": "2026-12-08",
+    "rating_pool": "Freestyle15",
+    "anchors": [
+      {
+        "id": "EULRING16",
+        "name": "EULRING 2016",
+        "engine_name": "EULRING 2016",
+        "version": "3.0",
+        "official_elo": 1268,
+        "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\EULRING16\\pbrain-Eulring.exe",
+        "movetime_ms": 200,
+        "download_url": "https://download.gomocup.com/ai/EULRING16.zip",
+        "archive_sha256": "9bb13c5627a3bba9e74563d9ccb7d70b473eda2a6806869c2390804b01387711",
+        "exe_sha256": "c8a45900d512655b6258910266af816383718e4f5f64b3f5a09c56537a3232d0",
+        "self_test": "OK (mv1=(8, 6), mv2=(7, 5), restart=True, block3=True)"
+      },
+      {
+        "id": "PELA23",
+        "name": "PELA 2023",
+        "engine_name": "PELA 2023",
+        "version": "7.9",
+        "official_elo": 1549,
+        "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\PELA23\\pbrain-pela.exe",
+        "movetime_ms": 200,
+        "download_url": "https://download.gomocup.com/ai/PELA23.zip",
+        "archive_sha256": "f5a760a6f2e0e1081ce2562afb0e22b53e6a26ac1b8cd59f8cee2e1047333260",
+        "exe_sha256": "b97df7a37c850d9c8d101c30b89d055f072a1b78441eaca052292ff1bb20c411",
+        "self_test": "OK (mv1=(9, 8), mv2=(9, 9), restart=True, block3=True)"
+      }
+    ],
+    "interpretation": "Local calibrated performance estimates, not official Gomocup entries; local time controls and starting positions differ."
+  },
+  "primary_elo_scope": "Same EULRING 2016 opponent, 50 side-balanced games per player; post-hoc exploratory reanalysis",
+  "pure_nnue_two_reference_sensitivity": {
+    "elo": 1248.3,
+    "ci95": 78.2,
+    "games": 100
+  },
+  "ttt_internal_elo": {
+    "Alpha-beta": 1000.0,
+    "MCTS": 1000.0,
+    "Pure NNUE": 1000.0
+  },
+  "ttt_rating_games": 150,
+  "xiangqi_nominal_elo": {
+    "elo": 1794.5,
+    "ci95": 86.1,
+    "games": 100
+  },
+  "xiangqi_reference": {
+    "engine_id": "Fairy-Stockfish 14 LB",
+    "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\fairy_stockfish\\fairy-stockfish-largeboard_x86-64-modern.exe",
+    "min_elo": 500,
+    "max_elo": 2850,
+    "rank_base": 1,
+    "probe_move": "b1c3",
+    "uci_elo_ladder": [
+      500,
+      750,
+      1050,
+      1350,
+      1550,
+      1675,
+      1800,
+      1925,
+      2050
+    ],
+    "exe_sha256": "09e76dd58fe366c55acc53677599511b8a1ab2ff7724cb248c0bf060a2cfefeb",
+    "interpretation": "Nominal UCI_Elo reference scale; not a validated world Xiangqi rating"
+  },
+  "xiangqi_calibration_raw_sha256": "dddd8486b7a01bba215213fe8000931afdf321c7dc176ceb9e1512e8b087fdf5",
+  "calibration_raw_sha256": "afea7240e3ab8ece618a11809e3fe68025577671e1761421ee9e69c5f24b3268",
+  "gomoku_budget_revision": {
+    "source_run": "runs\\heuristic\\p_gomocup_gomoku\\20261208-154528-92bc86a6",
+    "primary_games": 200,
+    "selection": "AB and MCTS versus EULRING, Pure NNUE versus both anchors; complete 50-game cohorts; excluded source games preserved",
+    "preserved_games": 186
+  },
+  "pure_ttt_verification": "data\\pure_verification_ttt\\verify-ttt-20261208-154813-e1fb667d\\verification.json",
+  "pure_ttt_verification_sha256": "e192240ebf0b656b8bc92e81847c8a048c12b76c511be1fd08c44c8325362dc2",
+  "baseline": "h_validation_*; hybrid opponents h_neural_pairs_*; Pure opponents p_neural_pairs_*",
+  "games": {
+    "ttt": {
+      "checkpoint": {
+        "dest": "nnue_ttt.nnue",
+        "src": "milestones/0.25h/nnue_ttt.nnue",
+        "game": "tic_tac_toe",
+        "engine": "C++17 PVS + PureNNUE (0% heuristic)",
+        "milestone": "0.25h",
+        "selection_reason": "Nash Optimal (0 losses across exhaustive Minimax Oracle)",
+        "external_elo": null,
+        "h2h_vs_heuristic": "Oracle 0 losses (Nash Optimal)",
+        "bytes": 25752,
+        "sha256": "74e74bf544824b8ac4140fc70341899bbae8ad9f891f461482a9653932040486"
+      },
+      "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+      "raw_sha256": "f6aa2f3b876f2118a073349e9db1198fbe6a12d75e0452b168e8bf8494e4488e",
+      "native_pure_decisions": 450,
+      "comparisons": [
+        {
+          "opponent": "AB",
+          "old": {
+            "player": {
+              "name": "PVS + NNUE",
+              "strategy": "src.strategies.minimax:MinimaxAgent",
+              "params": {
+                "alpha_beta": true,
+                "move_ordering": true,
+                "iterative_deepening": false,
+                "use_tt": true,
+                "max_candidates": 8,
+                "radius": 1,
+                "pvs": true,
+                "quiescence": true,
+                "eval_mode": "nnue"
+              },
+              "budget": {
+                "depth": 9,
+                "timeout_seconds": 120
+              }
+            },
+            "wins": 0,
+            "draws": 50,
+            "losses": 0,
+            "first_games": 25,
+            "second_games": 25,
+            "technical_losses": 0,
+            "mcts_decisions": 0,
+            "root_revisit_decisions": 0,
+            "by_side": {
+              "first": {
+                "wins": 0,
+                "draws": 25,
+                "losses": 0
+              },
+              "second": {
+                "wins": 0,
+                "draws": 25,
+                "losses": 0
+              }
+            },
+            "normal_games": 50,
+            "win_rate": 0.0,
+            "loss_rate": 0.0,
+            "score_rate": 0.5,
+            "moves": 225,
+            "mean_think_ms": 11.385946666666667,
+            "median_think_ms": 4.171,
+            "mean_nodes": 939.5466666666666,
+            "mean_cutoffs": 416.8488888888889
+          },
+          "new": {
+            "player": {
+              "name": "PVS + Pure NNUE (0.25h)",
+              "strategy": "src.strategies.minimax:MinimaxAgent",
+              "params": {
+                "alpha_beta": true,
+                "move_ordering": true,
+                "iterative_deepening": false,
+                "use_tt": true,
+                "max_candidates": 8,
+                "radius": 1,
+                "pvs": true,
+                "quiescence": true,
+                "eval_mode": "pure_nnue",
+                "use_cpp": true,
+                "nnue_weights": "src/neural/weights/pure_rl/nnue_ttt.nnue"
+              },
+              "budget": {
+                "depth": 9,
+                "timeout_seconds": 120
+              }
+            },
+            "wins": 0,
+            "draws": 50,
+            "losses": 0,
+            "first_games": 25,
+            "second_games": 25,
+            "technical_losses": 0,
+            "mcts_decisions": 0,
+            "root_revisit_decisions": 0,
+            "by_side": {
+              "first": {
+                "wins": 0,
+                "draws": 25,
+                "losses": 0
+              },
+              "second": {
+                "wins": 0,
+                "draws": 25,
+                "losses": 0
+              }
+            },
+            "normal_games": 50,
+            "win_rate": 0.0,
+            "loss_rate": 0.0,
+            "score_rate": 0.5,
+            "moves": 225,
+            "mean_think_ms": 11.75064,
+            "median_think_ms": 4.916,
+            "mean_nodes": 996.9111111111112,
+            "mean_cutoffs": 462.52444444444444
+          },
+          "score_change_percentage_points": 0.0
+        },
+        {
+          "opponent": "MCTS",
+          "old": {
+            "player": {
+              "name": "PVS + NNUE",
+              "strategy": "src.strategies.minimax:MinimaxAgent",
+              "params": {
+                "alpha_beta": true,
+                "move_ordering": true,
+                "iterative_deepening": false,
+                "use_tt": true,
+                "max_candidates": 8,
+                "radius": 1,
+                "pvs": true,
+                "quiescence": true,
+                "eval_mode": "nnue"
+              },
+              "budget": {
+                "depth": 9,
+                "timeout_seconds": 120
+              }
+            },
+            "wins": 0,
+            "draws": 50,
+            "losses": 0,
+            "first_games": 25,
+            "second_games": 25,
+            "technical_losses": 0,
+            "mcts_decisions": 0,
+            "root_revisit_decisions": 0,
+            "by_side": {
+              "first": {
+                "wins": 0,
+                "draws": 25,
+                "losses": 0
+              },
+              "second": {
+                "wins": 0,
+                "draws": 25,
+                "losses": 0
+              }
+            },
+            "normal_games": 50,
+            "win_rate": 0.0,
+            "loss_rate": 0.0,
+            "score_rate": 0.5,
+            "moves": 225,
+            "mean_think_ms": 12.237031111111111,
+            "median_think_ms": 5.665,
+            "mean_nodes": 952.2222222222222,
+            "mean_cutoffs": 420.1111111111111
+          },
+          "new": {
+            "player": {
+              "name": "PVS + Pure NNUE (0.25h)",
+              "strategy": "src.strategies.minimax:MinimaxAgent",
+              "params": {
+                "alpha_beta": true,
+                "move_ordering": true,
+                "iterative_deepening": false,
+                "use_tt": true,
+                "max_candidates": 8,
+                "radius": 1,
+                "pvs": true,
+                "quiescence": true,
+                "eval_mode": "pure_nnue",
+                "use_cpp": true,
+                "nnue_weights": "src/neural/weights/pure_rl/nnue_ttt.nnue"
+              },
+              "budget": {
+                "depth": 9,
+                "timeout_seconds": 120
+              }
+            },
+            "wins": 0,
+            "draws": 50,
+            "losses": 0,
+            "first_games": 25,
+            "second_games": 25,
+            "technical_losses": 0,
+            "mcts_decisions": 0,
+            "root_revisit_decisions": 0,
+            "by_side": {
+              "first": {
+                "wins": 0,
+                "draws": 25,
+                "losses": 0
+              },
+              "second": {
+                "wins": 0,
+                "draws": 25,
+                "losses": 0
+              }
+            },
+            "normal_games": 50,
+            "win_rate": 0.0,
+            "loss_rate": 0.0,
+            "score_rate": 0.5,
+            "moves": 225,
+            "mean_think_ms": 13.138395555555556,
+            "median_think_ms": 5.517,
+            "mean_nodes": 1096.2222222222222,
+            "mean_cutoffs": 506.77777777777777
+          },
+          "score_change_percentage_points": 0.0
+        }
+      ]
+    },
+    "gomoku": {
+      "checkpoint": {
+        "dest": "nnue_gomoku.nnue",
+        "src": "milestones/7.5h/nnue_gomoku.nnue",
+        "game": "gomoku",
+        "engine": "C++17 PVS + PureNNUE (0% heuristic)",
+        "milestone": "7.5h",
+        "selection_reason": "Peak #1 Official Gomocup Elo (+185.7 Elo over C++17 PVS + Heuristic)",
+        "external_elo": "1593.2 +- 144.1 (17.0/36, 47.2%)",
+        "h2h_vs_heuristic": "7.5/12 (62.5%, +85.0 Elo)",
+        "bytes": 840352,
+        "sha256": "c5ac608a7dd01f13c610604994e54d043a1b231439247451a5ece71b2be62ca7"
+      },
+      "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+      "raw_sha256": "4e19a4d3fd0a82a9eb95ea94db133de5a053cf4a374924f4994baed86a17bd8b",
+      "native_pure_decisions": 2690,
+      "comparisons": [
+        {
+          "opponent": "AB",
+          "old": {
+            "player": {
+              "name": "PVS + NNUE",
+              "strategy": "src.strategies.minimax:MinimaxAgent",
+              "params": {
+                "alpha_beta": true,
+                "move_ordering": true,
+                "iterative_deepening": false,
+                "use_tt": true,
+                "max_candidates": 8,
+                "radius": 1,
+                "pvs": true,
+                "quiescence": true,
+                "eval_mode": "nnue"
+              },
+              "budget": {
+                "depth": 4,
+                "timeout_seconds": 120
+              }
+            },
+            "wins": 33,
+            "draws": 0,
+            "losses": 17,
+            "first_games": 25,
+            "second_games": 25,
+            "technical_losses": 0,
+            "mcts_decisions": 0,
+            "root_revisit_decisions": 0,
+            "by_side": {
+              "first": {
+                "wins": 25,
+                "draws": 0,
+                "losses": 0
+              },
+              "second": {
+                "wins": 8,
+                "draws": 0,
+                "losses": 17
+              }
+            },
+            "normal_games": 50,
+            "win_rate": 0.66,
+            "loss_rate": 0.34,
+            "score_rate": 0.66,
+            "moves": 1028,
+            "mean_think_ms": 32.45059727626459,
+            "median_think_ms": 25.351,
+            "mean_nodes": 346.8735408560311,
+            "mean_cutoffs": 78.5272373540856
+          },
+          "new": {
+            "player": {
+              "name": "PVS + Pure NNUE (7.5h)",
+              "strategy": "src.strategies.minimax:MinimaxAgent",
+              "params": {
+                "alpha_beta": true,
+                "move_ordering": true,
+                "iterative_deepening": false,
+                "use_tt": true,
+                "max_candidates": 8,
+                "radius": 1,
+                "pvs": true,
+                "quiescence": true,
+                "eval_mode": "pure_nnue",
+                "use_cpp": true,
+                "nnue_weights": "src/neural/weights/pure_rl/nnue_gomoku.nnue"
+              },
+              "budget": {
+                "depth": 4,
+                "timeout_seconds": 120
+              }
+            },
+            "wins": 33,
+            "draws": 0,
+            "losses": 17,
+            "first_games": 25,
+            "second_games": 25,
+            "technical_losses": 0,
+            "mcts_decisions": 0,
+            "root_revisit_decisions": 0,
+            "by_side": {
+              "first": {
+                "wins": 18,
+                "draws": 0,
+                "losses": 7
+              },
+              "second": {
+                "wins": 15,
+                "draws": 0,
+                "losses": 10
+              }
+            },
+            "normal_games": 50,
+            "win_rate": 0.66,
+            "loss_rate": 0.34,
+            "score_rate": 0.66,
+            "moves": 906,
+            "mean_think_ms": 38.23936644591611,
+            "median_think_ms": 33.272,
+            "mean_nodes": 736.9437086092715,
+            "mean_cutoffs": 223.76158940397352
+          },
+          "score_change_percentage_points": 0.0
+        },
+        {
+          "opponent": "MCTS",
+          "old": {
+            "player": {
+              "name": "PVS + NNUE",
+              "strategy": "src.strategies.minimax:MinimaxAgent",
+              "params": {
+                "alpha_beta": true,
+                "move_ordering": true,
+                "iterative_deepening": false,
+                "use_tt": true,
+                "max_candidates": 8,
+                "radius": 1,
+                "pvs": true,
+                "quiescence": true,
+                "eval_mode": "nnue"
+              },
+              "budget": {
+                "depth": 4,
+                "timeout_seconds": 120
+              }
+            },
+            "wins": 14,
+            "draws": 0,
+            "losses": 36,
+            "first_games": 25,
+            "second_games": 25,
+            "technical_losses": 0,
+            "mcts_decisions": 0,
+            "root_revisit_decisions": 0,
+            "by_side": {
+              "first": {
+                "wins": 14,
+                "draws": 0,
+                "losses": 11
+              },
+              "second": {
+                "wins": 0,
+                "draws": 0,
+                "losses": 25
+              }
+            },
+            "normal_games": 50,
+            "win_rate": 0.28,
+            "loss_rate": 0.72,
+            "score_rate": 0.28,
+            "moves": 717,
+            "mean_think_ms": 34.72597350069735,
+            "median_think_ms": 23.563,
+            "mean_nodes": 345.91771269177127,
+            "mean_cutoffs": 78.84797768479777
+          },
+          "new": {
+            "player": {
+              "name": "PVS + Pure NNUE (7.5h)",
+              "strategy": "src.strategies.minimax:MinimaxAgent",
+              "params": {
+                "alpha_beta": true,
+                "move_ordering": true,
+                "iterative_deepening": false,
+                "use_tt": true,
+                "max_candidates": 8,
+                "radius": 1,
+                "pvs": true,
+                "quiescence": true,
+                "eval_mode": "pure_nnue",
+                "use_cpp": true,
+                "nnue_weights": "src/neural/weights/pure_rl/nnue_gomoku.nnue"
+              },
+              "budget": {
+                "depth": 4,
+                "timeout_seconds": 120
+              }
+            },
+            "wins": 29,
+            "draws": 4,
+            "losses": 17,
+            "first_games": 25,
+            "second_games": 25,
+            "technical_losses": 0,
+            "mcts_decisions": 0,
+            "root_revisit_decisions": 0,
+            "by_side": {
+              "first": {
+                "wins": 12,
+                "draws": 3,
+                "losses": 10
+              },
+              "second": {
+                "wins": 17,
+                "draws": 1,
+                "losses": 7
+              }
+            },
+            "normal_games": 50,
+            "win_rate": 0.58,
+            "loss_rate": 0.34,
+            "score_rate": 0.62,
+            "moves": 1784,
+            "mean_think_ms": 59.301277466367715,
+            "median_think_ms": 38.7815,
+            "mean_nodes": 855.8094170403588,
+            "mean_cutoffs": 223.35594170403587
+          },
+          "score_change_percentage_points": 34.0
+        }
+      ]
+    }
+  },
+  "source_sha256": {
+    "scripts/run_pure_nnue_study.py": "52e683ad8b4c05c1edf50c73d4add9c8c8efa4531e42026b428bb93202501999",
+    "scripts/run_gomocup_study.py": "7d59290e5412c9b86b85e2a8e249eebb99341affee0c6c0541bea2104fab5ebe",
+    "scripts/run_xiangqi_elo_study.py": "a4313da78e51d5c1b5d4c233b7667e4c02bb0d0474999c1ec22178d56b3075f2",
+    "scripts/resume_paper_run.py": "146db2f5edb7d95469c6c24d5f18aaef1f27256dd0110d694492a09f4493231d",
+    "scripts/render_pure_nnue_results.py": "de1fbca1ac1019bc721c0d9b235b8202b2b7ae43f08dfbff3dc4dec117133c9a",
+    "scripts/evaluate_external_elo.py": "831bf4e97971a73b2f8304d06e46f284f62f14e3f955fbc3afd37cddc52dbaad",
+    "src/strategies/minimax.py": "8372551478f43f011f7208cb51c4677092af795d396e8d3c45b3258838e76027",
+    "src/strategies/mcts.py": "83c71e53f3ba3ffbedfb2ba4c4fe1d3ade35015ef37c159aed570311fbff691b",
+    "src/neural/cpp_bridge.py": "45ed61e4a2fea5960e0f8245c7298d86f9be8924bf89b5700fe6a6e6595cb0dc",
+    "cpp/engine.cpp": "4c7a269c148b8e854be344b6b342fa5a6c92506db6fb22768ad4bc6c950952ae",
+    "src/neural/cpp_engine.dll": "6161391b76009f0287caea5d9199eaeceac04063cfddec88657774b29b5dfa4e"
+  },
+  "analysis_sources_sha256": {
+    "scripts/run_pure_nnue_study.py": "52e683ad8b4c05c1edf50c73d4add9c8c8efa4531e42026b428bb93202501999",
+    "scripts/run_gomocup_study.py": "7d59290e5412c9b86b85e2a8e249eebb99341affee0c6c0541bea2104fab5ebe",
+    "scripts/run_xiangqi_elo_study.py": "a4313da78e51d5c1b5d4c233b7667e4c02bb0d0474999c1ec22178d56b3075f2",
+    "scripts/resume_paper_run.py": "146db2f5edb7d95469c6c24d5f18aaef1f27256dd0110d694492a09f4493231d",
+    "scripts/render_pure_nnue_results.py": "77e8eb8c8e2e00a6367b12a8788d55a5219318e63efb25108ba42115231a4d7b",
+    "scripts/evaluate_external_elo.py": "96d74f722e07601eab0f48387d5e641c3363f449471f137db4ed9114c28dfe9c",
+    "src/strategies/minimax.py": "8372551478f43f011f7208cb51c4677092af795d396e8d3c45b3258838e76027",
+    "src/strategies/mcts.py": "7ade355898ff259c72fb8dbdb1746ace63f57561c4778e35327d217158715e9b",
+    "src/neural/cpp_bridge.py": "45ed61e4a2fea5960e0f8245c7298d86f9be8924bf89b5700fe6a6e6595cb0dc",
+    "cpp/engine.cpp": "4c7a269c148b8e854be344b6b342fa5a6c92506db6fb22768ad4bc6c950952ae",
+    "src/neural/cpp_engine.dll": "6161391b76009f0287caea5d9199eaeceac04063cfddec88657774b29b5dfa4e"
+  }
+}

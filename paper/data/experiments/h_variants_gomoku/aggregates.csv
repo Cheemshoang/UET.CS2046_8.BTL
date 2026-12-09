@@ -1,0 +1,7 @@
+cohort,game,player_index,variant,rollout,c,iterations,wins,draws,losses,normal_games,technical_losses,win_rate,score_rate,mean_think_ms,median_think_ms
+0,gomoku,0,,,,,2,0,48,50,0,0.04,0.04,16.18084830633284,15.247
+0,gomoku,1,standard,heuristic,1.4,5000,48,0,2,50,0,0.96,0.96,6270.103552706552,6860.639999999999
+1,gomoku,0,,,,,5,0,45,50,0,0.1,0.1,15.839446451612902,13.608
+1,gomoku,1,no_sqrt,heuristic,1.4,5000,45,0,5,50,0,0.9,0.9,6402.505111949686,6520.911
+2,gomoku,0,,,,,7,0,43,50,0,0.14,0.14,15.667478723404255,14.401
+2,gomoku,1,no_log,heuristic,1.4,5000,43,0,7,50,0,0.86,0.86,6289.806850591716,7172.2545

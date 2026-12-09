@@ -32,7 +32,6 @@ hoặc tìm kiếm; chúng cũng không phải quy tắc đánh giá nước t�
 | `candidates` | Chọn và xếp nước cho tìm kiếm có giới hạn | Hai module lượng giá ở trên |
 | Move ordering | Ưu tiên duyệt nước có triển vọng để tăng hiệu quả cắt tỉa | [minimax.py](../src/strategies/minimax.py) |
 | Heuristic rollout | Chọn nước khi mô phỏng cả hai bên trong MCTS | [mcts.py](../src/strategies/mcts.py), `xiangqi_eval.py` |
-| Progressive bias | Đưa điểm ưu tiên nước đi vào một biến thể UCT | `mcts.py` |
 
 `evaluate` trả điểm theo góc nhìn **bên đến lượt**: dương là có lợi, âm là bất lợi.
 `point_score` nhận rõ bên cần chấm. Điểm các game khác thang đo, không so trực tiếp.
@@ -236,26 +235,7 @@ vừa ăn có bị bắt lại hay bỏ lỡ nước chiếu hết.
 
 ## 6. Heuristic chung trong MCTS
 
-### 6.1. Progressive bias
-
-Chỉ `uct_variant="progressive_bias"` dùng prior heuristic:
-
-```text
-UCT = W/N + c × sqrt(ln(N_parent)/N) + bias_weight × prior/(N+1)
-```
-
-| Game | Prior hiện tại |
-| --- | --- |
-| 3×3, Gomoku | `tanh((A + 0.9D) / 5000)` |
-| Cờ tướng | `tanh(move_priority / 1000)` |
-
-Prior được tính khi mở rộng nút con, theo bên chọn nước đó. Với Cờ tướng, prior
-gọi trực tiếp `move_priority`, không có khoản thưởng chiếu 3.000 của `candidates`.
-Prior Cờ tướng có thể âm do mất điểm vị trí; không mặc định nó nằm trong [0, 1].
-Ảnh hưởng của prior giảm khi visits tăng. Các biến thể UCT khác không dùng prior;
-thay policy rollout không tự động bật progressive bias.
-
-### 6.2. Dừng rollout sớm và lượng giá
+### 6.1. Dừng rollout sớm và lượng giá
 
 Giới hạn mặc định là 225 bước cho ConnectN (cả 3×3 và Gomoku), 60 bước cho Cờ
 tướng. Nếu chưa kết thúc khi hết giới hạn:

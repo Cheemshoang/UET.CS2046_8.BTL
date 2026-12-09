@@ -43,9 +43,9 @@ def generate_latex_tables(run_dir: Path, summary_rows: list[dict], matches: list
         "\\begin{table*}[htbp]",
         "\\centering",
         "\\caption{Experimental Matchup Summary}",
-        "\\begin{tabular}{llrrrrrrr}",
+        "\\begin{tabular}{llrrrrrrrrr}",
         "\\hline",
-        "Game & Matchup ($P_1$ vs. $P_2$) & Games & $P_1$ Win\\% & Draw\\% & $P_1$ ms/move & $P_2$ ms/move & $P_1$ Nodes/move & $P_2$ Nodes/move \\\\",
+        "Game & Matchup ($P_1$ vs. $P_2$) & Games & $P_1$ Win\\% & Draw\\% & $P_1$ Score\\% & Errors & $P_1$ ms & $P_2$ ms & $P_1$ Nodes & $P_2$ Nodes \\\\",
         "\\hline",
     ]
 
@@ -59,12 +59,15 @@ def generate_latex_tables(run_dir: Path, summary_rows: list[dict], matches: list
         total = len(group)
         p1_wins = 0
         draws = 0
+        errors = 0
         p1_think, p2_think = 0.0, 0.0
         p1_nodes, p2_nodes = 0, 0
         p1_moves, p2_moves = 0, 0
 
         for m in group:
             res = m.get("result")
+            if m.get("reason", "normal") != "normal":
+                errors += 1
             order = m.get("player_order", [0, 1])
             p1_side = 1 if order[0] == 0 else -1
             if res == 0:
@@ -87,6 +90,7 @@ def generate_latex_tables(run_dir: Path, summary_rows: list[dict], matches: list
 
         win_pct = 100.0 * p1_wins / max(1, total)
         draw_pct = 100.0 * draws / max(1, total)
+        score_pct = 100.0 * (p1_wins + 0.5 * draws) / max(1, total)
         p1_avg_ms = p1_think / max(1, p1_moves)
         p2_avg_ms = p2_think / max(1, p2_moves)
         p1_avg_nodes = p1_nodes / max(1, p1_moves)
@@ -94,8 +98,8 @@ def generate_latex_tables(run_dir: Path, summary_rows: list[dict], matches: list
         matchup_str = f"{p1_label} vs. {p2_label}".replace("_", "\\_")
         g_str = gname.replace("_", "\\_")
         lines.append(
-            f"{g_str} & {matchup_str} & {total} & {win_pct:.1f}\\% & {draw_pct:.1f}\\% & "
-            f"{p1_avg_ms:.2f} & {p2_avg_ms:.2f} & {p1_avg_nodes:.1f} & {p2_avg_nodes:.1f} \\\\"
+            f"{g_str} & {matchup_str} & {total} & {win_pct:.1f}\\% & {draw_pct:.1f}\\% & {score_pct:.1f}\\% & "
+            f"{errors} & {p1_avg_ms:.2f} & {p2_avg_ms:.2f} & {p1_avg_nodes:.1f} & {p2_avg_nodes:.1f} \\\\"
         )
 
     lines.extend([
@@ -201,14 +205,16 @@ def generate_plots(run_dir: Path, matches: list[dict]) -> list[Path]:
         return []
 
     created_files = []
-    c_iter_stats = defaultdict(lambda: [0.0, 0])    # (c, iter) -> [mcts_score, count]
-    variant_stats = defaultdict(lambda: [0.0, 0])   # variant -> [score, count]
-    rollout_stats = defaultdict(lambda: [0.0, 0])   # (policy, iter) -> [score, count]
+    # Per-game stats: [wins, score, count]
+    c_iter_stats = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0]))
+    variant_stats = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0]))
+    rollout_stats = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0]))
 
     for m in matches:
         res = m.get("result")
         if res is None:
             continue
+        gname = m["game"]["name"]
         players = m.get("players", [])
         both_mcts = len(players) == 2 and all(p.get("strategy", "").endswith(":MCTSAgent") for p in players)
         has_baseline_anchor = both_mcts and any("Baseline" in p.get("name", "") for p in players)
@@ -217,7 +223,8 @@ def generate_plots(run_dir: Path, matches: list[dict]) -> list[Path]:
             if not p.get("strategy", "").endswith(":MCTSAgent"):
                 continue
             player_sign = 1 if side_idx == 0 else -1
-            score = 0.5 if res == 0 else (1.0 if res == player_sign else 0.0)
+            win = 1.0 if res == player_sign else 0.0
+            score = 0.5 if res == 0 else win
             c_val = float(p.get("params", {}).get("c", 1.4))
             iters = int(p.get("budget", {}).get("iterations", 1000))
             variant = p.get("params", {}).get("uct_variant", "standard")
@@ -227,75 +234,88 @@ def generate_plots(run_dir: Path, matches: list[dict]) -> list[Path]:
             if has_baseline_anchor and "Baseline" in p.get("name", ""):
                 continue
 
-            c_iter_stats[(c_val, iters)][0] += score
-            c_iter_stats[(c_val, iters)][1] += 1
-            variant_stats[variant][0] += score
-            variant_stats[variant][1] += 1
-            rollout_stats[(policy, iters)][0] += score
-            rollout_stats[(policy, iters)][1] += 1
+            for bucket in (
+                c_iter_stats[gname][(c_val, iters)],
+                variant_stats[gname][variant],
+                rollout_stats[gname][(policy, iters)],
+            ):
+                bucket[0] += win
+                bucket[1] += score
+                bucket[2] += 1
 
-    if c_iter_stats:
-        fig, ax = plt.subplots(figsize=(3.5, 2.6), dpi=300)
-        by_c = defaultdict(list)
-        for (c_val, iters), (tot_score, cnt) in sorted(c_iter_stats.items()):
-            by_c[c_val].append((iters, 100.0 * tot_score / max(1, cnt)))
-        for c_val, pts in sorted(by_c.items()):
-            xs = [pt[0] for pt in pts]
-            ys = [pt[1] for pt in pts]
-            ax.plot(xs, ys, marker="o", linewidth=1.4, markersize=4, label=f"$c = {c_val:g}$")
-        ax.set_xlabel("MCTS Iterations per Move", fontsize=8)
-        ax.set_ylabel("Score / Win Rate (%)", fontsize=8)
-        ax.set_title("Effect of Exploration Constant $c$ & Iterations", fontsize=9)
-        ax.grid(True, linestyle="--", alpha=0.4)
-        ax.legend(fontsize=7)
-        ax.tick_params(labelsize=7)
-        fig.tight_layout()
-        for ext in ("pdf", "png"):
-            out = run_dir / f"ieee_c_iterations.{ext}"
-            fig.savefig(out, dpi=300)
-            created_files.append(out)
-        plt.close(fig)
+    single_game = len(c_iter_stats) == 1
+    for gname, g_stats in sorted(c_iter_stats.items()):
+        for metric_idx, metric_tag, ylabel in (
+            (0, "win_rate", "Win Rate (%)"),
+            (1, "score_rate", "Score Rate (W + 0.5D) (%)"),
+        ):
+            fig, ax = plt.subplots(figsize=(3.5, 2.6), dpi=300)
+            by_c = defaultdict(list)
+            for (c_val, iters), vals in sorted(g_stats.items()):
+                by_c[c_val].append((iters, 100.0 * vals[metric_idx] / max(1, vals[2])))
+            for c_val, pts in sorted(by_c.items()):
+                xs = [pt[0] for pt in pts]
+                ys = [pt[1] for pt in pts]
+                ax.plot(xs, ys, marker="o", linewidth=1.4, markersize=4, label=f"$c = {c_val:g}$")
+            ax.set_xlabel("MCTS Iterations per Move", fontsize=8)
+            ax.set_ylabel(ylabel, fontsize=8)
+            ax.set_title(f"{gname.replace('_', ' ').title()}: $c$ & Iterations", fontsize=9)
+            ax.set_ylim(-2, 105)
+            ax.grid(True, linestyle="--", alpha=0.4)
+            ax.legend(fontsize=7)
+            ax.tick_params(labelsize=7)
+            fig.tight_layout()
+            stem = f"ieee_c_iterations" if (single_game and metric_idx == 1) else f"ieee_{gname}_c_{metric_tag}"
+            for ext in ("pdf", "png"):
+                out = run_dir / f"{stem}.{ext}"
+                fig.savefig(out, dpi=300)
+                created_files.append(out)
+            plt.close(fig)
 
-    policies_present = {pol for (pol, _) in rollout_stats.keys()}
-    if len(policies_present) > 1:
-        fig, ax = plt.subplots(figsize=(3.5, 2.5), dpi=300)
-        by_pol = defaultdict(list)
-        for (pol, iters), (tot_score, cnt) in sorted(rollout_stats.items()):
-            by_pol[pol].append((iters, 100.0 * tot_score / max(1, cnt)))
-        for pol, pts in sorted(by_pol.items()):
-            xs = [pt[0] for pt in pts]
-            ys = [pt[1] for pt in pts]
-            ax.plot(xs, ys, marker="s", linewidth=1.5, markersize=4, label=f"{pol.capitalize()} rollout")
-        ax.set_xlabel("MCTS Iterations per Move", fontsize=8)
-        ax.set_ylabel("Score / Win Rate (%)", fontsize=8)
-        ax.set_title("Random vs. Heuristic Rollout Convergence", fontsize=9)
-        ax.set_ylim(0, 105)
-        ax.grid(True, linestyle="--", alpha=0.4)
-        ax.legend(fontsize=7)
-        ax.tick_params(labelsize=7)
-        fig.tight_layout()
-        for ext in ("pdf", "png"):
-            out = run_dir / f"ieee_rollout_comparison.{ext}"
-            fig.savefig(out, dpi=300)
-            created_files.append(out)
-        plt.close(fig)
+    for gname, r_stats in sorted(rollout_stats.items()):
+        policies_present = {pol for (pol, _) in r_stats.keys()}
+        if len(policies_present) > 1:
+            fig, ax = plt.subplots(figsize=(3.5, 2.5), dpi=300)
+            by_pol = defaultdict(list)
+            for (pol, iters), vals in sorted(r_stats.items()):
+                by_pol[pol].append((iters, 100.0 * vals[1] / max(1, vals[2])))
+            for pol, pts in sorted(by_pol.items()):
+                xs = [pt[0] for pt in pts]
+                ys = [pt[1] for pt in pts]
+                ax.plot(xs, ys, marker="s", linewidth=1.5, markersize=4, label=f"{pol.capitalize()} rollout")
+            ax.set_xlabel("MCTS Iterations per Move", fontsize=8)
+            ax.set_ylabel("Score Rate (W + 0.5D) (%)", fontsize=8)
+            ax.set_title(f"{gname.replace('_', ' ').title()}: Rollout Policy", fontsize=9)
+            ax.set_ylim(0, 105)
+            ax.grid(True, linestyle="--", alpha=0.4)
+            ax.legend(fontsize=7)
+            ax.tick_params(labelsize=7)
+            fig.tight_layout()
+            stem = "ieee_rollout_comparison" if len(rollout_stats) == 1 else f"ieee_{gname}_rollout_comparison"
+            for ext in ("pdf", "png"):
+                out = run_dir / f"{stem}.{ext}"
+                fig.savefig(out, dpi=300)
+                created_files.append(out)
+            plt.close(fig)
 
-    if len(variant_stats) > 1:
-        fig, ax = plt.subplots(figsize=(3.5, 2.4), dpi=300)
-        names = list(variant_stats.keys())
-        vals = [100.0 * variant_stats[k][0] / max(1, variant_stats[k][1]) for k in names]
-        ax.bar(names, vals, color="#4c78a8", edgecolor="#1f2d3d")
-        ax.set_ylabel("Score Rate vs. Standard (%)", fontsize=8)
-        ax.set_title("UCT Formula Variants Comparison", fontsize=9)
-        ax.tick_params(axis="x", labelsize=7, rotation=20)
-        ax.tick_params(axis="y", labelsize=7)
-        ax.set_ylim(0, 105)
-        fig.tight_layout()
-        for ext in ("pdf", "png"):
-            out = run_dir / f"ieee_uct_variants.{ext}"
-            fig.savefig(out, dpi=300)
-            created_files.append(out)
-        plt.close(fig)
+    for gname, v_stats in sorted(variant_stats.items()):
+        if len(v_stats) > 1:
+            fig, ax = plt.subplots(figsize=(3.5, 2.4), dpi=300)
+            names = list(v_stats.keys())
+            vals = [100.0 * v_stats[k][1] / max(1, v_stats[k][2]) for k in names]
+            ax.bar(names, vals, color="#4c78a8", edgecolor="#1f2d3d")
+            ax.set_ylabel("Score Rate (W + 0.5D) (%)", fontsize=8)
+            ax.set_title(f"{gname.replace('_', ' ').title()}: UCT Variants", fontsize=9)
+            ax.tick_params(axis="x", labelsize=7, rotation=20)
+            ax.tick_params(axis="y", labelsize=7)
+            ax.set_ylim(0, 105)
+            fig.tight_layout()
+            stem = "ieee_uct_variants" if len(variant_stats) == 1 else f"ieee_{gname}_uct_variants"
+            for ext in ("pdf", "png"):
+                out = run_dir / f"{stem}.{ext}"
+                fig.savefig(out, dpi=300)
+                created_files.append(out)
+            plt.close(fig)
 
     return created_files
 

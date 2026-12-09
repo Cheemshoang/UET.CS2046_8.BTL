@@ -57,20 +57,44 @@ def _line_mask(size, i):
                if r == row or c == col or abs(row-r) == abs(col-c))
 
 
-def gomoku_move(game, board, nearby, stones, player, rng, cache=None):
+@lru_cache(maxsize=225)
+def _line_cells(size, i):
+    row, col = divmod(i, size)
+    return frozenset(
+        r * size + c
+        for r in range(size)
+        for c in range(size)
+        if r == row or c == col or abs(row - r) == abs(col - c)
+    )
+
+
+_LINE_SCORE_CACHE: dict[tuple[int, int, int, int], tuple[int, int]] = {}
+_MAX_CACHE_SIZE = 65536
+
+
+def gomoku_move(game, board, nearby, stones, player, rng, cache=None, cell_scores=None):
     if cache is None:
-        cache = {}
+        if len(_LINE_SCORE_CACHE) > _MAX_CACHE_SIZE:
+            _LINE_SCORE_CACHE.clear()
+        cache = _LINE_SCORE_CACHE
+    size = game.size
+    b_stones = stones[1]
+    w_stones = stones[-1]
     scored = []
     for i in sorted(nearby):
-        # point_score reads only the four lines passing through this cell.
-        mask = _line_mask(game.size, i)
-        key = (i, stones[1] & mask, stones[-1] & mask)
-        scores = cache.get(key)
+        scores = None if cell_scores is None else cell_scores.get(i)
         if scores is None:
-            move = divmod(i, game.size)
-            scores = (point_score(game, board, move, 1), point_score(game, board, move, -1))
-            cache[key] = scores
-        attack, defense = scores if player == 1 else reversed(scores)
+            # point_score reads only the four lines passing through this cell.
+            mask = _line_mask(size, i)
+            key = (size, i, b_stones & mask, w_stones & mask)
+            scores = cache.get(key)
+            if scores is None:
+                move = divmod(i, size)
+                scores = (point_score(game, board, move, 1), point_score(game, board, move, -1))
+                cache[key] = scores
+            if cell_scores is not None:
+                cell_scores[i] = scores
+        attack, defense = scores if player == 1 else (scores[1], scores[0])
         scored.append((i, attack, defense))
     for column, side in ((1, player), (2, -player)):
         wins = [row[0] for row in scored if row[column] >= FIVE
@@ -92,7 +116,10 @@ def heuristic_rollout(game, state, rng, limit, cutoff):
     stones = {1: black, -1: white}
     player = state.to_move
     empty = board.count(0)
-    cache = {}
+    if len(_LINE_SCORE_CACHE) > _MAX_CACHE_SIZE:
+        _LINE_SCORE_CACHE.clear()
+    cache = _LINE_SCORE_CACHE
+    cell_scores = {}
     nearby = set()
     if game.size != 3:
         for i, piece in enumerate(board):
@@ -104,7 +131,7 @@ def heuristic_rollout(game, state, rng, limit, cutoff):
         if game.size == 3:
             i = rng.choice(tic_choices(stones[player], stones[-player]))
         else:
-            i = gomoku_move(game, board, nearby, stones, player, rng, cache)
+            i = gomoku_move(game, board, nearby, stones, player, rng, cache, cell_scores)
         board[i] = player
         stones[player] |= 1 << i
         if game.bitboard_has_won(stones[player]):
@@ -114,6 +141,8 @@ def heuristic_rollout(game, state, rng, limit, cutoff):
             return 0
         if game.size != 3:
             nearby.remove(i)
+            for idx in cell_scores.keys() & _line_cells(game.size, i):
+                del cell_scores[idx]
             _add_neighbors(board, game.size, i, nearby)
         player = -player
     return cutoff(State(tuple(board), player, divmod(i, game.size)))

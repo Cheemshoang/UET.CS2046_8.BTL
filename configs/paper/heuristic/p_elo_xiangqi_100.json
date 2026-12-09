@@ -1,0 +1,88 @@
+[
+  {
+    "game": {
+      "name": "xiangqi",
+      "max_halfmoves": 120
+    },
+    "players": [
+      {
+        "name": "Xiangqi PVS PureNNUE 8.5h",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "pvs": true,
+          "quiescence": true,
+          "use_tt": true,
+          "max_candidates": 16,
+          "radius": 1,
+          "eval_mode": "pure_nnue",
+          "use_cpp": true,
+          "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+        },
+        "budget": {
+          "depth": 4,
+          "timeout_seconds": 120
+        }
+      },
+      {
+        "name": "Fairy-Stockfish 14 (nominal UCI_Elo 1500)",
+        "strategy": "scripts.run_xiangqi_elo_study:RatedFairyAgent",
+        "params": {
+          "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\fairy_stockfish\\fairy-stockfish-largeboard_x86-64-modern.exe",
+          "target_elo": 1500,
+          "rank_base": 1,
+          "movetime_ms": 200
+        },
+        "budget": {
+          "timeout_seconds": 30
+        }
+      }
+    ],
+    "games": 50,
+    "seed": 272042,
+    "swap_sides": true
+  },
+  {
+    "game": {
+      "name": "xiangqi",
+      "max_halfmoves": 120
+    },
+    "players": [
+      {
+        "name": "Xiangqi PVS PureNNUE 8.5h",
+        "strategy": "src.strategies.minimax:MinimaxAgent",
+        "params": {
+          "alpha_beta": true,
+          "pvs": true,
+          "quiescence": true,
+          "use_tt": true,
+          "max_candidates": 16,
+          "radius": 1,
+          "eval_mode": "pure_nnue",
+          "use_cpp": true,
+          "nnue_weights": "src/neural/weights/pure_rl/nnue_xiangqi.nnue"
+        },
+        "budget": {
+          "depth": 4,
+          "timeout_seconds": 120
+        }
+      },
+      {
+        "name": "Fairy-Stockfish 14 (nominal UCI_Elo 2000)",
+        "strategy": "scripts.run_xiangqi_elo_study:RatedFairyAgent",
+        "params": {
+          "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\fairy_stockfish\\fairy-stockfish-largeboard_x86-64-modern.exe",
+          "target_elo": 2000,
+          "rank_base": 1,
+          "movetime_ms": 200
+        },
+        "budget": {
+          "timeout_seconds": 30
+        }
+      }
+    ],
+    "games": 50,
+    "seed": 273042,
+    "swap_sides": true
+  }
+]

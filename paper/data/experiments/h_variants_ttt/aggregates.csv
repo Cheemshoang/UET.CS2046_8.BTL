@@ -1,0 +1,7 @@
+cohort,game,player_index,variant,rollout,c,iterations,wins,draws,losses,normal_games,technical_losses,win_rate,score_rate,mean_think_ms,median_think_ms
+0,tic_tac_toe,0,,,,,0,50,0,50,0,0.0,0.5,37.20491555555556,2.857
+0,tic_tac_toe,1,standard,heuristic,1.4,100,0,50,0,50,0,0.0,0.5,2.5792355555555555,1.775
+1,tic_tac_toe,0,,,,,0,50,0,50,0,0.0,0.5,38.22359111111111,3.552
+1,tic_tac_toe,1,no_sqrt,heuristic,1.4,100,0,50,0,50,0,0.0,0.5,2.553591111111111,1.883
+2,tic_tac_toe,0,,,,,0,50,0,50,0,0.0,0.5,35.25680444444444,3.001
+2,tic_tac_toe,1,no_log,heuristic,1.4,100,0,50,0,50,0,0.0,0.5,2.4674444444444443,1.856
