@@ -1,4 +1,4 @@
-"""Render readable result tables and the user-selected milestone loss log."""
+"""Render result tables and the matching Pure-RL milestone evaluations."""
 import csv
 from pathlib import Path
 
@@ -20,18 +20,17 @@ def pure_result(row):
     return w, d, l, 100 * (w + d / 2) / (w + d + l)
 
 
-def loss_points(path):
+def evaluation_points(path):
     points = {}
     with path.open(newline='', encoding='utf-8') as f:
         for row in csv.DictReader(f):
-            generation = int(row['generation'])
-            # Generation-zero losses are untrained placeholders; repeated TTT rows are one checkpoint.
-            if generation > 0:
-                key = (row['game'], generation, float(row['actual_train_hours']))
-                value = float(row['nnue_loss'])
-                assert key not in points or points[key] == value
-                points[key] = value
-    return sorted((*key, value) for key, value in points.items())
+            milestone = float(row['milestone'].removesuffix('h'))
+            if milestone <= 8.5:
+                assert milestone not in points
+                score = float(row['external_score_pct'])
+                assert 0 <= score <= 100
+                points[milestone] = (float(row['pure_train_hours']), score, int(row['generation']))
+    return [(milestone, *values) for milestone, values in sorted(points.items())]
 
 
 def tabular(name, header, rows, cols='lrrr'):
@@ -76,22 +75,25 @@ def main():
             w, d, l, score = pure_result(r)
             pure.append([game.title(), ms, f'{w}/{d}/{l}', f'{score:.1f}'])
     tabular('equal_pure_vs_pvs', ['Game', 'ms/move', 'W/D/L', r'Score (\%)'], pure, 'lrlr')
-    points = loss_points(ROOT / 'docs/milestones_summary.csv')
-    fig, ax = plt.subplots(figsize=(3.5, 2.4), layout='constrained')
-    for game, label, color in [('tic_tac_toe', 'Tic-tac-toe', '#009E73'),
-                                ('gomoku', 'Gomoku', '#0072B2'), ('xiangqi', 'Xiangqi', '#D55E00')]:
-        selected = [p for p in points if p[0] == game]
-        ax.plot([p[2] for p in selected], [p[3] for p in selected], 'o-', ms=3, lw=1, color=color, label=label)
-    ax.set(xlabel='Actual cumulative training time (hours)', ylabel='Logged NNUE loss', xlim=(0, 25), ylim=(0, .12))
-    ax.tick_params(labelsize=7)
-    ax.xaxis.label.set_size(8)
-    ax.yaxis.label.set_size(8)
-    ax.legend(fontsize=7)
-    ax.grid(alpha=.2)
+    fig, axes = plt.subplots(2, 1, figsize=(3.5, 3.0), sharex=True, sharey=True, layout='constrained')
+    for ax, game, chosen, color in zip(axes, ('gomoku', 'xiangqi'), (7.5, 8.5), ('#0072B2', '#D55E00')):
+        points = evaluation_points(ROOT / f'docs/pure_rl_milestones/{game}_pvs_nnue_milestones.csv')
+        ax.plot([p[1] for p in points], [p[2] for p in points], 'o-', ms=3, lw=1, color=color)
+        selected, = [p for p in points if p[0] == chosen]
+        ax.scatter(selected[1], selected[2], s=80, marker='*', color='#CC3311', zorder=3)
+        ax.annotate(f'Selected {chosen:g}h: {selected[2]:.1f}%', (selected[1], selected[2]),
+                    xytext=(-3, 9), textcoords='offset points', ha='right', fontsize=7)
+        ax.set(title=game.title(), ylabel='External score (%)', xlim=(0, 8.7), ylim=(0, 100))
+        ax.set_xticks([0, 2, 4, 6, 8.5])
+        ax.tick_params(labelsize=7)
+        ax.title.set_size(8)
+        ax.yaxis.label.set_size(8)
+        ax.grid(alpha=.2)
+    axes[-1].set_xlabel('Actual cumulative training time (hours)', fontsize=8)
     for ext in ('pdf', 'png'):
-        fig.savefig(ROOT / f'paper/figures/training_loss.{ext}', dpi=180)
+        fig.savefig(ROOT / f'paper/figures/training_evaluation.{ext}', dpi=180)
     plt.close(fig)
-    print(f'Wrote 5 tabular files and loss curve from {len(points)} unique trained checkpoints.')
+    print('Wrote 5 tables and matching Pure-RL evaluation curves through milestone 8.5h.')
 
 
 if __name__ == '__main__':

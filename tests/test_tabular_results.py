@@ -1,5 +1,5 @@
 import unittest
-from scripts.render_tabular_results import ROOT, loss_points, pure_result
+from scripts.render_tabular_results import ROOT, evaluation_points, pure_result
 
 
 class TabularResultsTests(unittest.TestCase):
@@ -8,9 +8,10 @@ class TabularResultsTests(unittest.TestCase):
                                          wins=53, draws=6, losses=91)),
                          (91, 6, 53, 100 * 94 / 150))
 
-    def test_loss_omits_placeholders_and_repeated_ttt_checkpoint(self):
-        points = loss_points(ROOT / 'docs/milestones_summary.csv')
-        self.assertEqual(len(points), 15)
-        self.assertTrue(all(p[1] > 0 for p in points))
-        self.assertEqual([p for p in points if p[0] == 'tic_tac_toe'],
-                         [('tic_tac_toe', 34, .2509, .0717)])
+    def test_evaluation_uses_matching_run_and_stops_at_85h_milestone(self):
+        points = evaluation_points(ROOT / 'docs/pure_rl_milestones/xiangqi_pvs_nnue_milestones.csv')
+        self.assertEqual(len(points), 19)
+        self.assertEqual(points[-1], (8.5, 8.5033, 70.4, 1170))
+        self.assertTrue(all(p[0] <= 8.5 for p in points))
+        gomoku = evaluation_points(ROOT / 'docs/pure_rl_milestones/gomoku_pvs_nnue_milestones.csv')
+        self.assertEqual([p for p in gomoku if p[0] == 7.5], [(7.5, 7.502, 47.2, 1088)])

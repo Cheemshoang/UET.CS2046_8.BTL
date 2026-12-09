@@ -222,6 +222,20 @@ Gomoku & 2 & 3 & 11 \\
 Xiangqi & 3 & --- & --- \\
 \bottomrule\end{tabular}\end{table}
 
+\subsubsection{Matched-Position Pruning Probes}\label{sec:speed}
+On six Tic-tac-toe positions (depth nine) and eleven Gomoku positions
+(depth three) from pilot replays, all root values agreed between
+minimax and alpha-beta. Table~\ref{tab:pruning} averages median times
+from three repetitions per position. Mean node counts fell by factors
+of 131.7 and 2.17, respectively; these are corpus-specific reductions.
+\begin{table}[H]
+\caption{Mean Search Cost on Matched Positions}
+\label{tab:pruning}
+\centering
+\input{tables/search_rows}
+\end{table}
+
+
 \subsection{MCTS: Exploration Tuning and Policy Ablations}
 
 Standard UCT is tuned using $c\in\{0.5,1.0,1.4,2.0\}$ and
@@ -275,6 +289,17 @@ Tic-tac-toe and Gomoku rollout cutoffs are nine and four. Turn timeouts
 are 30 s for Tic-tac-toe MCTS and 120 s for the larger-game comparisons;
 these failure limits do not provide equal thinking-time budgets.
 
+\subsubsection{Policy Verification and Root Diagnostics}
+Exhaustive traversal of 585 Tic-tac-toe states found no losing terminals
+for selected MCTS: empty-board start, both sides, seed 42 reset per
+decision. Table~\ref{tab:mcts-root} records its first held-out Gomoku
+root decision and the allocation of visits among candidate moves.
+
+\begin{table}[H]\centering\footnotesize
+\caption{First Held-Out Gomoku MCTS Decision, Seed 130042}\label{tab:mcts-root}
+\input{tables/heuristic_root_rows}
+\end{table}
+Root coordinates are zero-based; visits sum to $I$, and the most-visited move is played.
 \subsection{PVS: Configuration, Training and Internal Verification}
 \subsubsection{PVS Configuration and NNUE Architecture}
 The earlier fixed-depth PVS experiments use depths 9/4/4 for
@@ -304,7 +329,7 @@ Augmented samples & --- & 3,872,264 & 3,178,496\\\bottomrule
 positions. Matching Tic-tac-toe Pure-RL counts are not archived.
 \end{table}
 
-\subsubsection{Pure-RL Training and Training Log}
+\subsubsection{Pure-RL Training and Checkpoint Evaluation}
 Networks start from random learned weights; handcrafted evaluator
 scores are not added to the targets. The 16-episode generation schedule
 allocates 9 episodes to self-play, 3 to snapshots from at most 48 recent
@@ -342,20 +367,23 @@ gating. Training used CPU-only PyTorch on an Intel Core i5-12400F
 (6 cores/12 threads), 16 GB RAM, with two C++17 episode workers
 per stream. Training hardware differs from the benchmark environment.
 
-The archived milestone CSV records training time, generation,
-cumulative samples and \texttt{nnue\_loss}. Figure~\ref{fig:training-loss}
-plots the loss values from this log on linear axes. Generation-zero
-zeros are initialization placeholders and are excluded; repeated
-Tic-tac-toe entries refer to the same generation-34 checkpoint and
-appear once. This milestone summary is a separate archived training
-record, not a per-generation trace of the selected 7.5/8.5-hour Pure-RL
-checkpoints. Training loss alone does not establish playing strength.
+Figure~\ref{fig:training-evaluation} reports external evaluation scores
+from the matching Pure-RL training streams, from initialization through
+the 8.5-hour milestone. The source CSVs record generation, cumulative
+training hours, samples and external evaluation score. The selected
+Gomoku checkpoint is at 7.5 hours (generation 1088, score 47.2\%);
+Xiangqi is at 8.5 hours (generation 1170, score 70.4\%).
+These curves use game-specific reference suites, so their score levels
+should not be compared across games. They are checkpoint-selection
+records; reused evaluation results do not constitute independent
+validation at each point. Lines connect logged scores without smoothing.
 \begin{figure}[H]\centering
-\includegraphics[width=\columnwidth]{training_loss}
-\caption{Logged \texttt{nnue\_loss} versus actual cumulative training
-hours from \texttt{docs/milestones\_summary.csv}. Lines connect recorded
-points without smoothing or fitting; both axes are linear.}
-\label{fig:training-loss}\end{figure}
+\includegraphics[width=\columnwidth]{training_evaluation}
+\caption{Pure-RL external evaluation scores through milestone 8.5h.
+Stars mark the checkpoints used in the paper: Gomoku 7.5h and Xiangqi
+8.5h. Sources: the corresponding \texttt{pvs\_nnue\_milestones.csv}
+files under \texttt{docs/pure\_rl\_milestones/}. Both axes are linear.}
+\label{fig:training-evaluation}\end{figure}
 
 \subsubsection{Internal PVS Verification}
 Exhaustive Tic-tac-toe verification from the empty board on both sides,
@@ -393,13 +421,36 @@ own experimental subsection (Table~\ref{tab:pvs-direct}).
 \input{tables/equal_internal_xiangqi}
 \end{table}
 
+In Gomoku, AB scores 48.7\%, 47.0\% and 49.3\% against MCTS at
+200, 500 and 1,000 ms, respectively (Table~\ref{tab:internal-gomoku}).
+These point estimates are close to balanced. They differ from the
+archived fixed-budget result in which selected MCTS scored 96\%
+against depth-two AB; the changed budgets and protocols prevent
+attributing this difference to the time limit alone. Both native PVS
+variants score 82.7--91.3\% against the two Python engines across
+these conditions. Pure NNUE also scores above PVS-H in each Gomoku
+direct pairing (Table~\ref{tab:pvs-direct}), although the margin depends
+on the budget.
+
+Xiangqi has a different ordering (Table~\ref{tab:internal-xiangqi}).
+AB scores 81.3\%, 66.7\% and 82.7\% against MCTS, while the two PVS
+variants score 97.7--100\% against AB and MCTS. Thus AB's advantage
+over MCTS persists at all three nominal limits, and native PVS remains
+substantially stronger than either Python engine in these matches.
+The direct PVS comparison is much closer: Pure NNUE scores 42.3\%
+at 200 ms and 49.7\% at both larger budgets. This contrast shows why
+wins against weaker engines alone cannot establish an NNUE advantage
+over the handcrafted PVS control.
+
 \subsection{Scores Against Individual External References}
 Tables~\ref{tab:external-gomoku} and~\ref{tab:external-xiangqi} separate
 references and budgets. Each cell is the internal engine's score (\%)
 over 100 games (50 color-reversed opening pairs). Both engines receive
 the same nominal budget. Gomoku references are EULRING 2016, PELA 2023
-and CARBON 2017. FSF denotes Fairy-Stockfish 14 at nominal UCI\_Elo
-1350/1800/2050; these settings are not validated human Xiangqi ratings.
+and CARBON 2017, drawn from the Gomocup reference pool
+\cite{gomocupelo}. FSF denotes Fairy-Stockfish 14 \cite{fairystockfish}
+at nominal UCI\_Elo 1350/1800/2050; these settings are not validated
+human Xiangqi ratings.
 \begin{table}[H]\centering\scriptsize\setlength{\tabcolsep}{3pt}
 \caption{Gomoku External Scores (\%), 100 Games per Cell}\label{tab:external-gomoku}
 \input{tables/equal_external_gomoku}
@@ -409,37 +460,58 @@ and CARBON 2017. FSF denotes Fairy-Stockfish 14 at nominal UCI\_Elo
 \input{tables/equal_external_xiangqi}
 \end{table}
 
-\subsection{Search Cost and Observed Inference Time}\label{sec:speed}
-On six Tic-tac-toe positions (depth nine) and eleven Gomoku positions
-(depth three) from pilot replays, all root values agreed between
-minimax and alpha-beta. Table~\ref{tab:pruning} averages median times
-from three repetitions per position. Mean node counts fell by factors
-of 131.7 and 2.17, respectively; these are corpus-specific reductions.
-\begin{table}[H]
-\caption{Mean Search Cost on Matched Positions}
-\label{tab:pruning}
-\centering
-\input{tables/search_rows}
-\end{table}
+For Gomoku, Pure NNUE has the highest score among the four internal
+engines against CARBON and PELA at 1,000 ms: 45.0\% and 38.0\%
+(Table~\ref{tab:external-gomoku}). Its scores against these references
+increase from 37.5\% to 38.0\% to 45.0\%, and from 24.0\% to 31.0\%
+to 38.0\%, respectively. The pattern does not hold for every opponent:
+against EULRING, NNUE scores 63.0/56.0/60.0\%, and PVS-H has the
+higher 1,000-ms score (61.0\%). Longer thinking time therefore improves
+these NNUE point estimates against the two stronger Gomocup references,
+but does not produce a uniform gain or a common ranking across all
+external opponents.
 
+In Xiangqi, Pure NNUE trails PVS-H against all three FSF settings
+at 200 ms (Table~\ref{tab:external-xiangqi}); against FSF 1800 the
+scores are 29.5\% and 38.0\%. At 1,000 ms it narrowly leads against
+FSF 1800 (44.0\% versus 43.5\%) and FSF 2050 (16.5\% versus 13.5\%),
+but still trails against FSF 1350 (88.0\% versus 91.0\%). This is
+consistent with the smaller direct-PVS deficit at larger budgets,
+without establishing a general NNUE advantage. The external differences
+are opponent-specific point estimates from 100 games per cell; small
+leads should be checked with fresh openings and repeated runs.
 
-\subsection{Policy Verification and Search Diagnostics}
-Exhaustive traversal of 585 Tic-tac-toe states found 0 losing terminals for selected MCTS: empty-board start, both sides, seed 42 reset per decision.
-
-\begin{table}[H]\centering\footnotesize
-\caption{First Held-Out Gomoku MCTS Decision, Seed 130042}
-\input{tables/heuristic_root_rows}
-\end{table}
-Root coordinates are zero-based; visits sum to $I$, and the most-visited move is played.
 \section{Discussion and conclusion}
-The equal-time results compare complete engine configurations at each
-budget. Direct NNUE--PVS-H matches address evaluator replacement more
-closely than comparisons against AB or MCTS. Performance against one
-external reference need not generalize to another. Candidate filtering,
-shared-host load, stopping overshoot and checkpoint selection constrain
-interpretation. Earlier Tic-tac-toe non-loss checks apply only to the
-fixed policy, seed, budget and empty-board start. Full replay validation
-of the remaining new logs and controlled hardware repeats remain open.
+The main result is that evaluator replacement depends on both the
+game and the time budget. In Gomoku, Pure NNUE scores above the
+handcrafted PVS control in direct play at every tested budget and
+has the highest 1,000-ms scores against CARBON and PELA. In Xiangqi,
+handcrafted PVS leads at 200 ms, while direct play approaches balance
+at 500--1,000 ms and NNUE gains small external leads against two
+stronger FSF settings at 1,000 ms. A plausible explanation is a tradeoff
+between cheaper handcrafted evaluation $h(s)$ and learned evaluation
+quality: under a fixed time limit, evaluator cost can change search
+depth and the number of nodes reached. The outcome tables do not
+measure evaluator throughput, so matched-position node and depth
+measurements are needed to test this explanation. The results support
+choosing an evaluator for a particular game, budget and opponent pool,
+rather than assuming that NNUE or a search algorithm always dominates.
+
+These conclusions concern complete engine configurations. AB/MCTS use
+Python and the PVS variants use C++17, confounding comparisons across
+those groups with implementation speed; direct PVS matches provide a
+closer evaluator control. Shared-host contention, stopping overshoot,
+candidate filtering, reused openings and checkpoint selection also
+limit inference. Full move replay covers only the first 1,800 internal
+games; completing it for the remaining 10,800 games (3,600 internal and
+7,200 external) is a validation priority. The Tic-tac-toe non-loss
+certificates apply only to their fixed policies, seed, budgets and
+empty-board starts. Future evaluation should freeze checkpoints before
+held-out matches, repeat runs with fresh side-balanced openings on
+controlled hardware, record actual time and completed depth, and compare
+backends and evaluators on matched positions. Such tests would separate
+search efficiency from evaluation quality and assess whether the small
+external margins persist.
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 \end{document}

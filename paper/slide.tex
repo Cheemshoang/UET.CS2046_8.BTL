@@ -344,11 +344,11 @@ Cờ tướng & 11340 & 128 & 3\\\bottomrule
 \par i5-12400F, RAM 16 GB; PyTorch CPU, hai worker C++17/stream.
 \note{Weight decay 0.0001, gradient clipping 3.0, learning rate cosine có warm-up và điều chỉnh khi resume. Nguồn scripts/train\_parallel\_pure\_rl.py; phần cứng do tác giả cung cấp. Snapshot chưa có thì dùng sparring thay thế.}
 \end{frame}
-\begin{frame}{Training loss từ log milestone}
+\begin{frame}{Đánh giá Pure-RL theo thời gian huấn luyện}
 \centering
-\includegraphics[width=.82\linewidth,height=.68\textheight,keepaspectratio]{training_loss}
-\par\scriptsize Nguồn: docs/milestones\_summary.csv, cột nnue\_loss; hai trục tuyến tính.
-\note{Đường nối 15 điểm checkpoint đã train, không fit hoặc smooth. Bỏ loss 0 của generation 0 vì là placeholder. TTT lặp lại cùng checkpoint generation 34 nên chỉ hiển thị một điểm. CSV này là summary huấn luyện lưu trước đó, không phải trace theo generation của checkpoint Pure-RL 7.5/8.5h đang đánh giá. Loss tăng không được che đi; loss không trực tiếp chứng minh sức mạnh chơi.}
+\includegraphics[width=.82\linewidth,height=.70\textheight,keepaspectratio]{training_evaluation}
+\par\scriptsize Nguồn: docs/pure\_rl\_milestones/; score external đến mốc 8.5 giờ.
+\note{Dùng đúng hai CSV gomoku\_pvs\_nnue\_milestones.csv và xiangqi\_pvs\_nnue\_milestones.csv. Mỗi game có 19 mốc từ 0 đến 8.5 giờ. Sao đỏ đánh dấu checkpoint sử dụng: Gomoku 7.5h, gen1088, score47.2 phần trăm; cờ tướng 8.5h, gen1170, score70.4 phần trăm. Hai game dùng bộ tham chiếu khác nhau. Đây là log đánh giá chọn checkpoint, có thể tái sử dụng kết quả; không coi mỗi điểm là validation độc lập. Không dùng loss từ đợt train 24 giờ.}
 \end{frame}
 \section{Thực nghiệm}
 \subsection{Thiết lập}

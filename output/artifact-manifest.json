@@ -33,13 +33,13 @@
     },
     {
       "path": "output/paper-source.zip",
-      "bytes": 35809,
-      "sha256": "ea4a52812de33367dac739d3bb7dfd5aa8fdb0bfd59a28db80fbe56fe85a4147"
+      "bytes": 39593,
+      "sha256": "4507a1cb4473e59915c480d62afa5e01f6809a807c2c6b1c975816bcac2a9ce7"
     },
     {
       "path": "output/slides-source.zip",
-      "bytes": 186931,
-      "sha256": "16e2bc7826bff27fe2603d081885c0e5c90daaa80669abe9c8efd0e54266c72e"
+      "bytes": 188991,
+      "sha256": "539fb23e77f65bc78d42eabbca17cbf26e06e368267a7487abc31856566ca62b"
     },
     {
       "path": "paper/data/eulring_primary_view_validation.json",
@@ -113,23 +113,23 @@
     },
     {
       "path": "paper/main.pdf",
-      "bytes": 276833,
-      "sha256": "1faeb1d71f7beefc67a79ba467e76176263ddedc4b4091bf7ba552f94a78e336"
+      "bytes": 281324,
+      "sha256": "52dfa3d0003652ae41389b638429e715c94b80bff67547091a1df133cfce37a8"
     },
     {
       "path": "paper/slide.pdf",
-      "bytes": 291556,
-      "sha256": "c8487afe97fe029fcdae6cb91fd6c59fbae0b7f4fdb95691f9adf1555ad3514c"
+      "bytes": 292423,
+      "sha256": "57e763391ed6cd736913d087882ae3c2a22524523f0e1bcb83095c17d4b46c4a"
     },
     {
       "path": "paper/slides/notes.pdf",
-      "bytes": 81655,
-      "sha256": "c397c785db4ec46303e10340f2560db24296f378e196feb78f327144ebd2e0ec"
+      "bytes": 81999,
+      "sha256": "cdb9c1400aaf0f8c9605644415f4639af4badeb03604e7a861f650a1673a9894"
     },
     {
       "path": "paper/slides/talk.pdf",
-      "bytes": 291556,
-      "sha256": "c8487afe97fe029fcdae6cb91fd6c59fbae0b7f4fdb95691f9adf1555ad3514c"
+      "bytes": 292423,
+      "sha256": "57e763391ed6cd736913d087882ae3c2a22524523f0e1bcb83095c17d4b46c4a"
     },
     {
       "path": "paper/supplement.pdf",
@@ -203,13 +203,13 @@
     },
     {
       "path": "scripts/render_tabular_results.py",
-      "bytes": 4665,
-      "sha256": "eb82ecdbd3ae5ead5eda6b5257c720dd9a183e472be16c9f04787fe2a0ad6025"
+      "bytes": 4954,
+      "sha256": "14fb395608f862cca28bbada3b8273e5c31672f4bf9420544703f32a8e8371e3"
     },
     {
       "path": "tests/test_tabular_results.py",
-      "bytes": 788,
-      "sha256": "f76fd2007a9b68fd072c81806894c475b90eef7d471c070b140717b2b2dc371b"
+      "bytes": 955,
+      "sha256": "feb238b1d443d8dc7a94ad9a9111e194275d1979f11802c52bcbb5b334fb8b98"
     },
     {
       "path": "paper/tables/equal_external_gomoku.tex",
@@ -237,14 +237,24 @@
       "sha256": "b4e34605a27cff7ab1388cb7c244215c8c261a1e3fa5d7e2ef889a66a3e4bb9a"
     },
     {
-      "path": "paper/figures/training_loss.pdf",
-      "bytes": 16175,
-      "sha256": "0123ea7a111ad14c38291e7e08926382d30d3ef0e18b0bdf5c0a0f963fbd252e"
+      "path": "paper/figures/training_evaluation.pdf",
+      "bytes": 17007,
+      "sha256": "a4dcb48475299cc25c74ed18d99bf0a732ded39dcf8684de0d87590b13f9285c"
     },
     {
-      "path": "paper/figures/training_loss.png",
-      "bytes": 37065,
-      "sha256": "8417dff1057747cd2cfa5f777d0be412363bd49d2568dafdcf54cefe1860e6ab"
+      "path": "paper/figures/training_evaluation.png",
+      "bytes": 47761,
+      "sha256": "dc4c3414383d1aeac972c61ffd613cc896350996ca48427e93125fbee7b3e8f4"
+    },
+    {
+      "path": "docs/pure_rl_milestones/gomoku_pvs_nnue_milestones.csv",
+      "bytes": 1534,
+      "sha256": "ee57cdcc43ed96b6eb54b69a096d7448a3870caaccac496d8cfaac11073c79c9"
+    },
+    {
+      "path": "docs/pure_rl_milestones/xiangqi_pvs_nnue_milestones.csv",
+      "bytes": 1716,
+      "sha256": "d76850ad60524d26fd746bf3d1e6c5370cc989c36284a5ab8aeba1a6ae3fb95f"
     }
   ],
   "heuristic_study": {
@@ -345,16 +355,43 @@
     "primary_results": "W/D/L and score tables, placed in their own sections",
     "pvs_experiment_subsections": [
       "Configuration and NNUE architecture",
-      "Pure-RL training and training log",
+      "Pure-RL training and checkpoint evaluation",
       "Internal PVS verification"
     ],
-    "loss_source": "docs/milestones_summary.csv",
-    "loss_column": "nnue_loss",
-    "loss_points": 15,
-    "loss_axes": "linear; no smoothing or fitting",
-    "loss_scope": "Separate archived milestone log, not per-generation trace of the evaluated Pure-RL checkpoints",
     "paper_pages": 6,
     "slides": 25,
-    "checks": "4 result/loss tests passed; PDF layout inspected"
+    "checks": "2 result/evaluation tests passed; changed PDF pages and slide inspected",
+    "evaluation_sources": [
+      "docs/pure_rl_milestones/gomoku_pvs_nnue_milestones.csv",
+      "docs/pure_rl_milestones/xiangqi_pvs_nnue_milestones.csv"
+    ],
+    "evaluation_field": "external_score_pct",
+    "evaluation_milestones": "0h through 8.5h; 19 points per game",
+    "selected_checkpoints": {
+      "gomoku": {
+        "hours": 7.5,
+        "generation": 1088,
+        "score_pct": 47.2
+      },
+      "xiangqi": {
+        "hours": 8.5,
+        "generation": 1170,
+        "score_pct": 70.4
+      }
+    }
+  },
+  "results_review_revision": {
+    "date": "2026-12-09",
+    "paper_pages": 6,
+    "references": 8,
+    "changes": [
+      "Added numerical interpretation in IV-A and IV-B",
+      "Moved pruning probes to III-A and MCTS diagnostics to III-B",
+      "Added explicit root-table reference",
+      "Expanded Discussion into findings and limitations/future work",
+      "Restored Gomocup and Fairy-Stockfish citations"
+    ],
+    "checks": "Claims checked against equal_time_statistics.csv; semicolon separators verified; rendered pages inspected; no undefined or overfull warnings in final build",
+    "pending_full_replay_games": 10800
   }
 }
