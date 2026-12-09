@@ -22,18 +22,17 @@
 
 \begin{abstract}
 We compare alpha-beta, Monte Carlo tree search (MCTS), and PVS--NNUE
-on Tic-tac-toe, Gomoku, and Xiangqi. Candidate filtering raised Gomoku
-random-rollout wins against depth-two alpha-beta from 0/50 to 47/50;
-adding heuristic rollout gave 48/50. Selected MCTS won 48/50 held-out
-games. Pure NNUE raised its Gomoku score against MCTS from 28\% to 62\%,
-retaining 66\% against alpha-beta. Xiangqi Pure NNUE won 50/50 against
-each classical opponent at the stated budgets. Exhaustive traversal
-found no losses for the fixed Tic-tac-toe policies. The study covers
-2,500 comparison games, 250 primary reference games, and 50 sensitivity
-games, all side-balanced. Ratings distinguish internal Tic-tac-toe Elo,
-estimated Gomocup-calibrated Elo, and nominal Xiangqi engine-relative Elo.
-These are depth/iteration-budget results; backend differences and unequal
-thinking times prevent attributing all gains to the search algorithm.
+on Tic-tac-toe, Gomoku, and Xiangqi across 2,500 comparison games,
+250 primary reference games and 50 sensitivity games, with equal games
+per side. Candidate filtering raised Gomoku random-rollout wins against
+depth-two alpha-beta from 0/50 to 47/50; heuristic rollout gave 48/50.
+Selected MCTS won 48/50 held-out games. Pure NNUE raised its Gomoku
+score against MCTS from 28\% to 62\%, retaining 66\% against alpha-beta.
+In Xiangqi, it won 50/50 against each classical opponent. Exhaustive
+checks found no losses for the fixed Tic-tac-toe policies. Ratings use
+separate internal, Gomocup-calibrated and nominal engine-relative scales.
+Fixed depth/iteration budgets, unequal thinking times and different
+backends limit attribution of gains to search alone.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -47,37 +46,20 @@ Tic-tac-toe ($3\times3$, three in a row), Gomoku ($15\times15$, five or
 more), and Xiangqi ($9\times10$). Exact solution is feasible for
 Tic-tac-toe; larger boards require selective search. Alpha-beta preserves
 the searched tree's minimax value \cite{knuth1975}; UCT extends bandit
-exploration to trees \cite{auer2002,kocsis2006}. We measure search cost,
-exploration, rollout quality, learned evaluation, and non-loss scope,
-varying tree filtering and rollout independently \cite{browne2012}.
-The intended progression separates the search change (AB to PVS with
-the same heuristic) from the evaluator change (PVS heuristic to NNUE).
-The archived results cover only the evaluated configurations.
-\section{Method}\label{sec:methods}
-\subsection{Minimax with Alpha--Beta and Static Evaluation}
-For player-to-move static value $h(s)$, terminal utility $u_d(s)$,
-and depth $d$, negamax computes
-\begin{equation}
-V_d(s)=\begin{cases}
-u_d(s), & s\text{ terminal},\\
-h(s), & d=0,\\
-\displaystyle\max_{a\in\mathcal{C}(s)}-V_{d-1}(T(s,a)), & \text{otherwise}.
-\end{cases}\label{eq:negamax}
-\end{equation}
-$T(s,a)$ applies action $a$. The candidate set $\mathcal C(s)$ contains
-all legal Tic-tac-toe actions and a subset on larger boards. Terminal
-utility dominates $h(s)$ and favors earlier wins.
-Alpha-beta searches a window $[\alpha,\beta]$. For each child,
-\begin{align}
-q&=-\operatorname{Search}(T(s,a),d-1,-\beta,-\alpha),\\
-\alpha&\leftarrow\max(\alpha,q),\qquad
-\alpha\geq\beta\ \Rightarrow\ \text{cut off}.
-\end{align}
-Its worst-case cost is $O(b^d)$, improving to $O(b^{d/2})$ with ideal
-move ordering, for branching factor $b$ and depth $d$ \cite{knuth1975}.
-Candidate filtering changes the searched tree.
+exploration to trees \cite{auer2002,kocsis2006}.
 
-\subsubsection{Handcrafted Evaluation}
+We vary filtering and rollout independently \cite{browne2012}, measure
+playing strength and cost, and check fixed Tic-tac-toe policies against
+every legal reply. NNUE comparisons change both search and evaluation,
+so they cannot isolate the effect of PVS alone.
+\section{Method}\label{sec:methods}
+Let $s$ be a state, $p(s)\in\{-1,+1\}$ the player to move,
+$\mathcal A(s)$ the legal actions, and $T(s,a)$ the state after action $a$.
+The handcrafted score $h(s)$ evaluates a nonterminal state from the
+mover's perspective; $\mathcal C(s)$ is the set of candidate moves.
+Both are used below by minimax, MCTS and PVS.
+
+\noindent\emph{Handcrafted Static Evaluation.}
 The same handcrafted evaluator can serve alpha-beta and PVS. For
 Connect-N, $h(s)=p(s)\sum_r\operatorname{owner}(r)w(r)$ sums
 directional runs, including the implemented one-gap extension in Gomoku.
@@ -96,7 +78,46 @@ Soldiers receive river/advancement bonuses; major pieces favor central
 development and penalize edge files. Checking the opposing general adds
 60. These fixed scores are distinct from learned NNUE weights.
 
-\subsection{MCTS with Candidate Filtering and Heuristic Rollout}
+\noindent\emph{Heuristic Candidate Filtering.}
+The candidate set $\mathcal{C}(s)\subseteq\mathcal{A}(s)$ limits which
+legal moves are searched. Minimax uses all legal moves in Tic-tac-toe;
+the heuristic-tree MCTS policy prioritizes immediate wins, blocks and
+forks in that game.
+Gomoku starts with empty cells within Chebyshev radius one of a stone
+(the center on an empty board). Immediate wins, mandatory blocks and
+moves creating at least two winning replies take priority, in that order.
+Otherwise, fork defenses are retained, then moves are ranked by whether
+they create a winning reply and by $11A(a)+10D(a)$, where $A$ and $D$
+score local patterns created by placing either player's stone.
+Coordinate order breaks ties. The cap is eight, enlarged to keep all
+fork defenses. Xiangqi ranks legal moves by immediate terminal win,
+material gain plus positional change minus the largest estimated
+exposure of an own piece, then check and coordinate order. It returns
+all immediate wins, all legal evasions when in check, and otherwise
+the top sixteen. These rules describe the heuristic-tree policy;
+candidate filtering and ordering remain engine-specific controls.
+
+\subsection{Minimax}
+For terminal utility $u_d(s)$ and depth $d$, negamax computes
+\begin{equation}
+V_d(s)=\begin{cases}
+u_d(s), & s\text{ terminal},\\
+h(s), & d=0,\\
+\displaystyle\max_{a\in\mathcal{C}(s)}-V_{d-1}(T(s,a)), & \text{otherwise}.
+\end{cases}\label{eq:negamax}
+\end{equation}
+Terminal utility dominates $h(s)$ and favors earlier wins.
+Alpha-beta searches a window $[\alpha,\beta]$. For each child,
+\begin{align}
+q&=-\operatorname{Search}(T(s,a),d-1,-\beta,-\alpha),\\
+\alpha&\leftarrow\max(\alpha,q),\qquad
+\alpha\geq\beta\ \Rightarrow\ \text{cut off}.
+\end{align}
+Its worst-case cost is $O(b^d)$, improving to $O(b^{d/2})$ with ideal
+move ordering, for branching factor $b$ and depth $d$ \cite{knuth1975}.
+Candidate filtering changes the searched tree.
+
+\subsection{Monte Carlo Tree Search}
 Each decision starts a fresh tree. An iteration selects a path, expands
 one untried action, simulates, and backpropagates. For incoming mover
 $p_i\in\{-1,+1\}$ and outcome $z\in[-1,1]$ from player $+1$'s viewpoint,
@@ -120,22 +141,6 @@ a^*=\underset{a_i\in\mathrm{children}(s)}{\arg\max}\;N_i,
 with coordinate-order tie-breaking. Visits reduce reliance on noisy
 means from few samples.
 
-\subsubsection{Heuristic Candidate Filtering}
-The improved tree uses a candidate set $\mathcal{C}(s)\subseteq\mathcal{A}(s)$
-at every node. Tic-tac-toe prioritizes immediate wins, blocks, and forks.
-Gomoku starts with empty cells within Chebyshev radius one of a stone
-(the center on an empty board). Immediate wins, mandatory blocks and
-moves creating at least two winning replies take priority, in that order.
-Otherwise, fork defenses are retained, then moves are ranked by whether
-they create a winning reply and by $11A(a)+10D(a)$, where $A$ and $D$
-score local patterns created by placing either player's stone.
-Coordinate order breaks ties. The cap is eight, enlarged to keep all
-fork defenses. Xiangqi ranks legal moves by immediate terminal win,
-material gain plus positional change minus the largest estimated
-exposure of an own piece, then check and coordinate order. It returns
-all immediate wins, all legal evasions when in check, and otherwise
-the top sixteen. These rules describe the heuristic-tree policy;
-candidate filtering and ordering remain engine-specific controls.
 Expansion samples an untried action from $\mathcal{C}(s)$.
 Once all candidates are expanded, UCT selects among their children.
 For root budget $I$, the mean visit allocation is
@@ -190,7 +195,7 @@ technical failures are recorded separately.
 
 \subsection{Minimax: Fixed Baselines and Pruning Comparison}
 Minimax and alpha-beta require no training; heuristic weights are fixed.
-The playing depths are baseline settings, not winners of a reported sweep.
+The playing depths are fixed baselines; we did not tune them.
 Pruning probes hold positions and candidate sets fixed, repeat each
 position three times and check root-value agreement.
 \begin{table}[t]\centering\footnotesize
@@ -250,30 +255,25 @@ with 50 fresh games per row (Table~\ref{tab:newvariants}).
 \end{table}
 
 
-Xiangqi uses a fixed extension setting: $c=1.4$, 64 iterations and
-rollout cutoff eight, rather than a reported grid search. Selected
+Xiangqi uses $c=1.4$, 64 iterations and rollout cutoff eight, without
+a separate parameter sweep. Selected
 Tic-tac-toe and Gomoku rollout cutoffs are nine and four. Turn timeouts
 are 30 s for Tic-tac-toe MCTS and 120 s for the larger-game comparisons;
 these failure limits do not provide equal thinking-time budgets.
 
 \subsection{PVS: Heuristic Control and NNUE Checkpoints}
-The engine roster distinguishes AB with handcrafted evaluation, MCTS,
-PVS with the same handcrafted evaluation, and PVS with NNUE.
-PVS heuristic exists in the implementation, but the archived three-engine
-matrices contain AB, MCTS and PVS--NNUE only. No PVS heuristic score is
-inferred from those matrices. To isolate AB-to-PVS, evaluator, backend,
-candidate set, transposition reuse, iterative deepening and quiescence
-must be controlled.
+We compare AB with handcrafted evaluation, MCTS and PVS--NNUE.
+PVS with handcrafted evaluation is implemented but has no match results.
+Isolating PVS would require a shared evaluator, backend, candidate set,
+transposition policy, iterative deepening and quiescence settings.
 
 The Pure-RL pipeline collects trajectories from self-play, historical
 checkpoints and heuristic-search opponents. Targets blend terminal
 outcomes and available search values backward with $\lambda=0.92$,
 from the mover's perspective. A replay buffer and board symmetries
 support NNUE fitting with mean squared error. The implementation uses
-AdamW, minibatches of 256 and two passes
-over a sampled replay window. These describe the training procedure,
-not a completed optimizer hyperparameter sweep. The reported evaluations
-use existing checkpoints.
+AdamW, minibatches of 256 and two passes over a sampled replay window.
+We evaluate existing checkpoints without an optimizer parameter sweep.
 \begin{table}[t]\centering\footnotesize
 \caption{PVS--NNUE Checkpoints in the Archived Comparisons}
 \begin{tabular}{@{}lrrr@{}}\toprule
@@ -287,19 +287,16 @@ PVS--NNUE enables quiescence and transposition reuse. Hybrid checkpoints
 are upgrade references. The upgrade keeps opponents, depths and seed
 schedules fixed but changes checkpoint, evaluator and native implementation
 together. Xiangqi has a 120-capture-free-ply limit and a 120 s turn timeout.
-A complete PVS heuristic or checkpoint tuning comparison requires further
-measurements; it is not established by these checkpoint settings alone.
+We did not sweep PVS heuristic settings or checkpoint training budgets.
 \paragraph{Rating estimation}
 \begin{align}
 p_j(R)&=\frac{1}{1+10^{(R_j-R)/400}},\\
 \ell(R)&=\sum_j[S_j\log p_j+(n_j-S_j)\log(1-p_j)].
 \end{align}
-Here $S_j=W_j+D_j/2$. Estimates maximize $\ell$ with a half-game draw prior at the mean reference rating. Intervals are approximate 95\% Fisher intervals conditional on fixed anchors; sweeps receive one-sided bounds. Repeated openings weaken independence; differing conditions limit transfer to official ratings.
+Here $S_j=W_j+D_j/2$. We maximize $\ell$ with a half-game draw prior at the mean reference rating. Approximate 95\% Fisher intervals treat the reference ratings as fixed; all-win or all-loss results receive one-sided bounds. Repeated openings reduce independence, and these local estimates may differ from official ratings.
 \section{Results}\label{sec:results}
 \subsection{Playing Strength at the Archived Budgets}
-The comparisons use selected MCTS settings, fixed AB baselines and the
-evaluated NNUE checkpoints. They do not identify the best method under
-equal time or an exhaustive tuning search. Held-out Gomoku MCTS scores
+At the selected settings, held-out Gomoku MCTS scores
 48/0/2 W/D/L against AB. Filtered Xiangqi MCTS scores 21/0/29 against
 AB; heuristic versus random rollout gives 23/19/8 at the fixed settings.
 \begin{figure*}[!t]\centering
@@ -312,13 +309,13 @@ reference, 50 games per player; bars show conditional 95\% intervals.}
 \end{figure*}
 
 \subsubsection{Pure-NNUE Upgrade}\label{sec:pure-upgrade}
-The 0.25-hour Tic-tac-toe and 7.5-hour Gomoku checkpoints replace hybrid NNUE at unchanged opponent settings, depths (9/4) and seed schedules. All 200 new games pass replay without technical failures. Tic-tac-toe draws all 100 games; exhaustive traversal finds no losing terminal among 513 states for Pure NNUE from the empty board, both sides, resetting seed 42 per decision. Gomoku score against MCTS changes from 28\% to 62\% (+34 percentage points); score against alpha-beta is 66\% (Table~\ref{tab:pure-gain}, Fig.~\ref{fig:threeengines}).
+We replace the hybrid checkpoints with Pure NNUE trained for 0.25 hours on Tic-tac-toe and 7.5 hours on Gomoku. Opponents, search depths (9/4) and seed schedules stay fixed. All 200 games pass replay checks without technical failures. All 100 Tic-tac-toe games draw. Checking every legal reply visits 513 states without a loss for Pure NNUE, starting from the empty board on both sides and resetting seed 42 at each decision. In Gomoku, Pure NNUE scores 62\% against MCTS, up from 28\% with hybrid NNUE (+34 percentage points), and 66\% against alpha-beta (Table~\ref{tab:pure-gain}, Fig.~\ref{fig:threeengines}).
 \begin{table}[t]\centering\footnotesize
 \caption{NNUE Upgrade: Score Rates (\%) and Changes (Percentage Points).}\label{tab:pure-gain}
 \input{tables/pure_nnue_gain_rows}
 \end{table}
 \subsubsection{Xiangqi with Pure NNUE}\label{sec:xiangqi-neural}
-The 8.5-hour checkpoint uses PVS depth four, quiescence and top-16 candidates. Opponents remain AB depth three and heuristic-tree MCTS ($c=1.4$, 64 iterations, cutoff eight), with the 120-capture-free-ply limit and 120-second turn timeout. Pure NNUE wins 50/50 against AB and 50/50 against MCTS (Table~\ref{tab:xiangqi-neural}); all 100 replays pass without technical failures. Figure~\ref{fig:xiangqi-three} includes the earlier 50-game AB--MCTS reference. These are configured-budget results.
+The checkpoint trained for 8.5 hours uses PVS depth four, quiescence and a top-16 candidate cap. It faces depth-three AB and heuristic-tree MCTS ($c=1.4$, 64 iterations, cutoff eight), with the 120-capture-free-ply limit and 120-second turn timeout. Pure NNUE wins 50/50 against AB and 50/50 against MCTS (Table~\ref{tab:xiangqi-neural}). All 100 games pass replay checks without technical failures. Figure~\ref{fig:xiangqi-three} also shows the earlier 50-game AB--MCTS comparison.
 \begin{table}[t]\centering\footnotesize
 \caption{Pure-NNUE Xiangqi: 50 Games per Opponent}\label{tab:xiangqi-neural}
 \input{tables/xiangqi_neural_rows}
@@ -329,15 +326,15 @@ The 8.5-hour checkpoint uses PVS depth four, quiescence and top-16 candidates. O
 \caption{Xiangqi row-player scores, 50 games per pairing, 25 per side; AB--MCTS is the earlier reference.}
 \label{fig:xiangqi-three}\end{figure}
 \subsection{Rating Estimates and Reference Sensitivity}
-The primary Gomoku view uses EULRING 2016 (1268), with 50 games per player, 25 per side. It was selected after observing the two-reference results and is exploratory, not independent validation. Ratings use Gomocup Freestyle15, accessed December 8, 2026 \cite{gomocupelo}. References restart per decision at 200 ms/move; tested bot budgets stay fixed.
+We estimate Gomoku ratings from 50 games per player against EULRING 2016, rated 1268 in Gomocup Freestyle15 (accessed December 8, 2026) \cite{gomocupelo}, with 25 games per side. We chose this common reference after examining both references, so the analysis is exploratory. Reference engines restart each move with a 200 ms budget; our bots keep their fixed search budgets.
 \begin{table}[t]\centering\scriptsize
 \caption{Gomoku Elo: 50 Games per Player Against EULRING 2016.}\label{tab:external-elo}
 \input{tables/pure_external_elo_rows}
 \end{table}
-\paragraph{Reference sensitivity}Pure NNUE scores 6/0/44 W/D/L against PELA 2023 (1549). Pooling both references gives $1248.3\pm78.2$ over 100 games, versus $1268.0\pm95.8$ against EULRING alone. Changing references does not improve the engine.
+\paragraph{Reference sensitivity}Pure NNUE scores 6/0/44 W/D/L against PELA 2023 (1549). Pooling both references gives $1248.3\pm78.2$ over 100 games, versus $1268.0\pm95.8$ against EULRING alone. The estimate therefore depends on the reference.
 \subsubsection{Internal Tic-tac-toe and Nominal Xiangqi Scales}
 Tic-tac-toe uses Bradley--Terry with alpha-beta fixed at 1000. All 150 games (50 archived AB--MCTS and 100 new Pure games) draw, giving three equal internal ratings ($\Delta R=0$).
-Xiangqi Pure NNUE plays 50 games each against Fairy-Stockfish 14 at nominal UCI\_Elo 1500/2000, with 25 per side, one reference thread, 32 MiB hash and 200 ms/move (Table~\ref{tab:xiangqi-elo}). Its rating is engine-relative, not validated world Xiangqi Elo \cite{fairystockfish}. These scales are not interchangeable.
+Xiangqi Pure NNUE plays 50 games each against Fairy-Stockfish 14 at nominal UCI\_Elo 1500/2000, with 25 per side, one reference thread, 32 MiB hash and 200 ms/move (Table~\ref{tab:xiangqi-elo}). This gives a rating relative to those engine levels, rather than a validated world Xiangqi rating \cite{fairystockfish}. The three games use separate rating scales.
 \begin{table}[t]\centering\footnotesize
 \caption{Pure NNUE Against Nominal Fairy-Stockfish Levels.}\label{tab:xiangqi-elo}
 \input{tables/xiangqi_elo_rows}
@@ -381,13 +378,12 @@ Exhaustive traversal of 585 Tic-tac-toe states found 0 losing terminals for sele
 \end{table}
 Root coordinates are zero-based; visits sum to $I$, and the most-visited move is played.
 \section{Discussion and conclusion}
-Candidate filtering substantially improved Gomoku play against the
-tested alpha-beta opponent; the ablation separates its effect from
-rollout guidance. Pure NNUE improved its score against the same configured MCTS opponent.
-Non-loss verification applies only to the fixed seed, budget, policy,
-and empty-board start. Larger-game filtering can omit good actions.
-Ratings depend on references and conditions; equal-time evaluation and
-separate checkpoint/backend ablations remain future work.
+Candidate filtering drove most of the Gomoku gain against alpha-beta;
+Pure NNUE improved play against MCTS. Both gains depend on the tested
+opponents and budgets. Filtering can omit good moves, and Tic-tac-toe
+non-loss checks cover only the fixed policy, seed, budget and empty-board
+start. Ratings depend on the references. Equal-time matches and separate
+checkpoint and backend comparisons would help explain the gains.
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 \end{document}

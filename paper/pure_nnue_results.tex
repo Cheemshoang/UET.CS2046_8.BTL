@@ -1,24 +1,24 @@
 \subsection{Pure-NNUE Upgrade}\label{sec:pure-upgrade}
-The 0.25-hour Tic-tac-toe and 7.5-hour Gomoku checkpoints replace hybrid NNUE at unchanged opponent settings, depths (9/4) and seed schedules. All 200 new games pass replay without technical failures. Tic-tac-toe draws all 100 games; exhaustive traversal finds no losing terminal among 513 states for Pure NNUE from the empty board, both sides, resetting seed 42 per decision. Gomoku score against MCTS changes from 28\% to 62\% (+34 percentage points); score against alpha-beta is 66\% (Table~\ref{tab:pure-gain}, Fig.~\ref{fig:threeengines}).
+We replace the hybrid checkpoints with Pure NNUE trained for 0.25 hours on Tic-tac-toe and 7.5 hours on Gomoku. Opponents, search depths (9/4) and seed schedules stay fixed. All 200 games pass replay checks without technical failures. All 100 Tic-tac-toe games draw. Checking every legal reply visits 513 states without a loss for Pure NNUE, starting from the empty board on both sides and resetting seed 42 at each decision. In Gomoku, Pure NNUE scores 62\% against MCTS, up from 28\% with hybrid NNUE (+34 percentage points), and 66\% against alpha-beta (Table~\ref{tab:pure-gain}, Fig.~\ref{fig:threeengines}).
 \begin{table}[t]\centering\footnotesize
 \caption{NNUE Upgrade: Score Rates (\%) and Changes (Percentage Points).}\label{tab:pure-gain}
 \input{tables/pure_nnue_gain_rows}
 \end{table}
 \subsection{Elo Calibration}
-The primary Gomoku view uses EULRING 2016 (1268), with 50 games per player, 25 per side. It was selected after observing the two-reference results and is exploratory, not independent validation. Ratings use Gomocup Freestyle15, accessed December 8, 2026 \cite{gomocupelo}. References restart per decision at 200 ms/move; tested bot budgets stay fixed.
+We estimate Gomoku ratings from 50 games per player against EULRING 2016, rated 1268 in Gomocup Freestyle15 (accessed December 8, 2026) \cite{gomocupelo}, with 25 games per side. We chose this common reference after examining both references, so the analysis is exploratory. Reference engines restart each move with a 200 ms budget; our bots keep their fixed search budgets.
 \begin{align}
 p_j(R)&=\frac{1}{1+10^{(R_j-R)/400}},\\
 \ell(R)&=\sum_j[S_j\log p_j+(n_j-S_j)\log(1-p_j)].
 \end{align}
-Here $S_j=W_j+D_j/2$. Estimates maximize $\ell$ with a half-game draw prior at the mean reference rating. Intervals are approximate 95\% Fisher intervals conditional on fixed anchors; sweeps receive one-sided bounds. Repeated openings weaken independence; differing conditions limit transfer to official ratings.
+Here $S_j=W_j+D_j/2$. We maximize $\ell$ with a half-game draw prior at the mean reference rating. Approximate 95\% Fisher intervals treat the reference ratings as fixed; all-win or all-loss results receive one-sided bounds. Repeated openings reduce independence, and these local estimates may differ from official ratings.
 \begin{table}[t]\centering\scriptsize
 \caption{Gomoku Elo: 50 Games per Player Against EULRING 2016.}\label{tab:external-elo}
 \input{tables/pure_external_elo_rows}
 \end{table}
-\paragraph{Reference sensitivity}Pure NNUE scores 6/0/44 W/D/L against PELA 2023 (1549). Pooling both references gives $1248.3\pm78.2$ over 100 games, versus $1268.0\pm95.8$ against EULRING alone. Changing references does not improve the engine.
+\paragraph{Reference sensitivity}Pure NNUE scores 6/0/44 W/D/L against PELA 2023 (1549). Pooling both references gives $1248.3\pm78.2$ over 100 games, versus $1268.0\pm95.8$ against EULRING alone. The estimate therefore depends on the reference.
 \subsection{Other Rating Scales}
 Tic-tac-toe uses Bradley--Terry with alpha-beta fixed at 1000. All 150 games (50 archived AB--MCTS and 100 new Pure games) draw, giving three equal internal ratings ($\Delta R=0$).
-Xiangqi Pure NNUE plays 50 games each against Fairy-Stockfish 14 at nominal UCI\_Elo 1500/2000, with 25 per side, one reference thread, 32 MiB hash and 200 ms/move (Table~\ref{tab:xiangqi-elo}). Its rating is engine-relative, not validated world Xiangqi Elo \cite{fairystockfish}. These scales are not interchangeable.
+Xiangqi Pure NNUE plays 50 games each against Fairy-Stockfish 14 at nominal UCI\_Elo 1500/2000, with 25 per side, one reference thread, 32 MiB hash and 200 ms/move (Table~\ref{tab:xiangqi-elo}). This gives a rating relative to those engine levels, rather than a validated world Xiangqi rating \cite{fairystockfish}. The three games use separate rating scales.
 \begin{table}[t]\centering\footnotesize
 \caption{Pure NNUE Against Nominal Fairy-Stockfish Levels.}\label{tab:xiangqi-elo}
 \input{tables/xiangqi_elo_rows}
