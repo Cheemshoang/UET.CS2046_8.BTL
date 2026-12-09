@@ -1,0 +1,25 @@
+budget_ms,game,engine,games,external_elo,ci95_symmetric_envelope
+1000,gomoku,Alpha-beta,300,1228,59
+1000,gomoku,MCTS,300,1156,74
+1000,gomoku,PVS Heuristic,300,1410,45
+1000,gomoku,Pure NNUE,300,1467,37
+1000,xiangqi,Alpha-beta,300,1226,65
+1000,xiangqi,MCTS,300,1018,105
+1000,xiangqi,PVS Heuristic,300,1747,49
+1000,xiangqi,Pure NNUE,300,1749,45
+200,gomoku,Alpha-beta,300,1156,57
+200,gomoku,MCTS,300,1151,58
+200,gomoku,PVS Heuristic,300,1410,33
+200,gomoku,Pure NNUE,300,1415,39
+200,xiangqi,Alpha-beta,300,1109,84
+200,xiangqi,MCTS,300,634,341
+200,xiangqi,PVS Heuristic,300,1708,47
+200,xiangqi,Pure NNUE,300,1627,46
+500,gomoku,Alpha-beta,300,1151,69
+500,gomoku,MCTS,300,1174,59
+500,gomoku,PVS Heuristic,300,1399,42
+500,gomoku,Pure NNUE,300,1416,33
+500,xiangqi,Alpha-beta,300,1191,74
+500,xiangqi,MCTS,300,954,124
+500,xiangqi,PVS Heuristic,300,1731,52
+500,xiangqi,Pure NNUE,300,1666,50
