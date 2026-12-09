@@ -41,12 +41,42 @@ def tabular(name, header, rows, cols='lrrr'):
     (ROOT / f'paper/tables/{name}.tex').write_text(text, encoding='utf-8')
 
 
+def slide_tables(rows):
+    for game in ('gomoku', 'xiangqi'):
+        selected = [r for r in rows if r['source'] == 'internal' and r['game'] == game]
+        cells = []
+        for a, b in sorted({(r['engine'], r['opponent']) for r in selected}):
+            values = []
+            for ms in BUDGETS:
+                r, = [r for r in selected if (r['engine'], r['opponent'], int(r['budget_ms'])) == (a, b, ms)]
+                value = f"{float(r['score_pct']):.1f}"
+                values.append(r'\textbf{' + value + '}' if (a, b) == ('Alpha-beta', 'MCTS') else value)
+            cells.append([f"{SHORT[a]}--{SHORT[b]}", *values])
+        tabular(f'slides_internal_{game}', ['Cặp đấu', '200 ms', '500 ms', '1000 ms'], cells)
+        references = ('EULRING 2016', 'CARBON 2017', 'PELA 2023') if game == 'gomoku' else ('FSF 1350', 'FSF 1800', 'FSF 2050')
+        cells = []
+        for engine in SHORT:
+            values = []
+            for ref in references:
+                r, = [r for r in rows if (r['source'], r['game'], r['engine'], r['opponent'], int(r['budget_ms'])) == ('external', game, engine, ref, 1000)]
+                value = f"{float(r['score_pct']):.1f}"
+                if engine == 'Pure NNUE':
+                    value = r'\textcolor{blue!70!black}{\textbf{' + value + '}}'
+                elif engine == 'PVS Heuristic' and ref == references[0]:
+                    value = r'\textbf{' + value + '}'
+                values.append(value)
+            cells.append([SHORT[engine], *values])
+        headers = ['EULRING', 'CARBON', 'PELA'] if game == 'gomoku' else ['1350', '1800', '2050']
+        tabular(f'slides_external_{game}', ['Engine', *headers], cells)
+
+
 def main():
     with (ROOT / 'paper/data/equal_time_statistics.csv').open(newline='') as f:
         rows = list(csv.DictReader(f))
     assert len(rows) == 108
     for r in rows:
         assert sum(int(r[k]) for k in ('wins', 'draws', 'losses')) == int(r['games'])
+    slide_tables(rows)
     for game in ('gomoku', 'xiangqi'):
         internal = [r for r in rows if r['source'] == 'internal' and r['game'] == game]
         pairs = sorted({(r['engine'], r['opponent']) for r in internal})
@@ -93,7 +123,7 @@ def main():
     for ext in ('pdf', 'png'):
         fig.savefig(ROOT / f'paper/figures/training_evaluation.{ext}', dpi=180)
     plt.close(fig)
-    print('Wrote 5 tables and matching Pure-RL evaluation curves through milestone 8.5h.')
+    print('Wrote paper/slide tables and matching Pure-RL evaluation curves through milestone 8.5h.')
 
 
 if __name__ == '__main__':

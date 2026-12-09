@@ -19,17 +19,18 @@
 \setbeamertemplate{headline}{}
 \setbeamercovered{transparent}
 \setbeamertemplate{section in toc shaded}[default][65]
+\newif\ifbackupslides\backupslidesfalse
+\newif\ifshowbreadcrumb\showbreadcrumbtrue
 \setbeamertemplate{footline}{%
   \leavevmode\hbox{%
     \begin{beamercolorbox}[wd=.75\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em]{author in head/foot}%
       \usebeamerfont{author in head/foot}%
       \insertsectionhead
-      \edef\footsub{\insertsubsectionhead}%
-      \ifx\footsub\empty\else\ $\rightarrow$\ \insertsubsectionhead\fi
+      \ifshowbreadcrumb\ifx\subsecname\empty\else\ $\rightarrow$\ \insertsubsectionhead\fi\fi
     \end{beamercolorbox}%
     \begin{beamercolorbox}[wd=.25\paperwidth,ht=2.5ex,dp=1ex,center]{date in head/foot}%
       \usebeamerfont{date in head/foot}%
-      \insertframenumber{} / \inserttotalframenumber
+      \ifbackupslides Dự phòng \number\numexpr\insertframenumber-14\relax\else\insertframenumber{} / 14\fi
     \end{beamercolorbox}%
   }%
 }
@@ -45,8 +46,8 @@
   \end{beamercolorbox}%
 }
 
-\title{Minimax - MCTS - NNUE}
-\subtitle{Tìm kiếm đối kháng trên bàn cờ}
+\title{Minimax - MCTS - PVS - NNUE}
+\subtitle{So sánh ở cùng ngân sách thời gian}
 \author[Dao, Nguyen]{Lam Hoang Dao, Ha Phan Nguyen}
 \institute{Trường Đại học Công nghệ, ĐHQGHN\\Trí tuệ nhân tạo, CS2046}
 \date{}
@@ -60,383 +61,252 @@
     \small\raggedright\insertnote
   }
 \fi
+
 \begin{document}
-
-\begin{frame}
-  \titlepage
-  \note{Giới thiệu câu hỏi chính. Khi số nước hợp lệ tăng, bot nên phân bổ ngân sách tìm kiếm như thế nào? Kết quả chính: 5400 ván nội bộ, 7200 ván external; ba nhóm thống kê theo game và budget.}
-\end{frame}
-
 \section{Giới thiệu}
-\begin{frame}{Nội dung}
-  \tableofcontents[currentsection,hideallsubsections]
+\begin{frame}
+\titlepage
+\note{\textbf{Thời lượng: 0:20.} Câu hỏi mở đầu: cùng thời gian suy nghĩ, thay bộ lượng giá có làm engine mạnh hơn không? Bài trình bày có 14 slide chính, tổng 11 phút 45 giây và 15 giây dự phòng chuyển slide. Lý thuyết nền và bảng đầy đủ được lưu riêng trong slides/appendix.tex.}
 \end{frame}
 
-\begin{frame}{Bài toán tìm nước đi}
-  \begin{columns}[T,onlytextwidth]
-    \column{.48\textwidth}
-      \begin{block}{Trạng thái trò chơi}
-        Bàn cờ $s$, người đến lượt $p$, tập nước hợp lệ $\mathcal A(s)$.
-        \[
-          s'=T(s,a),\qquad a\in\mathcal A(s)
-        \]
-      \end{block}
-    \column{.48\textwidth}
-      \begin{block}{Ba hướng tiếp cận}
-        \begin{itemize}
-          \item Minimax và Alpha--Beta.
-          \item MCTS và các chính sách chọn nhánh.
-          \item PVS kết hợp lượng giá NNUE.
-        \end{itemize}
-      \end{block}
-  \end{columns}
-  \medskip
-  \small Tic-tac-toe $3\times3$, Gomoku $15\times15$ và cờ tướng $9\times10$.
-  \note{Tic-tac-toe thắng bằng ba quân. Gomoku thắng bằng năm quân trở lên. Các trò chơi đều có hai người chơi luân phiên và thông tin đầy đủ. Giá trị trạng thái trong Negamax lấy theo người sắp đi. Nguồn phương pháp và luật chơi trong paper, mục Introduction và Search Methods.}
+\begin{frame}{Cùng thời gian, engine nào chơi tốt hơn?}
+\centering\small
+\begin{tabular}{lll}\toprule
+Engine & Lượng giá / mô phỏng & Backend\\\midrule
+Alpha--Beta (AB) & Heuristic $h(s)$ & Python\\
+MCTS & Heuristic rollout & Python\\
+PVS Heuristic (PVS-H) & Heuristic $h(s)$ & C++17\\
+PVS Pure NNUE & Giá trị học được & C++17\\\bottomrule
+\end{tabular}
+\par\medskip\raggedright
+Tic-tac-toe dùng kiểm chứng policy; Gomoku và cờ tướng dùng đối đầu Equal-Time.
+\par\medskip\textbf{Trọng tâm:} lọc ứng viên và thay evaluator trong cùng PVS.
+\note{\textbf{Thời lượng: 0:40.} Giới thiệu bốn engine và tách tìm kiếm khỏi lượng giá. 3x3 có thể kiểm chứng từ bàn trống; hai game lớn dùng lọc ứng viên và thực nghiệm. Khác backend sẽ là giới hạn khi đọc kết quả AB/MCTS so với PVS. Nguồn: paper Method/Experiment; scripts/run\_equal\_time.py.}
 \end{frame}
 
-\section{Minimax và Alpha--Beta}
-\subsection{Minimax}
-\begin{frame}{Minimax xét phản ứng tối ưu của đối thủ}
-  \[
-    V_d(s)=
-    \begin{cases}
-      u(s), & s\text{ kết thúc},\\[2pt]
-      h(s), & d=0,\\[2pt]
-      \displaystyle\max_{a\in\mathcal C(s)}
-        \bigl[-V_{d-1}(T(s,a))\bigr], & \text{còn lại}.
-    \end{cases}
-  \]
-  \begin{itemize}
-    \item Đổi dấu khi đổi người đến lượt.
-    \item $h(s)$ ước lượng giá trị tại giới hạn độ sâu.
-    \item $\mathcal C(s)$ là tập ứng viên được tìm kiếm.
-  \end{itemize}
-  \note{Đây là dạng Negamax của Minimax. Terminal utility có thể thêm ưu tiên thắng sớm như trong code. Bàn 3x3 cho phép xét mọi nước, trong khi các bàn lớn dùng tập ứng viên. Trace src/strategies/minimax.py, MinimaxAgent.select\_move và hàm search lồng bên trong.}
+\section{Heuristic và MCTS}
+\subsection{Lượng giá và ứng viên}
+\begin{frame}{Hàm lượng giá và lọc ứng viên}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Gomoku}
+Chấm chuỗi 2--5 quân, xét hai đầu mở và ưu tiên đe dọa.
+\par\smallskip Ví dụ: năm quân $10^6$, bốn mở $10^5$, ba mở $8000$.
+\par\smallskip Lọc vùng gần quân; ưu tiên thắng, chặn, fork; giữ top-8 theo $11A(a)+10D(a)$.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Cờ tướng}
+Vật chất + vị trí quân + chiếu tướng $60$ điểm.
+\par\smallskip Xe/pháo/mã: $900/450/400$ điểm nền.
+\par\smallskip Xếp hạng nước hợp lệ, giữ top-16; giữ các nước thắng và mọi nước thoát chiếu.
+\end{block}
+\end{columns}
+\par\medskip $h(s)$ theo người đến lượt; $\mathcal C(s)$ quyết định cây được tìm.
+\note{\textbf{Thời lượng: 1:00.} A và D chấm mẫu khi đặt quân của mình và đối phương. Đây là tóm tắt: code còn có mẫu gapped, điều chỉnh ưu tiên đe dọa và ngoại lệ giữ fork defenses. Top-8/top-16 là cap danh nghĩa, không phải luôn đúng số nước. Lọc ứng viên có thể bỏ sót nước tốt. Nguồn: paper Method; src/games/evaluation.py, xiangqi\_eval.py, connect\_n.py và xiangqi.py.}
 \end{frame}
 
-\subsection{Cắt tỉa}
-\begin{frame}{Alpha--Beta cắt nhánh theo cận}
-  \begin{columns}[c,onlytextwidth]
-    \column{.52\textwidth}
-      \centering
-      \begin{tikzpicture}[scale=.85,every node/.style={font=\small},
-          edge/.style={draw,thick},cut/.style={draw,dashed,gray}]
-        \node (r) at (0,2.7) {MAX};
-        \node (a) at (-1.65,1.5) {MIN};
-        \node (b) at (1.65,1.5) {MIN};
-        \node (a1) at (-2.45,0) {$5$};
-        \node (a2) at (-.85,0) {$7$};
-        \node (b1) at (.85,0) {$3$};
-        \node[gray] (b2) at (2.45,0) {$?$};
-        \draw[edge] (r)--(a) (r)--(b) (a)--(a1) (a)--(a2) (b)--(b1);
-        \draw[cut] (b)--(b2);
-        \node[blue!70!black] at (-2.4,2.1) {$\alpha=5$};
-        \node[blue!70!black] at (2.25,.8) {$\beta=3$};
-      \end{tikzpicture}
-    \column{.44\textwidth}
-      \[
-        \alpha\geq\beta\quad\Rightarrow\quad\text{cắt nhánh}
-      \]
-      MAX đã có giá trị $5$.
-      Nhánh MIN bên phải có giá trị tối đa $3$.
-      \medskip
-
-      \small Thứ tự duyệt nước ảnh hưởng số nút được cắt.
-  \end{columns}
-  \note{Ví dụ minh họa, duyệt từ trái sang phải. MIN bên trái trả 5 nên MAX giữ alpha=5. Sau khi thấy lá 3 bên phải, beta=3 và phần còn lại không thể làm nhánh đó hấp dẫn hơn lựa chọn 5. Alpha-beta giữ giá trị của cây đã chọn. Bộ lọc ứng viên quyết định cây nào được tìm. Nguồn cơ sở alpha-beta trong paper, Knuth và Moore.}
-\end{frame}
-
-\section{MCTS}
-\subsection{Bốn bước}
-\begin{frame}{MCTS xây cây qua các lần mô phỏng}
-  \centering
-  \begin{tikzpicture}[
-      box/.style={draw=blue!60!black,fill=blue!5,rounded corners=2pt,
-                  text width=4.8cm,minimum height=1cm,align=center,font=\small},
-      link/.style={-{Latex[length=2mm]},thick,blue!70!black}]
-    \node[box] (s) {Selection\\Chọn nhánh};
-    \node[box,right=10mm of s] (e) {Expansion\\Mở một nước};
-    \node[box,below=5mm of e] (r) {Simulation\\Ước lượng kết quả};
-    \node[box,left=10mm of r] (b) {Backpropagation\\Cập nhật đường đi};
-    \draw[link] (s)--(e);
-    \draw[link] (e)--(r);
-    \draw[link] (r)--(b);
-  \end{tikzpicture}
-  \bigskip
-  \[
-    N_i\leftarrow N_i+1,
-    \qquad W_i\leftarrow W_i+r_i,
-    \qquad Q_i=\frac{W_i}{N_i}
-  \]
-  \raggedright
-  $W_i$ là tổng reward, $N_i$ là số lượt thăm nhánh.
-  \note{Một iteration thực hiện bốn bước trên. Reward lấy theo người chọn nước đi dẫn tới node con. Kết quả cuối ván cho thắng 1, hòa 0.5, thua 0. Rollout bị cắt có thể trả giá trị liên tục. Trace src/strategies/mcts.py, select\_move, \_rollout và \_Node.record.}
-\end{frame}
-
-\subsection{UCT}
-\begin{frame}{UCT cân bằng khai thác và khám phá}
-  \[
-    U_i=
-    \underbrace{\frac{W_i}{N_i}}_{\text{khai thác}}
-    +c\underbrace{\sqrt{\frac{\ln N_p}{N_i}}}_{\text{khám phá}}
-  \]
-  \begin{itemize}
-    \item $N_p$ là số lượt thăm node cha.
-    \item Nhánh ít lượt thăm nhận bonus khám phá lớn hơn.
-    \item Tăng $c$ để tăng mức khám phá.
-    \item Nước chưa thử được mở trước.
-  \end{itemize}
-  \note{Giải thích căn và ln qua bán kính tin cậy của UCB1. Với reward bị chặn, Hoeffding cho độ lệch có dạng căn của log số lượt tổng chia số mẫu. Reward trên cây thay đổi theo quá trình mở rộng, nên kết quả hữu hạn cần kiểm chứng thực nghiệm. Trace uct\_score, nhánh standard. Nguồn Auer và cộng sự, Kocsis và Szepesvari trong paper.}
-\end{frame}
-
-\begin{frame}{Bỏ căn hoặc logarithm trong UCT}
-  \begin{columns}[T,onlytextwidth]
-    \column{.48\textwidth}
-      \begin{block}{\texttt{no\_sqrt}}
-        \[
-          U_i=Q_i+c\frac{\ln N_p}{N_i}
-        \]
-        Bonus giảm theo $1/N_i$ khi giữ $N_p$ cố định.
-      \end{block}
-    \column{.48\textwidth}
-      \begin{block}{\texttt{no\_log}}
-        \[
-          U_i=Q_i+c\sqrt{\frac{1}{N_i}}
-        \]
-        Bonus phụ thuộc số lượt thăm node con.
-      \end{block}
-  \end{columns}
-  \medskip
-  Đo lại tỷ lệ thắng khi thay đổi quy luật khám phá.
-  \note{Hai biến thể sửa số hạng khám phá. Trong code no\_log thay ln(Np) bằng 1. Đặt cùng c, iteration, rollout và đối thủ để xem tác động của từng công thức. Ngân sách hữu hạn và cách lọc cây ảnh hưởng kết quả. Trace uct\_score, no\_sqrt và no\_log.}
-\end{frame}
-
-\subsection{Heuristic}
-\begin{frame}{Heuristic ở tập ứng viên và rollout}
-  \begin{columns}[T,onlytextwidth]
-    \column{.48\textwidth}
-      \begin{block}{Lọc trước expansion}
-        \[
-          \mathcal C(s)\subseteq\mathcal A(s),\qquad
-          \overline N=\frac{I}{|\mathcal C(s)|}
-        \]
-        Gomoku ưu tiên 8 ứng viên gần quân.
-      \end{block}
-    \column{.48\textwidth}
-      \begin{block}{Hướng dẫn rollout}
-        Ưu tiên thắng ngay, chặn đe dọa và các mẫu chiến thuật.
-        \[
-          z=\tanh\!\left(\frac{p(s)h(s)}{\tau_g}\right)
-        \]
-      \end{block}
-  \end{columns}
-  \medskip
-  \small Lọc cây có thể bỏ sót nước tốt. Hai thành phần được cấu hình độc lập.
-  \note{Trong code, tree\_policy=heuristic gọi \_tree\_moves ở gốc và các node con. Gomoku tái sử dụng candidates với limit=8, radius=1, giữ ngoại lệ chiến thuật. Expansion vẫn chọn ngẫu nhiên trong tập giữ lại. rollout\_policy=heuristic điều khiển phần chơi thử. Trên 3x3, bộ lọc dùng tic\_choices. Trace mcts.py/\_tree\_moves và connect\_n\_rollout.py/heuristic\_rollout.}
-\end{frame}
-
-\begin{frame}{Chọn nước sau khi tìm kiếm}
-  \[
-    a^*=\arg\max_i N_i
-  \]
-  \centering
-  \begin{tabular}{lrrr}
-    \toprule
-    Ví dụ minh họa & $W_i$ & $N_i$ & $Q_i$\\
-    \midrule
-    Nhánh A & 1 & 1 & 1.00\\
-    Nhánh B & 70 & 100 & 0.70\\
-    \bottomrule
-  \end{tabular}\par
-  \medskip
-  \raggedright
-  UCT dùng lượt thử để khám phá.
-  Quy tắc cuối của các variant UCT chọn nhánh có nhiều lượt thăm nhất.
-  \note{Bảng là ví dụ minh họa. Mean 1.0 từ một mẫu còn thiếu dữ liệu. Standard MCTS chọn B theo visits. Trong cây thật, quá trình selection tạo nên phân bố visits. Trace dòng chọn move cuối select\_move.}
+\subsection{Lọc cây và rollout}
+\begin{frame}{MCTS: lọc cây tập trung ngân sách}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}\small
+\[
+\overline N=\frac{I}{|\mathcal C(s)|}
+\]
+$I$: số lần lặp; tập ứng viên nhỏ hơn nhận nhiều lượt thăm hơn.
+\par\medskip Heuristic rollout ưu tiên thắng/chặn; ở cutoff:
+\[
+z=\tanh\!\left(\frac{p(s)h(s)}{\tau_g}\right).
+\]
+\column{.51\textwidth}\footnotesize\centering
+\begin{tabular}{llrr}\toprule
+Tree & Rollout & W/D/L & Score\\\midrule
+All & Random & 0/0/50 & 0\%\\
+All & Heur. & 2/0/48 & 4\%\\
+Lọc & Random & \textbf{47/0/3} & \textbf{94\%}\\
+Lọc & Heur. & 48/0/2 & 96\%\\\bottomrule
+\end{tabular}
+\par\smallskip Gomoku, 50 ván/cấu hình; $c=0.25$, $I=1000$, cutoff 4.
+\end{columns}
+\par\medskip\textcolor{blue!70!black}{\textbf{Giữ random rollout: bật lọc cây đổi số thắng từ 0/50 lên 47/50.}}
+\note{\textbf{Thời lượng: 1:00.} Hai yếu tố thay đổi độc lập, cùng đối thủ AB depth 2. Không gán toàn bộ mức tăng 0 lên 47 cho heuristic rollout: hai hàng đó cùng random rollout, chỉ đổi tree filtering. p(s) là người đến lượt, không phải rho; I là số lần lặp, không phải số 1. Nguồn: paper Table IV và paper/data/experiments/h\_ablation\_gomoku.}
 \end{frame}
 
 \section{PVS và NNUE}
-\subsection{Lượng giá học được}
-\begin{frame}{NNUE lượng giá trạng thái bàn cờ}
-  \small NNUE (Efficiently Updatable Neural Network)
-  \normalsize
-  \[
-    a_p(s)=b+\sum_{j\in F_p(s)}w_j,\qquad
-    \ell_\theta(s)=f_\theta(a_p,a_{-p})
-  \]
-  \begin{block}{Pure NNUE tại lá}
-    \[
-      h_{\mathrm{pure}}(s)=\operatorname{round}\bigl(k_g\ell_\theta(s)\bigr)
-    \]
-  \end{block}
-  \begin{itemize}
-    \item $F_p(s)$ chứa đặc trưng hoạt động theo góc nhìn $p$.
-    \item NNUE tạo giá trị trạng thái cho bộ tìm kiếm PVS.
-    \item Không cộng thêm lượng giá heuristic tĩnh $h(s)$.
-  \end{itemize}
-  \note{NNUE là mạng neural dùng để lượng giá, còn PVS là thuật toán tìm kiếm. Phương pháp thứ ba là PVS + Pure NNUE, độc lập với MCTS. Gomoku dùng mẫu năm ô; cờ tướng dùng vị trí quân tương đối với cung tướng. Pure lấy raw logit, không tanh và không cộng h(s). Pure vẫn dùng heuristic để sắp thứ tự nước và lọc ứng viên. Trace cpp\_bridge.py/cpp\_search\_move, eval\_flag=2, rồi cpp/engine.cpp.}
-\end{frame}
-
-\begin{frame}{Cập nhật accumulator sau một nước đi}
-  \[
-    a_p(s')=a_p(s)+\sum_{j\in F^+}w_j-\sum_{j\in F^-}w_j
-  \]
-  \begin{itemize}
-    \item Chỉ cộng, trừ các đặc trưng thay đổi.
-    \item Stack accumulator khôi phục trạng thái khi undo.
-  \end{itemize}
-  \medskip
-  \centering
-  \begin{tabular}{lrr}
-    \toprule
-    Trò chơi & Checkpoint (giờ) & $k_g$\\
-    \midrule
-    Tic-tac-toe & 0.25 & 300\\
-    Gomoku & 7.5 & 3500\\
-    Cờ tướng & 8.5 & 400\\
-    \bottomrule
-  \end{tabular}
-  \note{Cập nhật gia tăng tái sử dụng tổng đặc trưng thay vì tính lại từ đầu. Nước đi của tướng có thể đổi bucket và cần refresh góc nhìn HalfKA tương ứng. Bảng là các checkpoint cố định đã đánh giá, không phải thời gian suy nghĩ mỗi nước. File và SHA-256 nằm trong src/neural/weights/pure\_rl/manifest.json. Hai PVS cùng backend C++17, thay evaluator giữa heuristic và Pure NNUE.}
-\end{frame}
-
 \subsection{Tìm kiếm PVS}
-\begin{frame}{PVS tìm nhanh trên nhánh triển vọng}
-  \begin{itemize}
-    \item Nước đầu dùng cửa sổ đầy đủ $[-\beta,-\alpha]$.
-    \item Các nước sau thử bằng cửa sổ hẹp $[-\alpha-1,-\alpha]$.
-    \item Tìm lại bằng cửa sổ đầy đủ khi $\alpha<q<\beta$.
-  \end{itemize}
-  \begin{block}{Quiescence}
-    Mở rộng các diễn biến chiến thuật ở giới hạn độ sâu,
-    rồi đánh giá trạng thái lá bằng Pure NNUE.
-  \end{block}
-  \note{PVS tận dụng thứ tự nước đi tốt để giảm số lần tìm với cửa sổ đầy đủ. Quiescence giảm hiệu ứng chân trời ở các thế đang có đe dọa. Pure NNUE trong thí nghiệm bắt buộc dùng backend C++17; nếu không tải được mạng hoặc backend thì báo lỗi, không đổi sang heuristic. Trace minimax.py/select\_move, cpp\_bridge.py/cpp\_search\_move và cpp/engine.cpp.}
-\end{frame}
-
-\begin{frame}{Kiến trúc NNUE: hai góc nhìn, một giá trị lá}
-\centering\footnotesize
-\begin{tabular}{lrrr}\toprule
-Trò chơi & Đặc trưng & $H_1$ & Heads\\\midrule
-Tic-tac-toe & 18 & 64 & 1\\
-Gomoku & 1422 & 128 & 3\\
-Cờ tướng & 11340 & 128 & 3\\\bottomrule
-\end{tabular}
-\[
-[\mathrm{SCReLU}(a_{\rm us});\mathrm{SCReLU}(a_{\rm them})]
-\longrightarrow 32\longrightarrow32\longrightarrow1
-\]
-\small Hidden: $\mathrm{SCReLU}(x)=\min(1,\max(0,x))^2$; output tuyến tính.
-\par\smallskip Float32; head chọn theo pha; cập nhật gia tăng và undo bằng stack.
-\par\smallskip Checkpoint TTT/Gomoku/cờ tướng: 0.25/7.5/8.5 giờ.
-\par Gomoku: gen 1088, 3,872,264 mẫu; cờ tướng: gen 1170, 3,178,496 mẫu.
-\note{Nguồn src/neural/nnue.py, nnue\_torch.py và cpp/engine.cpp. Gomoku dùng cell và mẫu ternary năm ô, cờ tướng dùng HalfKA. Output đã scale làm tròn sang score tìm kiếm.}
-\end{frame}
-\begin{frame}{Huấn luyện Pure-RL và training log}
+\begin{frame}{PVS: cùng tìm kiếm, hai bộ lượng giá}
 \small
 \begin{itemize}
-\item Khởi tạo ngẫu nhiên; 16 ván/thế hệ với hai worker.
-\item 9 tự đấu, 3 snapshot gần đây, 4 đấu PVS heuristic.
-\item Target: kết quả cuối và learner search, TD($\lambda$), $\lambda=0.92$.
-\item Độ sâu sinh dữ liệu 9/4/3; khám phá và tăng cường đối xứng.
-\item FIFO replay; AdamW, batch 256, hai lượt/thế hệ; EMA 0.985.
+\item Nước đầu: cửa sổ đầy đủ $[-\beta,-\alpha]$.
+\item Nước sau: cửa sổ rỗng $[-\alpha-1,-\alpha]$; tìm lại khi $\alpha<q<\beta$.
+\item Iterative deepening, bảng chuyển vị (TT) và quiescence hỗ trợ tìm kiếm theo thời gian.
 \end{itemize}
-\par i5-12400F, RAM 16 GB; PyTorch CPU, hai worker C++17/stream.
-\note{Weight decay 0.0001, gradient clipping 3.0, learning rate cosine có warm-up và điều chỉnh khi resume. Nguồn scripts/train\_parallel\_pure\_rl.py; phần cứng do tác giả cung cấp. Snapshot chưa có thì dùng sparring thay thế.}
+\begin{block}{Cùng backend C++17 và khung PVS}
+PVS-H dùng $h(s)$; PVS Pure NNUE dùng
+$h_{\rm pure}(s)=\operatorname{round}(k_g\ell_\theta(s))$.
+\par\smallskip Hai evaluator độc lập; Pure NNUE không cộng thêm $h(s)$.
+\end{block}
+\note{\textbf{Thời lượng: 1:15.} So với alpha-beta, PVS tận dụng thứ tự nước đi bằng null-window rồi re-search khi cần. Iterative deepening giữ kết quả từ độ sâu đã hoàn tất, TT tái sử dụng kết quả tìm kiếm; quiescence nối dài các diễn biến chiến thuật. Các cơ chế cùng tồn tại ở cả hai PVS. Chi phí evaluator có thể làm độ sâu hoàn tất khác nhau trong cùng budget. Nguồn: paper II-C; src/strategies/minimax.py và cpp/engine.cpp.}
 \end{frame}
-\begin{frame}{Đánh giá Pure-RL theo thời gian huấn luyện}
+
+\subsection{Kiến trúc NNUE}
+\begin{frame}{NNUE: kiến trúc và cập nhật tăng dần}
+\centering\footnotesize\setlength{\tabcolsep}{7pt}
+\begin{tabular}{lrrrr}\toprule
+Game & Đặc trưng & $H_1$/heads & Giờ train & $k_g$\\\midrule
+Tic-tac-toe & 18 & 64/1 & 0.25 & 300\\
+Gomoku & 1422 & 128/3 & 7.5 & 3500\\
+Cờ tướng & 11340 & 128/3 & 8.5 & 400\\\bottomrule
+\end{tabular}
+\[
+2H_1\ \longrightarrow\ 32\ \longrightarrow\ 32\ \longrightarrow\ 1
+\]
+\small Hai góc nhìn; SCReLU ở lớp ẩn; float32, output tuyến tính.
+\[
+a_p(s')=a_p(s)+\sum_{j\in F^+}w_j-\sum_{j\in F^-}w_j
+\]
+\small Chỉ cập nhật đặc trưng đổi; stack khôi phục accumulator khi undo.
+\note{\textbf{Thời lượng: 1:15.} F+ và F- là các đặc trưng thêm và bỏ theo góc nhìn p. Gomoku dùng cell và mẫu năm ô; cờ tướng dùng HalfKA. Ghép hai accumulator có kích thước 2H1. Head chọn theo pha ván; tướng di chuyển có thể cần refresh góc nhìn HalfKA. SCReLU là clamp(x,0,1) bình phương. Nguồn: paper II-C; src/neural/nnue.py, nnue\_torch.py và manifest checkpoint Pure-RL.}
+\end{frame}
+
+\subsection{Huấn luyện Pure-RL}
+\begin{frame}{Pure-RL: học giá trị từ league self-play}
+\begin{itemize}
+\item 16 ván/thế hệ: 9 tự đấu, 3 snapshot gần đây, 4 đấu PVS heuristic.
+\item Target TD($\lambda$), $\lambda=0.92$: kết quả cuối và learner search; không trộn điểm $h(s)$.
+\item AdamW và đối xứng bàn cờ; FIFO replay, batch 256, hai lượt/thế hệ.
+\item CPU i5-12400F, RAM 16 GB; hai worker C++17 mỗi stream.
+\end{itemize}
+\note{\textbf{Thời lượng: 0:45.} Huấn luyện từ khởi tạo ngẫu nhiên. Heuristic sparring ảnh hưởng các vị trí gặp nhưng không cung cấp điểm static làm target. Khi chưa có snapshot thì slot đó dùng sparring. Độ sâu sinh dữ liệu 9/4/3; MSE trên tanh(logit), EMA 0.985 và lịch learning rate cosine. Phần cứng do tác giả cung cấp. Nguồn: paper III-C và scripts/train\_parallel\_pure\_rl.py.}
+\end{frame}
+
+\subsection{Đánh giá checkpoint}
+\begin{frame}{Đánh giá Pure-RL đến mốc 8,5 giờ}
 \centering
-\includegraphics[width=.82\linewidth,height=.70\textheight,keepaspectratio]{training_evaluation}
-\par\scriptsize Nguồn: docs/pure\_rl\_milestones/; score external đến mốc 8.5 giờ.
-\note{Dùng đúng hai CSV gomoku\_pvs\_nnue\_milestones.csv và xiangqi\_pvs\_nnue\_milestones.csv. Mỗi game có 19 mốc từ 0 đến 8.5 giờ. Sao đỏ đánh dấu checkpoint sử dụng: Gomoku 7.5h, gen1088, score47.2 phần trăm; cờ tướng 8.5h, gen1170, score70.4 phần trăm. Hai game dùng bộ tham chiếu khác nhau. Đây là log đánh giá chọn checkpoint, có thể tái sử dụng kết quả; không coi mỗi điểm là validation độc lập. Không dùng loss từ đợt train 24 giờ.}
+\includegraphics[height=.64\textheight,width=.82\linewidth,keepaspectratio]{training_evaluation}
+\par\scriptsize Nguồn: log đánh giá các mốc huấn luyện Pure-RL.
+\par\small Hai game dùng bộ đối thủ khác nhau; không so sánh ngang \%.
+\note{\textbf{Thời lượng: 0:30.} Sao đỏ là checkpoint được chọn: Gomoku 7.5h có score 47.2 phần trăm, cờ tướng 8.5h có score 70.4 phần trăm. 19 mốc mỗi game, đến 8.5h. Đây là log chọn checkpoint, có kết quả được tái sử dụng, không coi mọi điểm là validation độc lập. Nguồn: docs/pure\_rl\_milestones/gomoku\_pvs\_nnue\_milestones.csv và xiangqi\_pvs\_nnue\_milestones.csv.}
 \end{frame}
+
 \section{Thực nghiệm}
 \subsection{Thiết lập}
-\begin{frame}{Cùng ngân sách thời gian danh nghĩa}
+\begin{frame}{Equal-Time: 12.600 ván, bốn engine}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Nội bộ: 5.400 ván}
+\small 2 game, 6 cặp, 3 budget; 150 ván/điều kiện, 75 cặp khai cuộc đổi màu.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{External: 7.200 ván}
+\small 3 đối thủ/game; 100 ván/điều kiện, 50 cặp đổi màu.
+\end{block}
+\end{columns}
+\par\medskip Budget: \textbf{200 / 500 / 1000 ms mỗi nước}.
+\par\medskip\small AB và MCTS: \textbf{Python}; PVS-H và Pure NNUE: \textbf{C++17}.
+\par\smallskip Score $=(W+D/2)/n$; thời gian thực có thể vượt budget danh nghĩa.
+\note{\textbf{Thời lượng: 0:45.} Bộ Equal-Time chỉ có Gomoku và cờ tướng. Nội bộ ba run có 25 cặp/điều kiện/run; external 200ms có hai batch. Cả engine nội bộ và đối thủ external nhận cùng nominal budget. Hai PVS dùng cùng search settings và C++17, nên là phép thử gần hơn cho thay evaluator. AB/MCTS so với PVS còn bị lẫn backend và tải máy. Nguồn: paper III, output/equal64918948/README.md.}
+\end{frame}
+
+\subsection{Đối đầu cùng backend}
+\begin{frame}{Thay evaluator trong cùng PVS C++17}
+\centering\small\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lrrr}\toprule
+Game & 200 ms & 500 ms & 1000 ms\\\midrule
+Gomoku & \textbf{62.7} & \textbf{55.7} & \textbf{65.7}\\
+Cờ tướng & 42.3 & \textbf{49.7} & \textbf{49.7}\\\bottomrule
+\end{tabular}
+\par\medskip Score Pure NNUE (\%); 150 ván/ô, cùng PVS C++17.
+\par\medskip\textcolor{blue!70!black}{\textbf{Gomoku: NNUE cao hơn; cờ tướng gần cân bằng ở 500--1000 ms.}}
+\note{\textbf{Thời lượng: 1:00.} Bảng là score theo Pure NNUE; đây là tập con của 5400 ván, không phải thêm ván mới. Không nói evaluator là yếu tố duy nhất quyết định: tốc độ lượng giá có thể đổi độ sâu đạt được. Các giá trị là point estimates; chênh lệch nhỏ cần xác minh thêm. Bảng W/D/L đầy đủ ở dự phòng. Nguồn: paper Table VIII và paper/data/equal\_time\_statistics.csv.}
+\end{frame}
+
+\subsection{Nội bộ}
+\begin{frame}{Gomoku: AB và MCTS gần cân bằng}
+\centering\small\setlength{\tabcolsep}{7pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Cặp đấu & 200 ms & 500 ms & 1000 ms \\
+\midrule
+AB--MCTS & \textbf{48.7} & \textbf{47.0} & \textbf{49.3} \\
+AB--PVS-H & 11.3 & 12.7 & 12.3 \\
+AB--NNUE & 10.7 & 9.3 & 8.7 \\
+MCTS--PVS-H & 16.3 & 14.7 & 17.3 \\
+MCTS--NNUE & 10.7 & 8.7 & 14.3 \\
+PVS-H--NNUE & 37.3 & 44.3 & 34.3 \\
+\bottomrule
+\end{tabular}
+\par\medskip\footnotesize Score (\%) của engine đứng trước; 150 ván mỗi ô.
+\par\smallskip\small\textcolor{blue!70!black}{\textbf{Hai PVS đạt 82.7--91.3\% trước AB/MCTS.}}
+\note{\textbf{Thời lượng: 0:40.} Hàng in đậm là AB trước MCTS: 48.7/47.0/49.3 phần trăm, gần50 ở ba budget. Các hàng AB/MCTS trước PVS có score thấp, nên PVS có score phần bù cao. Đừng đọc ngược hướng cặp. Khác kết quả fixed-budget cũ vì cả budget và protocol đã đổi. Nguồn: paper Table IX, CSV equal-time. W/D/L đầy đủ ở dự phòng.}
+\end{frame}
+
+\begin{frame}{Cờ tướng: AB vượt MCTS ở cả ba budget}
+\centering\small\setlength{\tabcolsep}{7pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Cặp đấu & 200 ms & 500 ms & 1000 ms \\
+\midrule
+AB--MCTS & \textbf{81.3} & \textbf{66.7} & \textbf{82.7} \\
+AB--PVS-H & 0.7 & 0.3 & 1.3 \\
+AB--NNUE & 1.0 & 0.7 & 2.3 \\
+MCTS--PVS-H & 0.0 & 0.0 & 1.0 \\
+MCTS--NNUE & 1.0 & 2.0 & 2.3 \\
+PVS-H--NNUE & 57.7 & 50.3 & 50.3 \\
+\bottomrule
+\end{tabular}
+\par\medskip\footnotesize Score (\%) của engine đứng trước; 150 ván mỗi ô.
+\par\smallskip\small\textcolor{blue!70!black}{\textbf{Hai PVS đạt 97.7--100\% trước hai engine Python.}}
+\note{\textbf{Thời lượng: 0:35.} AB trước MCTS đạt81.3/66.7/82.7 phần trăm. PVS gần tuyệt đối trước AB/MCTS nhưng hai PVS gần nhau ở500 và1000ms. Kết quả này không tách riêng chất lượng thuật toán khỏi khác biệt Python/C++17. Nguồn: paper Table X và CSV equal-time.}
+\end{frame}
+
+\subsection{Đối chiếu external}
+\begin{frame}{External ở 1.000 ms: lợi thế tùy đối thủ}
+\begin{columns}[T,onlytextwidth]
+\column{.52\textwidth}\centering\footnotesize\setlength{\tabcolsep}{5pt}
+\textbf{Gomoku}\par\smallskip
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Engine & EULRING & CARBON & PELA \\
+\midrule
+AB & 31.0 & 24.0 & 12.0 \\
+MCTS & 28.0 & 9.0 & 13.0 \\
+PVS-H & \textbf{61.0} & 32.0 & 30.0 \\
+NNUE & \textcolor{blue!70!black}{\textbf{60.0}} & \textcolor{blue!70!black}{\textbf{45.0}} & \textcolor{blue!70!black}{\textbf{38.0}} \\
+\bottomrule
+\end{tabular}
+\column{.45\textwidth}\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\textbf{Cờ tướng: Fairy-Stockfish}\par\smallskip
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Engine & 1350 & 1800 & 2050 \\
+\midrule
+AB & 35.5 & 1.5 & 0.0 \\
+MCTS & 13.0 & 1.0 & 0.0 \\
+PVS-H & \textbf{91.0} & 43.5 & 13.5 \\
+NNUE & \textcolor{blue!70!black}{\textbf{88.0}} & \textcolor{blue!70!black}{\textbf{44.0}} & \textcolor{blue!70!black}{\textbf{16.5}} \\
+\bottomrule
+\end{tabular}
+\end{columns}
+\par\medskip\footnotesize Score (\%); 100 ván mỗi ô. EULRING 2016, CARBON 2017, PELA 2023;
+FSF 1350/1800/2050 là các mức UCI\_Elo danh nghĩa.
+\par\medskip\small\textcolor{blue!70!black}{\textbf{NNUE dẫn trước CARBON/PELA; cờ tướng chỉ nhỉnh 0.5--3 điểm phần trăm trước hai mức mạnh hơn.}}
+\note{\textbf{Thời lượng: 1:15.} Ở Gomoku, NNUE có45 và38 phần trăm trước CARBON/PELA; PVS-H vẫn cao hơn trước EULRING61 so với60. Ở cờ tướng, NNUE44 so với43.5 trước FSF1800 và16.5 so với13.5 trước FSF2050, nhưng thấp hơn ở1350. Chênh lệch nhỏ là point estimates của100 ván, chưa khẳng định thứ hạng ổn định. Bảng đủ200/500/1000ms ở dự phòng. Nguồn: paper Tables XI--XII và CSV equal-time; Gomocup Elo Ratings và Fairy-Stockfish14.}
+\end{frame}
+
+\showbreadcrumbfalse
+\section{Kết luận}
+\subsection{}
+\begin{frame}{Kết luận: chọn evaluator theo game và budget}
+\small
 \begin{itemize}
-\item Gomoku và cờ tướng: 200, 500, 1000 ms/nước.
-\item AB, MCTS, PVS Heuristic, PVS Pure NNUE.
-\item Nội bộ: 6 cặp, 150 ván/cặp/game/budget, tổng 5400.
-\item External: 3 đối thủ/game, 100 ván/điều kiện, tổng 7200.
-\item Đổi màu cùng khai cuộc; score $=(W+D/2)/n$.
+\item Gomoku: NNUE có score cao hơn PVS-H ở cả ba budget; cờ tướng gần 50\% tại 500--1000 ms.
+\item \textbf{Giả thuyết cơ chế:} chi phí $h(s)$ so với chất lượng NNUE có thể đổi độ sâu đạt được; cần đo node/depth để kiểm tra.
+\item \textbf{Giới hạn:} Python so với C++17, tải chạy song song và thời gian vượt budget.
+\item Tiếp theo: replay 10.800 ván còn lại và lặp đánh giá trên phần cứng được kiểm soát.
 \end{itemize}
-\small Budget danh nghĩa; thời gian thực có thể vượt do tải và cách dừng.
-\note{75 cặp nội bộ trên 3 run; 50 cặp external mỗi điều kiện. Hai PVS cùng C++17, quiescence và cap 8/16. AB dùng Python. Run nội bộ có 144/360/360 workers. Nguồn output/equal64918948.}
-\end{frame}
-\subsection{Kết quả}
-\begin{frame}{1. Gomoku: W/D/L và score theo budget}
-\centering\footnotesize\setlength{\tabcolsep}{3pt}
-\input{tables/equal_internal_gomoku}
-\par\medskip Mỗi ô: W/D/L; score (\%) của engine đứng trước.
-\par 150 ván/điều kiện. AB = alpha-beta; PVS-H = PVS Heuristic.
-\note{Nguồn paper/data/equal\_time\_statistics.csv. Các bảng giữ nguyên toàn bộ 6 cặp và 3 budget. Không đọc CI trên biểu đồ nữa.}
-\end{frame}
-\begin{frame}{1. Cờ tướng: W/D/L và score theo budget}
-\centering\footnotesize\setlength{\tabcolsep}{3pt}
-\input{tables/equal_internal_xiangqi}
-\par\medskip Mỗi ô: W/D/L; score (\%) của engine đứng trước.
-\par 150 ván/điều kiện, 75 cặp khai cuộc đổi màu.
-\note{Nguồn paper/data/equal\_time\_statistics.csv. So sánh hoàn chỉnh các engine ở cùng budget danh nghĩa.}
-\end{frame}
-\begin{frame}{2. Kiểm chứng nội bộ PVS}
-\centering\footnotesize
-\input{tables/equal_pure_vs_pvs}
-\par\medskip W/D/L và score theo phía Pure NNUE; 150 ván/điều kiện.
-\par Gomoku: điểm cao hơn; cờ tướng gần cân bằng ở 500--1000 ms.
-\note{Hai PVS cùng C++17 và cấu hình tìm kiếm; độ sâu hoàn tất có thể khác. 3x3 kiểm chứng 513 trạng thái từ bàn trống cả hai bên, seed 42 mỗi quyết định, không có terminal thua. Nguồn paper/data/equal\_time\_statistics.csv và chứng nhận Pure NNUE.}
-\end{frame}
-\begin{frame}{3. Gomoku: score trước từng đối thủ external}
-\centering\footnotesize\setlength{\tabcolsep}{5pt}
-\input{tables/equal_external_gomoku}
-\par\smallskip Score (\%), 100 ván mỗi ô; cùng budget danh nghĩa.
-\note{Nguồn paper/data/equal\_time\_statistics.csv. EULRING 2016, PELA 2023 và CARBON 2017 là các đối thủ riêng biệt.}
-\end{frame}
-\begin{frame}{3. Cờ tướng: score trước Fairy-Stockfish}
-\centering\footnotesize\setlength{\tabcolsep}{5pt}
-\input{tables/equal_external_xiangqi}
-\par\smallskip Score (\%), 100 ván mỗi ô; FSF là mức UCI\_Elo danh nghĩa.
-\note{Nguồn paper/data/equal\_time\_statistics.csv. FSF 1350/1800/2050 không phải Elo người chơi cờ tướng được kiểm chứng.}
-\end{frame}
-\begin{frame}{Lọc ứng viên và chất lượng rollout}
-\centering\footnotesize\setlength{\tabcolsep}{4pt}
-\input{tables/heuristic_ablation_rows}
-\par\medskip Gomoku: 50 ván/cấu hình, $c=0.25$, $I=1000$, cutoff 4.
-\note{Thí nghiệm ablation cũ được giữ dưới dạng bảng. Cùng đối thủ AB depth 2; lọc cây và rollout được thay đổi độc lập. Nguồn paper/data/experiments/h\_ablation\_gomoku.}
+\note{\textbf{Thời lượng: 0:45.} Kết luận theo điều kiện thử nghiệm, không tuyên bố một engine luôn thắng. Tradeoff chi phí evaluator và chất lượng là giải thích cần kiểm chứng, chưa đo riêng throughput. Đã full replay 1800 ván nội bộ đầu, còn 3600 nội bộ và 7200 external cần full replay. Tổng 14 slide chính 11 phút 45 giây, còn 15 giây đệm. Nguồn: paper Discussion.}
 \end{frame}
 
-\begin{frame}{Kết luận và phạm vi kết quả}
-\begin{itemize}
-\item Đọc sức mạnh theo từng game, cặp đấu và budget.
-\item Pure NNUE cải thiện điểm ước lượng trên Gomoku.
-\item Cờ tướng chưa cho thấy cải thiện trước PVS Heuristic.
-\item External tách từng đối thủ; không gộp thành Elo chung.
-\end{itemize}
-\note{Đã kiểm tra số lượng, kết quả, khai cuộc và cân bằng màu của 12600 records. Chỉ 1800 ván nội bộ đầu đã được replay toàn bộ trước đây. Các ván còn lại chưa full replay. Tải máy và thời gian vượt budget giới hạn diễn giải. Chứng nhận 3x3 là bằng chứng cũ với policy cố định.}
-\end{frame}
-
-\appendix
-\section{Dự phòng}
-\subsection{Kiểm chứng}
-\begin{frame}{Kiểm chứng không thua trên bàn 3\texorpdfstring{$\times$}{x}3}
-  \begin{columns}[T,onlytextwidth]
-    \column{.48\textwidth}
-      \begin{block}{Lượt bot}
-        Chạy policy cố định và đi theo nước bot chọn.
-      \end{block}
-    \column{.48\textwidth}
-      \begin{block}{Lượt đối thủ}
-        Duyệt mọi phản ứng hợp lệ.
-      \end{block}
-  \end{columns}
-  \medskip
-  \begin{itemize}
-    \item MCTS: $c=1.4$, $I=100$, kiểm tra 585 trạng thái.
-    \item Pure NNUE: depth $9$, kiểm tra 513 trạng thái.
-    \item Cả hai không có terminal thua; seed $42$ tại mỗi quyết định.
-  \end{itemize}
-  \note{Số ván hòa thực nghiệm và kiểm chứng mọi phản ứng đối thủ có phạm vi khác nhau. Duyệt từ bàn trống cho cả hai bên, reset seed 42 ở mỗi quyết định. MCTS kiểm tra 585 trạng thái, Pure NNUE 513 trạng thái; đều không có terminal thua. Kết quả áp dụng cho policy cố định này, không cho mọi seed hay mọi trạng thái khởi đầu. Trace src/analysis/verify\_ttt.py/verify\_policy\_against\_all\_replies. Nguồn h\_verification\_ttt và data/pure\_verification\_ttt.}
-\end{frame}
-
-
-
+% Optional backup slides: \input{slides/appendix}
 \end{document}

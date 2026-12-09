@@ -1,0 +1,180 @@
+% !TeX root = ../slide.tex
+\appendix
+\showbreadcrumbtrue
+\backupslidestrue
+\section{Dự phòng}
+\subsection{Lý thuyết nền}
+\begin{frame}{Minimax xét phản ứng tối ưu của đối thủ}
+  \[
+    V_d(s)=
+    \begin{cases}
+      u(s), & s\text{ kết thúc},\\[2pt]
+      h(s), & d=0,\\[2pt]
+      \displaystyle\max_{a\in\mathcal C(s)}
+        \bigl[-V_{d-1}(T(s,a))\bigr], & \text{còn lại}.
+    \end{cases}
+  \]
+  \begin{itemize}
+    \item Đổi dấu khi đổi người đến lượt.
+    \item $h(s)$ ước lượng giá trị tại giới hạn độ sâu.
+    \item $\mathcal C(s)$ là tập ứng viên được tìm kiếm.
+  \end{itemize}
+  \note{Đây là dạng Negamax của Minimax. Terminal utility có thể thêm ưu tiên thắng sớm như trong code. Bàn 3x3 cho phép xét mọi nước, trong khi các bàn lớn dùng tập ứng viên. Trace src/strategies/minimax.py, MinimaxAgent.select\_move và hàm search lồng bên trong.}
+\end{frame}
+\begin{frame}{Alpha--Beta cắt nhánh theo cận}
+  \begin{columns}[c,onlytextwidth]
+    \column{.52\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=.85,every node/.style={font=\small},
+          edge/.style={draw,thick},cut/.style={draw,dashed,gray}]
+        \node (r) at (0,2.7) {MAX};
+        \node (a) at (-1.65,1.5) {MIN};
+        \node (b) at (1.65,1.5) {MIN};
+        \node (a1) at (-2.45,0) {$5$};
+        \node (a2) at (-.85,0) {$7$};
+        \node (b1) at (.85,0) {$3$};
+        \node[gray] (b2) at (2.45,0) {$?$};
+        \draw[edge] (r)--(a) (r)--(b) (a)--(a1) (a)--(a2) (b)--(b1);
+        \draw[cut] (b)--(b2);
+        \node[blue!70!black] at (-2.4,2.1) {$\alpha=5$};
+        \node[blue!70!black] at (2.25,.8) {$\beta=3$};
+      \end{tikzpicture}
+    \column{.44\textwidth}
+      \[
+        \alpha\geq\beta\quad\Rightarrow\quad\text{cắt nhánh}
+      \]
+      MAX đã có giá trị $5$.
+      Nhánh MIN bên phải có giá trị tối đa $3$.
+      \medskip
+
+      \small Thứ tự duyệt nước ảnh hưởng số nút được cắt.
+  \end{columns}
+  \note{Ví dụ minh họa, duyệt từ trái sang phải. MIN bên trái trả 5 nên MAX giữ alpha=5. Sau khi thấy lá 3 bên phải, beta=3 và phần còn lại không thể làm nhánh đó hấp dẫn hơn lựa chọn 5. Alpha-beta giữ giá trị của cây đã chọn. Bộ lọc ứng viên quyết định cây nào được tìm. Nguồn cơ sở alpha-beta trong paper, Knuth và Moore.}
+\end{frame}
+\begin{frame}{MCTS xây cây qua các lần mô phỏng}
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw=blue!60!black,fill=blue!5,rounded corners=2pt,
+                  text width=4.8cm,minimum height=1cm,align=center,font=\small},
+      link/.style={-{Latex[length=2mm]},thick,blue!70!black}]
+    \node[box] (s) {Selection\\Chọn nhánh};
+    \node[box,right=10mm of s] (e) {Expansion\\Mở một nước};
+    \node[box,below=5mm of e] (r) {Simulation\\Ước lượng kết quả};
+    \node[box,left=10mm of r] (b) {Backpropagation\\Cập nhật đường đi};
+    \draw[link] (s)--(e);
+    \draw[link] (e)--(r);
+    \draw[link] (r)--(b);
+  \end{tikzpicture}
+  \bigskip
+  \[
+    N_i\leftarrow N_i+1,
+    \qquad W_i\leftarrow W_i+r_i,
+    \qquad Q_i=\frac{W_i}{N_i}
+  \]
+  \raggedright
+  $W_i$ là tổng reward, $N_i$ là số lượt thăm nhánh.
+  \note{Một iteration thực hiện bốn bước trên. Reward lấy theo người chọn nước đi dẫn tới node con. Kết quả cuối ván cho thắng 1, hòa 0.5, thua 0. Rollout bị cắt có thể trả giá trị liên tục. Trace src/strategies/mcts.py, select\_move, \_rollout và \_Node.record.}
+\end{frame}
+\begin{frame}{UCT cân bằng khai thác và khám phá}
+  \[
+    U_i=
+    \underbrace{\frac{W_i}{N_i}}_{\text{khai thác}}
+    +c\underbrace{\sqrt{\frac{\ln N_p}{N_i}}}_{\text{khám phá}}
+  \]
+  \begin{itemize}
+    \item $N_p$ là số lượt thăm node cha.
+    \item Nhánh ít lượt thăm nhận bonus khám phá lớn hơn.
+    \item Tăng $c$ để tăng mức khám phá.
+    \item Nước chưa thử được mở trước.
+  \end{itemize}
+  \note{Giải thích căn và ln qua bán kính tin cậy của UCB1. Với reward bị chặn, Hoeffding cho độ lệch có dạng căn của log số lượt tổng chia số mẫu. Reward trên cây thay đổi theo quá trình mở rộng, nên kết quả hữu hạn cần kiểm chứng thực nghiệm. Trace uct\_score, nhánh standard. Nguồn Auer và cộng sự, Kocsis và Szepesvari trong paper.}
+\end{frame}
+\begin{frame}{Bỏ căn hoặc logarithm trong UCT}
+\small
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+      \begin{block}{\texttt{no\_sqrt}}
+        \[
+          U_i=Q_i+c\frac{\ln N_p}{N_i}
+        \]
+        
+      \end{block}
+    \column{.48\textwidth}
+      \begin{block}{\texttt{no\_log}}
+        \[
+          U_i=Q_i+c\sqrt{\frac{1}{N_i}}
+        \]
+        
+      \end{block}
+  \end{columns}
+  \medskip
+  \centering\footnotesize\input{tables/heuristic_variant_rows}
+  \note{Hai biến thể sửa số hạng khám phá. Trong code no\_log thay ln(Np) bằng 1. Đặt cùng c, iteration, rollout và đối thủ để xem tác động của từng công thức. Ngân sách hữu hạn và cách lọc cây ảnh hưởng kết quả. Bảng kết quả cùng paper Table V: Gomoku standard/no sqrt/no log đạt96/90/86 phần trăm, 50 ván mỗi cấu hình; TTT hòa tất cả. Trace uct\_score.}
+\end{frame}
+\begin{frame}{Chọn nước sau khi tìm kiếm}
+  \[
+    a^*=\arg\max_i N_i
+  \]
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    Ví dụ minh họa & $W_i$ & $N_i$ & $Q_i$\\
+    \midrule
+    Nhánh A & 1 & 1 & 1.00\\
+    Nhánh B & 70 & 100 & 0.70\\
+    \bottomrule
+  \end{tabular}\par
+  \medskip
+  \raggedright
+  UCT dùng lượt thử để khám phá.
+  Quy tắc cuối của các variant UCT chọn nhánh có nhiều lượt thăm nhất.
+  \note{Bảng là ví dụ minh họa. Mean 1.0 từ một mẫu còn thiếu dữ liệu. Standard MCTS chọn B theo visits. Trong cây thật, quá trình selection tạo nên phân bố visits. Trace dòng chọn move cuối select\_move.}
+\end{frame}
+\subsection{Kiểm chứng policy}
+\begin{frame}{Kiểm chứng không thua trên bàn 3\texorpdfstring{$\times$}{x}3}
+  \begin{columns}[T,onlytextwidth]
+    \column{.48\textwidth}
+      \begin{block}{Lượt bot}
+        Chạy policy cố định và đi theo nước bot chọn.
+      \end{block}
+    \column{.48\textwidth}
+      \begin{block}{Lượt đối thủ}
+        Duyệt mọi phản ứng hợp lệ.
+      \end{block}
+  \end{columns}
+  \medskip
+  \begin{itemize}
+    \item MCTS: $c=1.4$, $I=100$, kiểm tra 585 trạng thái.
+    \item Pure NNUE: depth $9$, kiểm tra 513 trạng thái.
+    \item Cả hai không có terminal thua; seed $42$ tại mỗi quyết định.
+  \end{itemize}
+  \note{Số ván hòa thực nghiệm và kiểm chứng mọi phản ứng đối thủ có phạm vi khác nhau. Duyệt từ bàn trống cho cả hai bên, reset seed 42 ở mỗi quyết định. MCTS kiểm tra 585 trạng thái, Pure NNUE 513 trạng thái; đều không có terminal thua. Kết quả áp dụng cho policy cố định này, không cho mọi seed hay mọi trạng thái khởi đầu. Trace src/analysis/verify\_ttt.py/verify\_policy\_against\_all\_replies. Nguồn h\_verification\_ttt và data/pure\_verification\_ttt.}
+\end{frame}
+\subsection{Bảng kết quả đầy đủ}
+\begin{frame}{Gomoku: W/D/L đầy đủ, 200--1000 ms}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\input{tables/equal_internal_gomoku}
+\par\medskip Mỗi ô: W/D/L; score (\%) của engine đứng trước.
+\par 150 ván/điều kiện. AB = alpha-beta; PVS-H = PVS Heuristic.
+\note{Nguồn paper/data/equal\_time\_statistics.csv. Các bảng giữ nguyên toàn bộ 6 cặp và 3 budget. Không đọc CI trên biểu đồ nữa.}
+\end{frame}
+\begin{frame}{Cờ tướng: W/D/L đầy đủ, 200--1000 ms}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\input{tables/equal_internal_xiangqi}
+\par\medskip Mỗi ô: W/D/L; score (\%) của engine đứng trước.
+\par 150 ván/điều kiện, 75 cặp khai cuộc đổi màu.
+\note{Nguồn paper/data/equal\_time\_statistics.csv. So sánh hoàn chỉnh các engine ở cùng budget danh nghĩa.}
+\end{frame}
+\begin{frame}{Gomoku: external ở cả ba ngân sách}
+\centering\scriptsize\setlength{\tabcolsep}{5pt}
+\input{tables/equal_external_gomoku}
+\par\smallskip Score (\%), 100 ván mỗi ô; cùng budget danh nghĩa.
+\note{Nguồn paper/data/equal\_time\_statistics.csv. EULRING 2016, PELA 2023 và CARBON 2017 là các đối thủ riêng biệt.}
+\end{frame}
+\begin{frame}{Cờ tướng: external ở cả ba ngân sách}
+\centering\scriptsize\setlength{\tabcolsep}{5pt}
+\input{tables/equal_external_xiangqi}
+\par\smallskip Score (\%), 100 ván mỗi ô; FSF là mức UCI\_Elo danh nghĩa.
+\note{Nguồn paper/data/equal\_time\_statistics.csv. FSF 1350/1800/2050 không phải Elo người chơi cờ tướng được kiểm chứng.}
+\end{frame}
+
