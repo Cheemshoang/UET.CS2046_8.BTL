@@ -1,31 +1,38 @@
-# Current paper and slides: equal-time revision (2026-12-09)
+# Current paper and slides: tabular revision (2026-12-09)
 
-The active results in `main.tex` and `slide.tex` replace the former three-engine,
-hybrid-upgrade and Elo charts with three analyses: internal pairwise W/D/L and
-score with 95% CI, Pure NNUE directly versus PVS Heuristic, and score against
-each external reference, split by game and 200/500/1000 ms nominal budget.
-The primary logs cover Gomoku and Xiangqi only (5,400 internal + 7,200 external).
-Earlier Tic-tac-toe certificates and MCTS ablations remain supporting evidence.
-The PVS method now describes the actual float32 dual-perspective architecture
-and separates handcrafted evaluation from Pure NNUE without an additive hybrid.
+Result charts and their confidence-interval displays have been replaced by
+LaTeX tabular tables of W/D/L and score. Tables stay in the corresponding
+section rather than floating to the end. Section III-C now contains:
+1. PVS configuration and NNUE architecture/checkpoint provenance.
+2. Pure-RL training protocol and the archived training-loss line plot.
+3. Internal PVS verification and direct Pure NNUE--PVS Heuristic results.
 
-Regenerate the current figures and CSV from the repository root:
+Regenerate the current tables and loss figure from the repository root:
 
-    python -m scripts.render_equal_time_results
-    python -m unittest tests.test_equal_time_results
+    python -m scripts.render_tabular_results
+    python -m unittest tests.test_tabular_results
 
-Data: `output/equal64918948/`; summary: `paper/data/equal_time_statistics.csv`.
-Bootstrap: 10,000 resamples of color-reversed opening pairs, stratified by run
-or batch. Internal conditions contain 150 games; external conditions 100.
-The paired checks validate records, results, openings and side balance; they
-do not replay moves. Full replay was previously completed for only the first
-1,800 internal games. Nominal time limits can overrun under shared-host load.
-Training CPU/RAM details were supplied by the authors; architecture, training
-logic and Gomoku/Xiangqi sample counts were cross-checked against source/CSVs.
+The result tables use `paper/data/equal_time_statistics.csv` (5,400 internal
+and 7,200 external games; 150/100 games per internal/external condition).
+The existing raw-log collector remains `scripts/render_equal_time_results.py`;
+its former charts are no longer included in the paper or slide source bundles.
+
+At the user's request, the loss plot reads `nnue_loss` and `actual_train_hours`
+from `docs/milestones_summary.csv`. It uses 15 unique trained checkpoints,
+excludes generation-zero placeholder losses and collapses repeated Tic-tac-toe
+rows. Both axes are linear; lines connect actual points without smoothing or
+regression. This is an archived milestone summary, not a per-generation trace
+of the evaluated Pure-RL 7.5/8.5-hour checkpoints.
 
 Build `main.tex` with `latexmk -pdf`; build `slide.tex`, `slides/talk.tex` and
 `slides/notes.tex` with `latexmk -xelatex` from their respective directories.
-Source bundles contain the current dependencies without the replaced charts.
+`output/paper-source.zip` and `output/slides-source.zip` contain current sources.
+`output/paper-data.zip` remains local and ignored because it exceeds GitHub's
+100-MiB blob limit. No data ZIP is added to Git by this revision.
+
+Full replay was previously completed for the first 1,800 internal games only;
+the other record checks cover counts, results, openings and side balance.
+Training hardware details were supplied by the authors.
 
 The sections below document historical experiments and remain provenance only;
 their match counts, Elo estimates and fixed budgets are not the current primary

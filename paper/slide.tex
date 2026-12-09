@@ -10,6 +10,7 @@
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{tabularx,array,booktabs,graphicx,hyperref}
 \usepackage{tikz,etoolbox}
+\makeatletter\def\input@path{{../}}\makeatother
 \usetikzlibrary{arrows.meta,positioning}
 \providecommand{\slidefigures}{figures/}
 \graphicspath{{\slidefigures}}
@@ -314,7 +315,7 @@
 \end{frame}
 
 \begin{frame}{Kiến trúc NNUE: hai góc nhìn, một giá trị lá}
-\centering
+\centering\footnotesize
 \begin{tabular}{lrrr}\toprule
 Trò chơi & Đặc trưng & $H_1$ & Heads\\\midrule
 Tic-tac-toe & 18 & 64 & 1\\
@@ -326,8 +327,28 @@ Cờ tướng & 11340 & 128 & 3\\\bottomrule
 \longrightarrow 32\longrightarrow32\longrightarrow1
 \]
 \small Hidden: $\mathrm{SCReLU}(x)=\min(1,\max(0,x))^2$; output tuyến tính.
-\par\medskip Float32, không lượng tử hóa int8/int16; head chọn theo pha ván.
+\par\smallskip Float32; head chọn theo pha; cập nhật gia tăng và undo bằng stack.
+\par\smallskip Checkpoint TTT/Gomoku/cờ tướng: 0.25/7.5/8.5 giờ.
+\par Gomoku: gen 1088, 3,872,264 mẫu; cờ tướng: gen 1170, 3,178,496 mẫu.
 \note{Nguồn src/neural/nnue.py, nnue\_torch.py và cpp/engine.cpp. Gomoku dùng cell và mẫu ternary năm ô, cờ tướng dùng HalfKA. Output đã scale làm tròn sang score tìm kiếm.}
+\end{frame}
+\begin{frame}{Huấn luyện Pure-RL và training log}
+\small
+\begin{itemize}
+\item Khởi tạo ngẫu nhiên; 16 ván/thế hệ với hai worker.
+\item 9 tự đấu, 3 snapshot gần đây, 4 đấu PVS heuristic.
+\item Target: kết quả cuối và learner search, TD($\lambda$), $\lambda=0.92$.
+\item Độ sâu sinh dữ liệu 9/4/3; khám phá và tăng cường đối xứng.
+\item FIFO replay; AdamW, batch 256, hai lượt/thế hệ; EMA 0.985.
+\end{itemize}
+\par i5-12400F, RAM 16 GB; PyTorch CPU, hai worker C++17/stream.
+\note{Weight decay 0.0001, gradient clipping 3.0, learning rate cosine có warm-up và điều chỉnh khi resume. Nguồn scripts/train\_parallel\_pure\_rl.py; phần cứng do tác giả cung cấp. Snapshot chưa có thì dùng sparring thay thế.}
+\end{frame}
+\begin{frame}{Training loss từ log milestone}
+\centering
+\includegraphics[width=.82\linewidth,height=.68\textheight,keepaspectratio]{training_loss}
+\par\scriptsize Nguồn: docs/milestones\_summary.csv, cột nnue\_loss; hai trục tuyến tính.
+\note{Đường nối 15 điểm checkpoint đã train, không fit hoặc smooth. Bỏ loss 0 của generation 0 vì là placeholder. TTT lặp lại cùng checkpoint generation 34 nên chỉ hiển thị một điểm. CSV này là summary huấn luyện lưu trước đó, không phải trace theo generation của checkpoint Pure-RL 7.5/8.5h đang đánh giá. Loss tăng không được che đi; loss không trực tiếp chứng minh sức mạnh chơi.}
 \end{frame}
 \section{Thực nghiệm}
 \subsection{Thiết lập}
@@ -337,48 +358,50 @@ Cờ tướng & 11340 & 128 & 3\\\bottomrule
 \item AB, MCTS, PVS Heuristic, PVS Pure NNUE.
 \item Nội bộ: 6 cặp, 150 ván/cặp/game/budget, tổng 5400.
 \item External: 3 đối thủ/game, 100 ván/điều kiện, tổng 7200.
-\item Đổi màu cùng khai cuộc; CI 95\% bootstrap theo cặp.
+\item Đổi màu cùng khai cuộc; score $=(W+D/2)/n$.
 \end{itemize}
 \small Budget danh nghĩa; thời gian thực có thể vượt do tải và cách dừng.
-\note{75 cặp nội bộ trên 3 run; 50 cặp external mỗi điều kiện. Bootstrap 10000 lần trong từng run/batch. Hai PVS cùng C++17, quiescence và cap 8/16. AB dùng Python. Run nội bộ có 144/360/360 workers. Nguồn output/equal64918948.}
+\note{75 cặp nội bộ trên 3 run; 50 cặp external mỗi điều kiện. Hai PVS cùng C++17, quiescence và cap 8/16. AB dùng Python. Run nội bộ có 144/360/360 workers. Nguồn output/equal64918948.}
 \end{frame}
 \subsection{Kết quả}
-\begin{frame}{1. Nội bộ: W/D/L, score và CI theo budget}
-\centering
-\includegraphics[width=.98\linewidth,height=.76\textheight,keepaspectratio]{equal_internal}
-\note{150 ván mỗi dòng. Score của engine bên trái bằng (W+D/2)/n. AB là alpha-beta; PVS-H là PVS Heuristic. Nguồn paper/data/equal\_time\_statistics.csv. CI 95 phần trăm bootstrap cặp, phân tầng run/batch; mẫu hằng có thể cho CI bằng không.}
+\begin{frame}{1. Gomoku: W/D/L và score theo budget}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{tables/equal_internal_gomoku}
+\par\medskip Mỗi ô: W/D/L; score (\%) của engine đứng trước.
+\par 150 ván/điều kiện. AB = alpha-beta; PVS-H = PVS Heuristic.
+\note{Nguồn paper/data/equal\_time\_statistics.csv. Các bảng giữ nguyên toàn bộ 6 cặp và 3 budget. Không đọc CI trên biểu đồ nữa.}
 \end{frame}
-\begin{frame}{2. Pure NNUE đấu trực tiếp PVS Heuristic}
-\centering
-\includegraphics[width=.98\linewidth,height=.76\textheight,keepaspectratio]{equal_pure_vs_pvs}
-\note{Score luôn theo phía Pure NNUE. Đây là tập con của thống kê 1. Gomoku: 62.7/55.7/65.7 phần trăm; cờ tướng: 42.3/49.7/49.7 phần trăm. Khác chi phí evaluator có thể dẫn đến khác độ sâu. Nguồn paper/data/equal\_time\_statistics.csv. CI 95 phần trăm bootstrap cặp, phân tầng run/batch; mẫu hằng có thể cho CI bằng không.}
+\begin{frame}{1. Cờ tướng: W/D/L và score theo budget}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{tables/equal_internal_xiangqi}
+\par\medskip Mỗi ô: W/D/L; score (\%) của engine đứng trước.
+\par 150 ván/điều kiện, 75 cặp khai cuộc đổi màu.
+\note{Nguồn paper/data/equal\_time\_statistics.csv. So sánh hoàn chỉnh các engine ở cùng budget danh nghĩa.}
 \end{frame}
-\begin{frame}{3. Gomoku: score trước từng engine external}
-\centering
-\includegraphics[width=.98\linewidth,height=.76\textheight,keepaspectratio]{equal_external_gomoku}
-\note{100 ván mỗi điểm. Màu cam là Pure NNUE. EULRING 2016, PELA 2023 và CARBON 2017 là ba đối thủ. Nguồn paper/data/equal\_time\_statistics.csv. CI 95 phần trăm bootstrap cặp, phân tầng run/batch; mẫu hằng có thể cho CI bằng không.}
+\begin{frame}{2. Kiểm chứng nội bộ PVS}
+\centering\footnotesize
+\input{tables/equal_pure_vs_pvs}
+\par\medskip W/D/L và score theo phía Pure NNUE; 150 ván/điều kiện.
+\par Gomoku: điểm cao hơn; cờ tướng gần cân bằng ở 500--1000 ms.
+\note{Hai PVS cùng C++17 và cấu hình tìm kiếm; độ sâu hoàn tất có thể khác. 3x3 kiểm chứng 513 trạng thái từ bàn trống cả hai bên, seed 42 mỗi quyết định, không có terminal thua. Nguồn paper/data/equal\_time\_statistics.csv và chứng nhận Pure NNUE.}
 \end{frame}
-\begin{frame}{3. Cờ tướng: score theo mức Fairy-Stockfish}
-\centering
-\includegraphics[width=.98\linewidth,height=.76\textheight,keepaspectratio]{equal_external_xiangqi}
-\note{100 ván mỗi điểm. FSF 1350/1800/2050 là mức UCI Elo danh nghĩa của Fairy-Stockfish 14, không phải Elo người chơi cờ tướng được kiểm chứng. Nguồn paper/data/equal\_time\_statistics.csv. CI 95 phần trăm bootstrap cặp, phân tầng run/batch; mẫu hằng có thể cho CI bằng không.}
+\begin{frame}{3. Gomoku: score trước từng đối thủ external}
+\centering\footnotesize\setlength{\tabcolsep}{5pt}
+\input{tables/equal_external_gomoku}
+\par\smallskip Score (\%), 100 ván mỗi ô; cùng budget danh nghĩa.
+\note{Nguồn paper/data/equal\_time\_statistics.csv. EULRING 2016, PELA 2023 và CARBON 2017 là các đối thủ riêng biệt.}
 \end{frame}
-\subsection{Kết quả}
+\begin{frame}{3. Cờ tướng: score trước Fairy-Stockfish}
+\centering\footnotesize\setlength{\tabcolsep}{5pt}
+\input{tables/equal_external_xiangqi}
+\par\smallskip Score (\%), 100 ván mỗi ô; FSF là mức UCI\_Elo danh nghĩa.
+\note{Nguồn paper/data/equal\_time\_statistics.csv. FSF 1350/1800/2050 không phải Elo người chơi cờ tướng được kiểm chứng.}
+\end{frame}
 \begin{frame}{Lọc ứng viên và chất lượng rollout}
-  \begin{columns}[c,onlytextwidth]
-    \column{.60\textwidth}
-      \includegraphics[width=\linewidth]{heuristic_ablation}
-    \column{.36\textwidth}
-      \small
-      \begin{itemize}
-        \item Gomoku, 50 ván mỗi cấu hình.
-        \item $c=0.25$, $I=1000$, cutoff $4$.
-        \item Cùng đối thủ AB depth $2$.
-      \end{itemize}
-      \medskip
-      Tăng lượt thăm cho các ứng viên còn lại.
-  \end{columns}
-  \note{Bốn cột lần lượt là tree all/random rollout, all/heuristic, heuristic/random và heuristic/heuristic. Số thắng là 0,2,47,48 trên 50. Hai yếu tố thay đổi độc lập. So sánh này đo riêng tác động lọc cây trong cấu hình cố định. Kết quả direct rollout ở cấu hình đã chọn là heuristic thắng 36/50 trước random. Đây là đối đầu hai rollout, khác với 36 thắng của MCTS trước hybrid NNUE cũ. Nguồn h\_ablation\_gomoku và h\_rollout\_gomoku.}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\input{tables/heuristic_ablation_rows}
+\par\medskip Gomoku: 50 ván/cấu hình, $c=0.25$, $I=1000$, cutoff 4.
+\note{Thí nghiệm ablation cũ được giữ dưới dạng bảng. Cùng đối thủ AB depth 2; lọc cây và rollout được thay đổi độc lập. Nguồn paper/data/experiments/h\_ablation\_gomoku.}
 \end{frame}
 
 \begin{frame}{Kết luận và phạm vi kết quả}
