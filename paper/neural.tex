@@ -1,14 +1,17 @@
-\subsection{PVS with Handcrafted and NNUE Evaluation}
-PVS changes the alpha-beta search schedule independently of the leaf
-evaluator, following minimal-window search \cite{reinefeld1985}.
+\subsection{Principal Variation Search}
+PVS uses narrow windows to reduce search work \cite{reinefeld1985}.
 PVS searches the first move with a full window. Later moves use the
 null window $[-\alpha-1,-\alpha]$ and are re-searched with the full window
 if $\alpha<q<\beta$. Quiescence extends forcing lines at the depth limit.
 
-With handcrafted evaluation, the leaf score remains $h(s)$: this is
-the PVS heuristic control. NNUE replaces that static evaluator with a
-learned value and incrementally updates sparse feature accumulators,
-following the NNUE design documented by Stockfish \cite{stockfishnnue}.
+\subsubsection{Handcrafted Evaluation}
+PVS uses the same $h(s)$ defined above when handcrafted evaluation is
+selected. Changing the search windows does not change the leaf evaluator.
+
+\subsubsection{Optional NNUE Evaluation}
+NNUE can replace $h(s)$ with a learned value. It updates sparse feature
+accumulators as pieces move, following the design documented by
+Stockfish \cite{stockfishnnue}.
 For active features $F_p(s)$ from perspective $p$, NNUE forms
 \begin{equation}
 a_p(s)=b+\sum_{j\in F_p(s)}w_j,\qquad
@@ -22,8 +25,8 @@ h_\theta(s)=h(s)+\operatorname{round}(k_gv_\theta(s)),
 with $k_g=300$, $3500$, and $75$ for Tic-tac-toe, Gomoku, and Xiangqi.
 Terminal and immediate-threat checks take priority.
 
-The new evaluations use Pure-RL checkpoints and
-the raw network output $\ell_\theta(s)=f_\theta(a_{p(s)},a_{-p(s)})$,
+Pure-RL checkpoints use the raw network output
+$\ell_\theta(s)=f_\theta(a_{p(s)},a_{-p(s)})$,
 \begin{equation}
 h_{\mathrm{pure}}(s)=\operatorname{round}(k_g^{\mathrm{pure}}\ell_\theta(s)),
 \end{equation}

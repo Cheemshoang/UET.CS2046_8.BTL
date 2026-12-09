@@ -1,5 +1,5 @@
 \subsection{Xiangqi with Pure NNUE}\label{sec:xiangqi-neural}
-The 8.5-hour checkpoint uses PVS depth four, quiescence and top-16 candidates. Opponents remain AB depth three and heuristic-tree MCTS ($c=1.4$, 64 iterations, cutoff eight), with the 120-capture-free-ply limit and 120-second turn timeout. Pure NNUE wins 50/50 against AB and 50/50 against MCTS (Table~\ref{tab:xiangqi-neural}); all 100 replays pass without technical failures. Figure~\ref{fig:xiangqi-three} includes the earlier 50-game AB--MCTS reference. These are configured-budget results.
+The checkpoint trained for 8.5 hours uses PVS depth four, quiescence and a top-16 candidate cap. It faces depth-three AB and heuristic-tree MCTS ($c=1.4$, 64 iterations, cutoff eight), with the 120-capture-free-ply limit and 120-second turn timeout. Pure NNUE wins 50/50 against AB and 50/50 against MCTS (Table~\ref{tab:xiangqi-neural}). All 100 games pass replay checks without technical failures. Figure~\ref{fig:xiangqi-three} also shows the earlier 50-game AB--MCTS comparison.
 \begin{table}[t]\centering\footnotesize
 \caption{Pure-NNUE Xiangqi: 50 Games per Opponent}\label{tab:xiangqi-neural}
 \input{tables/xiangqi_neural_rows}
