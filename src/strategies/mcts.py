@@ -1,4 +1,5 @@
 import math
+import time
 from dataclasses import dataclass, field
 
 from src.contracts import Decision, Move, State
@@ -192,6 +193,8 @@ class MCTSAgent:
         return self._truncated_value(state)
 
     def select_move(self, state, legal_moves, budget, rng):
+        move_seconds = budget.get("move_seconds")
+        deadline = None if move_seconds is None else time.perf_counter() + 0.85 * move_seconds
         iterations = budget.get("iterations", 1000)
         if type(iterations) is not int or not 1 <= iterations <= 1_000_000:
             raise ValueError("iterations must be an integer in [1, 1000000]")
@@ -203,7 +206,9 @@ class MCTSAgent:
         root = _Node(state, state.to_move, root_moves)
         nodes = 1
 
-        for _ in range(iterations):
+        for iteration in range(iterations):
+            if iteration and deadline is not None and time.perf_counter() >= deadline:
+                break
             node, path = root, [root]
             while not node.untried and node.children:
                 node = max(

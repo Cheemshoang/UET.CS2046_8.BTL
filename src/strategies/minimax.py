@@ -98,6 +98,7 @@ class MinimaxAgent:
         return evaluate(game, position)
 
     def select_move(self, state, legal_moves, budget, rng):
+        started = time.perf_counter()
         game = self.game
         is_small = getattr(game, "size", None) == 3
         default_d = 9 if is_small else (3 if self.pvs else 2)
@@ -138,7 +139,8 @@ class MinimaxAgent:
             raise RuntimeError("pure_nnue requires the native C++ backend; refusing heuristic fallback")
 
         timeout_seconds = budget.get("timeout_seconds", 10)
-        safe_deadline = time.perf_counter() + float(timeout_seconds) * 0.85
+        time_limited = "move_seconds" in budget
+        safe_deadline = (started if time_limited else time.perf_counter()) + float(timeout_seconds) * 0.85
         nodes, cutoffs = 0, 0
         can_abort_depth = False
         killers = [[None, None] for _ in range(128)]
@@ -192,7 +194,7 @@ class MinimaxAgent:
         def quiesce(position, alpha, beta, q_depth, ply):
             nonlocal nodes, cutoffs
             nodes += 1
-            if can_abort_depth and (nodes & 255) == 0 and time.perf_counter() >= safe_deadline:
+            if can_abort_depth and (time_limited or (nodes & 255) == 0) and time.perf_counter() >= safe_deadline:
                 raise _SearchTimeout()
             result = game.outcome(position)
             if result is not None:
@@ -290,7 +292,7 @@ class MinimaxAgent:
                 return quiesce(position, alpha, beta, 0, ply)
 
             nodes += 1
-            if can_abort_depth and (nodes & 255) == 0 and time.perf_counter() >= safe_deadline:
+            if can_abort_depth and (time_limited or (nodes & 255) == 0) and time.perf_counter() >= safe_deadline:
                 raise _SearchTimeout()
             result = game.outcome(position)
             if result is not None:
@@ -388,12 +390,14 @@ class MinimaxAgent:
         completed_depth = max_depth
         use_id = self.iterative_deepening or self.pvs
         if use_id and max_depth > 1:
-            scored = []
+            scored = [(0, root_moves[0])] if time_limited else []
+            if time_limited:
+                completed_depth = 0
             pv_move = None
             for d in range(1, max_depth + 1):
                 if d > 1 and time.perf_counter() >= safe_deadline:
                     break
-                can_abort_depth = d > 1
+                can_abort_depth = time_limited or d > 1
                 ordered_root = (
                     [pv_move] + [m for m in root_moves if m != pv_move]
                     if pv_move is not None and pv_move in root_moves
