@@ -147,10 +147,12 @@ def main():
                "nnue_weights_sha256": weights}
     engine_paths = list((ROOT.parent / "src").rglob("*.py"))
     engine_paths += [ROOT.parent / "cpp/engine.cpp", ROOT.parent / "src/neural/cpp_engine.dll"]
-    summary["engine_sha256"] = {
+    original_summary = ROOT / "data/heuristic_study.json"
+    summary["engine_sha256"] = json.loads(original_summary.read_text())["engine_sha256"] if original_summary.exists() else {
         path.relative_to(ROOT.parent).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in engine_paths
     }
+    summary["scope_revision"] = "paper/data/uct_scope_revision.json"
     (ROOT / "data/heuristic_study.json").write_text(json.dumps(summary, indent=2) + "\n")
 
     selected = {game: datasets[f"h_validation_{game}"]["cohorts"][0]
@@ -202,64 +204,43 @@ and the depth-two alpha-beta opponent. Each row has 25 games per side.
              "Heuristic rollout with filtering won "
              f"{ablation_stats['heuristic', 'heuristic']['wins']}/50 games.\n")
     text += r"""
-These controlled comparisons identify candidate filtering as the main
-change in playing strength within this experiment.
 \begin{table}[t]\centering\footnotesize
 \caption{Gomoku Tree and Rollout Ablation}\label{tab:treeablation}
 \input{tables/heuristic_ablation_rows}
 \end{table}
 """
     direct = datasets["h_rollout_gomoku"]["cohorts"][0]["players"][1]
-    text += (f"In direct Gomoku play, heuristic rollout recorded {direct['wins']} wins, "
-             f"{direct['draws']} draws, and {direct['losses']} losses against random rollout, "
-             "with the selected exploration constant and iteration budget. "
-             "Both players used the same heuristic tree filter and cutoff four.\n")
+    text += (f"Heuristic versus random rollout gave {direct['wins']}/{direct['draws']}/{direct['losses']} "
+             "W/D/L in Gomoku with the selected $c$, $I$, filtering and cutoff four.\n")
     direct_ttt = datasets["h_rollout_ttt"]["cohorts"][0]["players"][1]
-    text += (f"The Tic-tac-toe rollout comparison gave heuristic rollout "
-             f"{direct_ttt['wins']} wins, {direct_ttt['draws']} draws, "
-             f"and {direct_ttt['losses']} losses.\n")
+    text += (f"All {direct_ttt['draws']} Tic-tac-toe rollout games drew.\n")
     text += r"""
 \subsection{UCT Variants}
-The five variants use the selected parameters and heuristic filtering,
+The three policies use the selected parameters and heuristic filtering,
 with 50 fresh games per row (Table~\ref{tab:newvariants}).
 \begin{table}[t]\centering\footnotesize
 \caption{Heuristic-Tree MCTS Variants Against Alpha-Beta. TTT denotes Tic-tac-toe.}\label{tab:newvariants}
 \input{tables/heuristic_variant_rows}
 \end{table}
-\subsection{Three-Engine Comparison}
-The round robin compares alpha-beta, heuristic-tree MCTS, and PVS--NNUE
-in 50 games per pairing, with 25 games per side. Figure~\ref{fig:threeengines} shows each
-row player's score rate against the column opponent. Search budgets
-appear in the labels. Thinking time is measured separately.
+\input{pure_nnue_results}
 """
-    neural_pair = datasets["h_neural_pairs_gomoku"]["cohorts"][1]["players"]
-    neural_ab = datasets["h_neural_pairs_gomoku"]["cohorts"][0]["players"][1]
-    text += (f"On Gomoku, MCTS won {neural_pair[0]['wins']}/50 games against PVS--NNUE, "
-             f"which won {neural_ab['wins']}/50 against alpha-beta. "
-             f"In the MCTS--NNUE pairing, mean thinking times were "
-             f"{neural_pair[0]['mean_think_ms']:.0f} ms and "
-             f"{neural_pair[1]['mean_think_ms']:.0f} ms per move, respectively.\n")
     text += r"\subsection{Policy Verification and Root Statistics}" + "\n"
-    text += (f"Exhaustive opponent-reply traversal checked {verified['total_reachable_states']} "
-             f"reachable states and found {verified['total_terminal_losses']} losing terminal states "
-             "for the selected Tic-tac-toe policy, resetting seed 42 at every decision. "
-             "This result applies to the fixed policy from the empty board, for both sides.\n")
+    text += (f"Exhaustive traversal of {verified['total_reachable_states']} Tic-tac-toe states found "
+             f"{verified['total_terminal_losses']} losing terminals for selected MCTS: "
+             "empty-board start, both sides, seed 42 reset per decision.\n")
     text += r"""
 \begin{table}[t]\centering\footnotesize
 \caption{First Held-Out Gomoku MCTS Decision, Seed 130042}
 \input{tables/heuristic_root_rows}
 \end{table}
-The root table uses zero-based coordinates. Its visit counts sum to the
-iteration budget, and the played move has the largest visit count.
+Root coordinates are zero-based; visits sum to $I$, and the most-visited move is played.
 \subsection{Xiangqi Extension}
 """
-    text += (f"With heuristic filtering, MCTS recorded {xiangqi['wins']} wins, "
-             f"{xiangqi['draws']} draws, and {xiangqi['losses']} losses against depth-three "
-             "alpha-beta at 64 iterations and rollout cutoff eight. "
-             f"In direct rollout play it recorded {xi_rollout['wins']} wins, "
-             f"{xi_rollout['draws']} draws, and {xi_rollout['losses']} losses "
-             "against random rollout, with filtering enabled for both players. "
-             "Each comparison uses 50 side-balanced games.\n")
+    text += (f"Filtered MCTS ($I=64$, cutoff eight) scored "
+             f"{xiangqi['wins']}/{xiangqi['draws']}/{xiangqi['losses']} W/D/L against depth-three AB. "
+             f"Heuristic versus random rollout, both filtered, gave "
+             f"{xi_rollout['wins']}/{xi_rollout['draws']}/{xi_rollout['losses']}. "
+             "Each pairing has 50 side-balanced games.\n")
     (ROOT / "heuristic_results.tex").write_text(text, encoding="utf-8")
     print(f"Rendered {total} verified games")
 

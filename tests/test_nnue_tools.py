@@ -18,7 +18,7 @@ class NNUEToolTests(unittest.TestCase):
                          {"gomoku_pvs_nnue", "xiangqi_pvs_nnue", "ttt_pvs_nnue"})
         self.assertEqual(len(training.MAJOR_STREAMS), 2)
         self.assertEqual(set(UCT_VARIANTS),
-                         {"standard", "no_sqrt", "no_log", "ucb1_tuned", "progressive_bias", "puct"})
+                         {"standard", "no_sqrt", "no_log"})
         self.assertEqual(set(ROLLOUT_POLICIES), {"random", "heuristic", "nnue"})
 
     def test_nnue_roster_and_native_checkpoint(self):

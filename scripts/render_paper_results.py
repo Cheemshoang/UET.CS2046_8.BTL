@@ -12,8 +12,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import NullFormatter
 
 
-NAMES = {'standard': 'Standard', 'no_sqrt': 'No square root', 'no_log': 'No logarithm',
-         'ucb1_tuned': 'Variance proxy', 'progressive_bias': 'Progressive bias'}
+NAMES = {'standard': 'Standard', 'no_sqrt': 'No square root', 'no_log': 'No logarithm'}
 GAMES = {'tic_tac_toe': 'Tic-tac-toe', 'gomoku': 'Gomoku', 'xiangqi': 'Xiangqi'}
 ROOT = Path(__file__).resolve().parents[1] / 'paper'
 

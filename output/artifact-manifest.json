@@ -4,51 +4,147 @@
     "main": 4950,
     "preliminary": 50,
     "cohorts": 99,
-    "datasets": 27,
-    "classical_main": 2450,
-    "heuristic_main": 2400,
-    "pure_nnue_followup": 100
+    "datasets": 31,
+    "classical_main": 2150,
+    "heuristic_main": 2200,
+    "pure_nnue_followup": 300,
+    "external_calibration": 300,
+    "gomoku_calibration": 200,
+    "xiangqi_calibration": 100,
+    "excluded_gomocup_calibration": 100,
+    "current_paper": 2800,
+    "excluded_uct_games": 500,
+    "primary_reference_games": 250,
+    "primary_gomoku_reference_games": 150,
+    "reference_sensitivity_games": 50,
+    "primary_current_paper": 2750,
+    "primary_analysis_archived_games": 4900
   },
   "files": [
     {
-      "path": "paper/main.pdf",
-      "bytes": 298441,
-      "sha256": "e446e927ac2db7f6ba46966fefb6327814806b858ddaf633517fa690f5a1b3fc"
-    },
-    {
-      "path": "paper/supplement.pdf",
-      "bytes": 381084,
-      "sha256": "91052b4cb3c6dd4bae50dfd376b44638fed9effb1178b61aded9080cafc2b781"
-    },
-    {
-      "path": "paper/slides/talk.pdf",
-      "bytes": 128401,
-      "sha256": "62201781394853dcde3eddcccd52eab082520a72d3a11e4c873498a9a074ce8d"
-    },
-    {
-      "path": "paper/slides/notes.pdf",
-      "bytes": 75766,
-      "sha256": "7030af0c7751c2f06251e83b2c84f29995f7238776ede216582818ec0cd12d11"
+      "path": ".vscode/settings.json",
+      "bytes": 768,
+      "sha256": "5f4f2c5a40c0f9c3b97375c418177939e7a9dbd14f9bf990e113d20098d6266d"
     },
     {
       "path": "output/paper-data.zip",
-      "bytes": 23087138,
-      "sha256": "8a460af3eb026830ed4f21b33fd3c8c4f3493482dfa3e866a8c4bb6043af01e9"
+      "bytes": 30909545,
+      "sha256": "8320df713529eb8992a8dbae01bc5e03c960ea1f0a94697e3d90c7fcebce9824"
     },
     {
       "path": "output/paper-source.zip",
-      "bytes": 185175,
-      "sha256": "3e7d3109eb334a81c51d9f8bba3630a49995d58f45085805d523256af4b7f5b4"
+      "bytes": 417460,
+      "sha256": "33b57c34768f9025401621972343948bae09f29296f85d821db9c3f2c0f12e5a"
     },
     {
       "path": "output/slides-source.zip",
-      "bytes": 36751,
-      "sha256": "29500d5af48378f594a006658b1bc1546216e4d95b62ccc3350844c46a84eba9"
+      "bytes": 237882,
+      "sha256": "023e21eb68f940e996cb57297edb60481836d45bead3bc07740981db4d589a65"
+    },
+    {
+      "path": "paper/data/eulring_primary_view_validation.json",
+      "bytes": 2366,
+      "sha256": "d42beceec8a34795a8d66fc21bf3ca1363af7faaf70eba49d73acc6914d5480a"
+    },
+    {
+      "path": "paper/data/pure_nnue_study.json",
+      "bytes": 21697,
+      "sha256": "56caf43e65475ebfb22cd1576f9679883f9e9ac3b1bbae0811f86dcdbcc5fd8a"
+    },
+    {
+      "path": "paper/data/pure_nnue_validation.json",
+      "bytes": 3399,
+      "sha256": "febc11127ce2658dd1d5c5772438e2263f1456d7c1ed8922c5690bfc4bf985dc"
+    },
+    {
+      "path": "paper/data/slides_validation.json",
+      "bytes": 2951,
+      "sha256": "4f153dd56f38021acabd655ed8fb48d2a06dd64a2b6ce274f995b8ed72a92fc1"
+    },
+    {
+      "path": "paper/data/uct_removal_validation.json",
+      "bytes": 3575,
+      "sha256": "15ef621f025f7ba7c1697e3cea900c1eeb9351cecac889b127da851e4412a0d6"
+    },
+    {
+      "path": "paper/data/uct_scope_revision.json",
+      "bytes": 2266,
+      "sha256": "46ef10fae500452b67dc9b23d081bf01909c8dffed354c544f2bae0b82215dcf"
+    },
+    {
+      "path": "paper/figures/elo_other_games.pdf",
+      "bytes": 21064,
+      "sha256": "e8995eb1605b9a58948d5d955eaafcc3ce73366aeb50f7138d1065e4795beec8"
+    },
+    {
+      "path": "paper/figures/heuristic_variants.pdf",
+      "bytes": 11861,
+      "sha256": "2f6b75dfae7f98b852749019e6a9b14819604e15bb3b1dae02a6f0ebb5da25a2"
+    },
+    {
+      "path": "paper/figures/pure_nnue_comparison.pdf",
+      "bytes": 24061,
+      "sha256": "3436ad231cc15064c014a22d45f264d0284533ff172e6d61ce05594066b98040"
+    },
+    {
+      "path": "paper/figures/slides_gomoku_elo.pdf",
+      "bytes": 12913,
+      "sha256": "b803600e247b41fa195934d735ea7ffce01ff85d8d180101c387a4c5218577c4"
+    },
+    {
+      "path": "paper/figures/slides_pure_gain.pdf",
+      "bytes": 12538,
+      "sha256": "30ad55bd2a4823d620e52b4f057bcfb00a6283be22ec0ef6b4ac951e87f9b4a7"
+    },
+    {
+      "path": "paper/figures/slides_pure_scores.pdf",
+      "bytes": 22851,
+      "sha256": "976b2572991f2fc2573bc022e1476ec2ca0707407b908adaf0d5b0b28718297b"
+    },
+    {
+      "path": "paper/figures/uct_variants.pdf",
+      "bytes": 15416,
+      "sha256": "cf5075df1b4752ec19cf51334ae37d9e5dbaf8636abf76d8548e103bff0ef7a1"
+    },
+    {
+      "path": "paper/figures/uet-logo.png",
+      "bytes": 157099,
+      "sha256": "0bc337c4619ab0b145638acf2dcbef7f4f23028cc90917eca71e8efa961c3684"
+    },
+    {
+      "path": "paper/main.pdf",
+      "bytes": 316423,
+      "sha256": "01c6316a30bad208dd18b2b7e1e2d00813b86f3b0831627c48fe49226cac8d42"
     },
     {
       "path": "paper/slide.pdf",
-      "bytes": 128397,
-      "sha256": "9c1c691b0094425a228b671a88a564a5e79147c6ebc9cb884247c4be91b8e42a"
+      "bytes": 345721,
+      "sha256": "41a5fd0daf93b34852c034437dda18c38777022391c4f391a0003a9e691132b4"
+    },
+    {
+      "path": "paper/slides/notes.pdf",
+      "bytes": 84156,
+      "sha256": "5e320c562479717a2746b179308fee06e7e567312aa734fef2db37a84d536074"
+    },
+    {
+      "path": "paper/slides/talk.pdf",
+      "bytes": 345724,
+      "sha256": "1e66a3cbfc94c1a57c03633164906481a6ebe15eb5236fb45ae015f98a63bacd"
+    },
+    {
+      "path": "paper/supplement.pdf",
+      "bytes": 365694,
+      "sha256": "6070cf03652f7e5a0396bcb54ca4d3ecf39a1b1255e30c5aef72aa64c92b2be0"
+    },
+    {
+      "path": "paper/data/paper_five_page_validation.json",
+      "bytes": 1738,
+      "sha256": "a274500575aea45c74bb411ac8fc5288d605a29fde1f8da6d7dcd20dddce6406"
+    },
+    {
+      "path": "paper/data/elo_label_validation.json",
+      "bytes": 494,
+      "sha256": "660bf18e7ac70a5ae6a2e18906bd8e4a0cd51df4f5b6859084f5084e7318bf89"
     }
   ],
   "heuristic_study": {
@@ -70,11 +166,56 @@
   },
   "current_runtime": {
     "search_methods": [
-      "Alpha-beta",
-      "Classical MCTS",
-      "Heuristic-prior PUCT",
-      "PVS + NNUE"
+      "Minimax / Alpha-beta",
+      "MCTS + UCT",
+      "PVS + Pure NNUE"
     ],
-    "validation": "paper/data/removal_validation.json"
-  }
+    "uct_variants": [
+      "standard",
+      "no_sqrt",
+      "no_log"
+    ],
+    "validation": "paper/data/uct_removal_validation.json"
+  },
+  "current_engine_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+  "pure_nnue_upgrade": {
+    "comparison_games": 200,
+    "gomoku_calibration_games": 200,
+    "xiangqi_calibration_games": 100,
+    "ttt_internal_rating_games": 150,
+    "results": "paper/data/pure_nnue_study.json",
+    "validation": "paper/data/pure_nnue_validation.json",
+    "excluded_games": 100,
+    "excluded_provenance": "paper/data/gomocup_budget_revision.json"
+  },
+  "slides_update": {
+    "slides": 24,
+    "main_slides": 21,
+    "backup_slides": 3,
+    "note_pages": 23,
+    "source": "paper/slide.tex",
+    "validation": "paper/data/slides_validation.json",
+    "results": "paper/data/pure_nnue_study.json",
+    "new_matches_run": 0,
+    "logo_slide": 1
+  },
+  "uct_scope_update": {
+    "validation": "paper/data/uct_removal_validation.json",
+    "scope_revision": "paper/data/uct_scope_revision.json",
+    "removed_primary_games": 500,
+    "original_archives": "runs/uct-pruning-originals-20261209"
+  },
+  "common_reference_view": {
+    "primary_games": 150,
+    "games_per_player": 50,
+    "reference": "EULRING 2016",
+    "sensitivity_games": 50,
+    "post_hoc": true,
+    "validation": "paper/data/eulring_primary_view_validation.json"
+  },
+  "paper_editorial_update": {
+    "pages": 5,
+    "validation": "paper/data/paper_five_page_validation.json"
+  },
+  "elo_label_update": "paper/data/elo_label_validation.json"
 }

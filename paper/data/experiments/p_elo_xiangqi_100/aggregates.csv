@@ -1,0 +1,5 @@
+cohort,game,player_index,variant,rollout,c,iterations,wins,draws,losses,normal_games,technical_losses,win_rate,score_rate,mean_think_ms,median_think_ms
+0,xiangqi,0,,,,,44,4,2,50,0,0.88,0.92,176.1594896928902,151.755
+0,xiangqi,1,,,,,2,4,44,50,0,0.04,0.08,1342.5121542056074,1329.387
+1,xiangqi,0,,,,,4,8,38,50,0,0.08,0.16,132.7938103448276,103.94149999999999
+1,xiangqi,1,,,,,38,8,4,50,0,0.76,0.84,1280.7174119455424,1243.955

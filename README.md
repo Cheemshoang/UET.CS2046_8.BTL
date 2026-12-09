@@ -47,7 +47,7 @@ uv run deletemyai serve --port 8000
 Mở `http://127.0.0.1:8000` trên trình duyệt:
 - Chọn trò chơi (**3×3 Tic-tac-toe**, **15×15 Gomoku**, **9×10 Xiangqi**).
 - Chọn chế độ **PvE (Người đấu Bot)**, **PvP (Hai người chơi)** hoặc **EvE (Bot đấu Bot)**.
-- Tùy chỉnh trực tiếp chiến lược (`Minimax / Alpha-Beta`, `MCTS + UCT`, `Random`), độ sâu/số vòng lặp (`depth` / `iterations`), hệ số khám phá `c`, `rollout_policy` (`random` / `heuristic`) và biến thể UCT (`standard`, `no_sqrt`, `no_log`, `ucb1_tuned`, `progressive_bias`).
+- Tùy chỉnh trực tiếp chiến lược (`Minimax / Alpha-Beta`, `MCTS + UCT`, `Random`), độ sâu/số vòng lặp (`depth` / `iterations`), hệ số khám phá `c`, `rollout_policy` (`random` / `heuristic`) và biến thể UCT (`standard`, `no_sqrt`, `no_log`).
 - Bấm **Export Offline Replay** bất kỳ lúc nào để tải về file `report.html` tự chứa.
 
 ## 4. Chạy Thực nghiệm Hàng loạt (Sweeps) & Xuất Bảng/Đồ thị IEEE
@@ -87,7 +87,7 @@ uv run deletemyai run --game all --opponent pvs_nnue
 uv run deletemyai run configs/sweeps/sota_comparison.json --jobs 4
 ```
 
-Bộ huấn luyện giữ hai luồng NNUE độc lập cho Gomoku và cờ tướng, cùng bước khởi tạo Tic-tac-toe. MCTS dùng rollout ngẫu nhiên, heuristic hoặc lượng giá NNUE; PUCT dùng prior heuristic.
+Bộ huấn luyện giữ hai luồng NNUE độc lập cho Gomoku và cờ tướng, cùng bước khởi tạo Tic-tac-toe. MCTS dùng rollout ngẫu nhiên, heuristic hoặc lượng giá NNUE.
 
 Trên web, chọn **Strategy → PVS + Pure NNUE** rồi **New Match**. Preset này dùng backend C++ và trọng số trong `src/neural/weights/pure_rl/`: Tic-tac-toe mốc 0,25 giờ, Gomoku 7,5 giờ, cờ tướng 8,5 giờ. Độ sâu mặc định là 9 cho Tic-tac-toe và 4 cho hai game lớn; cờ tướng giữ 16 ứng viên như phép thử trong paper. Các điều khiển UCT chỉ hiện khi chọn MCTS, còn Minimax có mục search riêng. Preset CLI `--opponent pvs_nnue` vẫn là cấu hình hybrid cũ.
 
@@ -96,7 +96,7 @@ Trên web, chọn **Strategy → PVS + Pure NNUE** rồi **New Match**. Preset n
 - **`ConnectN` (3×3 & Gomoku 15×15):** Tối ưu kiểm tra thắng 4 hướng bằng phép dịch **Bitboard** $O(1)$, băm **Zobrist** $O(1)$ và hàm lượng giá mẫu hình chiến thuật (`FIVE`, `LIVE_FOUR`, `DEAD_FOUR`, `GAPPED_FOUR`, `LIVE_THREE`, ...) có trọng số theo lượt đi (`tempo`).
 - **`Xiangqi` (Cờ tướng 9×10):** Đầy đủ luật di chuyển/ăn quân của 7 loại quân, cản chân Mã, cản mắt Tượng, ngòi Pháo, cấm lộ mặt Tướng, bắt buộc đỡ chiếu, hết nước đi = thua, hòa khi lặp thế cờ 3 lần (Zobrist history) hoặc đạt `max_halfmoves`. Lượng giá lực lượng + vị trí (Piece-Square) và sắp xếp nước đi theo **MVV-LVA**.
 - **`MinimaxAgent`:** Hỗ trợ cả Minimax thuần (`alpha_beta=False`) và cắt tỉa Alpha-Beta (`alpha_beta=True`), sắp xếp nước đi (`move_ordering`), tìm kiếm sâu dần có kiểm tra thời gian thực trong đệ quy (`iterative_deepening`), và bảng băm Zobrist (`use_tt`).
-- **`MCTSAgent`:** Hỗ trợ `rollout_policy` (`random` với Bitboard tăng tốc trên `ConnectN`, hoặc `heuristic` với Early Truncation quy đổi điểm lượng giá về $[-1, 1]$) cùng 5 biến thể công thức UCT (`standard`, `no_sqrt`, `no_log`, `ucb1_tuned`, `progressive_bias`).
+- **`MCTSAgent`:** Hỗ trợ `rollout_policy` (`random` với Bitboard tăng tốc trên `ConnectN`, hoặc `heuristic` với Early Truncation quy đổi điểm lượng giá về $[-1, 1]$) cùng 3 chính sách công thức UCT (`standard`, `no_sqrt`, `no_log`).
 
 Chạy toàn bộ bộ kiểm thử (`unittest` chuẩn):
 

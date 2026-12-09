@@ -45,9 +45,7 @@
       "players.1.params.uct_variant": [
         "standard",
         "no_sqrt",
-        "no_log",
-        "ucb1_tuned",
-        "progressive_bias"
+        "no_log"
       ]
     }
   },

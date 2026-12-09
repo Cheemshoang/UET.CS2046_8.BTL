@@ -70,33 +70,33 @@
     "summary": "paper/data/experiments/e4_ttt/summary.json",
     "source_run": "runs/paper/e4/20261130-110120-6f70b3f5",
     "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
-    "games": 250,
-    "cohorts": 5,
+    "games": 150,
+    "cohorts": 3,
     "technical_games": 0,
-    "wall_seconds": 26.734,
-    "raw_sha256": "42436c4c59129308bb5d96c7d526087bc2e86a08a3bd1917b6296e02c69af09c"
+    "wall_seconds": null,
+    "raw_sha256": "873ec77675ddfa8614dc91d986e95e6e3c8f7728fee9d8073b9f341ff0eb4a5e"
   },
   {
     "dataset": "e5_gomoku",
     "summary": "paper/data/experiments/e5_gomoku/summary.json",
     "source_run": "runs/paper/e5/20261130-113607-9b164745",
     "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
-    "games": 250,
-    "cohorts": 5,
+    "games": 150,
+    "cohorts": 3,
     "technical_games": 0,
-    "wall_seconds": 26.493,
-    "raw_sha256": "a8c46ee7d5c52bdab9e9e7f6b51c5314323754f5e7b74ad45e3a4cdd10f551a0"
+    "wall_seconds": null,
+    "raw_sha256": "c839453a1851e8d7adb7324f97a439809bd182fb4d5644667623a4289f89393e"
   },
   {
     "dataset": "e5s_gomoku",
     "summary": "paper/data/experiments/e5s_gomoku/summary.json",
     "source_run": "runs/paper/e5s/20261130-114419-876fc1a2",
     "source_commit": "ca8401b27033a72dda493281494a350d0575b493",
-    "games": 250,
-    "cohorts": 5,
+    "games": 150,
+    "cohorts": 3,
     "technical_games": 0,
-    "wall_seconds": 266.4505922,
-    "raw_sha256": "2e879490d078d56b40e72bc53d79734097539f228c46cf19cc0d97dc473d7518"
+    "wall_seconds": null,
+    "raw_sha256": "d48ad9b6995b5d2f9e4180aac2a8fcbb9efd3ac958672b9dba081e4f904d2c33"
   },
   {
     "dataset": "e6_gomoku",
@@ -257,22 +257,22 @@
     "summary": "paper/data/experiments/h_variants_gomoku/summary.json",
     "source_run": "runs/heuristic/h_variants_gomoku/20261208-031109-10ba98ba",
     "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
-    "games": 250,
-    "cohorts": 5,
+    "games": 150,
+    "cohorts": 3,
     "technical_games": 0,
-    "wall_seconds": 5816.5847453999995,
-    "raw_sha256": "2e3449ada81e2d19c9ac814a2690d9fd3494515be6d1f372ba340d19b2d868b5"
+    "wall_seconds": null,
+    "raw_sha256": "3ebce20f1444018ef9073a94b2529521633744763e9d64744362136cd32bc3d8"
   },
   {
     "dataset": "h_variants_ttt",
     "summary": "paper/data/experiments/h_variants_ttt/summary.json",
     "source_run": "runs/heuristic/h_variants_ttt/20261208-011055-91c4d00b",
     "source_commit": "6ffdfa2588cc7ecaaf772d84d441ab8b6aac4981",
-    "games": 250,
-    "cohorts": 5,
+    "games": 150,
+    "cohorts": 3,
     "technical_games": 0,
-    "wall_seconds": 17.75954270000011,
-    "raw_sha256": "0ae52ddd67bcd4ba026bcfcd00aad1cef46681e0cdce28d786ee38935941c35a"
+    "wall_seconds": null,
+    "raw_sha256": "a22803b3eb824f74071d8d197f96642ae81b4c1b3539f3ac770c0ec3575c3eed"
   },
   {
     "dataset": "h_xiangqi_ab",
@@ -295,5 +295,49 @@
     "technical_games": 0,
     "wall_seconds": 753.3808882999983,
     "raw_sha256": "d577b1fba26210c21aec68f4d33d125714b2a3cc045959ca3078befc47080dbd"
+  },
+  {
+    "dataset": "p_elo_xiangqi_100",
+    "summary": "paper/data/experiments/p_elo_xiangqi_100/summary.json",
+    "source_run": "runs/heuristic/p_elo_xiangqi_100/20261209-010204-3bc9e862",
+    "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+    "games": 100,
+    "cohorts": 2,
+    "technical_games": 0,
+    "wall_seconds": 1723.392739,
+    "raw_sha256": "dddd8486b7a01bba215213fe8000931afdf321c7dc176ceb9e1512e8b087fdf5"
+  },
+  {
+    "dataset": "p_gomocup_gomoku_200",
+    "summary": "paper/data/experiments/p_gomocup_gomoku_200/summary.json",
+    "source_run": "runs/heuristic/p_gomocup_gomoku_200/rebudget-20261209",
+    "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+    "games": 200,
+    "cohorts": 4,
+    "technical_games": 0,
+    "wall_seconds": null,
+    "raw_sha256": "afea7240e3ab8ece618a11809e3fe68025577671e1761421ee9e69c5f24b3268"
+  },
+  {
+    "dataset": "p_neural_pairs_gomoku",
+    "summary": "paper/data/experiments/p_neural_pairs_gomoku/summary.json",
+    "source_run": "runs/heuristic/p_neural_pairs_gomoku/20261208-153325-0a72dacb",
+    "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+    "games": 100,
+    "cohorts": 2,
+    "technical_games": 0,
+    "wall_seconds": null,
+    "raw_sha256": "4e19a4d3fd0a82a9eb95ea94db133de5a053cf4a374924f4994baed86a17bd8b"
+  },
+  {
+    "dataset": "p_neural_pairs_ttt",
+    "summary": "paper/data/experiments/p_neural_pairs_ttt/summary.json",
+    "source_run": "runs/heuristic/p_neural_pairs_ttt/20261208-153315-5060f852",
+    "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+    "games": 100,
+    "cohorts": 2,
+    "technical_games": 0,
+    "wall_seconds": 8.734411899997212,
+    "raw_sha256": "f6aa2f3b876f2118a073349e9db1198fbe6a12d75e0452b168e8bf8494e4488e"
   }
 ]

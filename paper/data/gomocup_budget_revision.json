@@ -1,0 +1,94 @@
+{
+  "primary_games": 200,
+  "excluded_games": 100,
+  "selection": "Whole scheduled cohorts after user reduced budget; AB and MCTS each use EULRING, Pure uses both anchors. No individual games selected by outcome.",
+  "source_run": "runs/heuristic/p_gomocup_gomoku/20261208-154528-92bc86a6",
+  "source_raw_sha256": "77b160fc5bc7c950a3160af6ba3c525a0722d1ce30d56f3d5ea58b6d62722a83",
+  "excluded_archive": "paper/data/gomocup_excluded_100.jsonl.gz",
+  "excluded_raw_sha256": "1c1f8c5ee969a995cd297216cb71c5c3c42c6f8149b19c73f93d6a3ef6c0a451",
+  "excluded_configs": [
+    {
+      "game": {
+        "name": "gomoku",
+        "size": 15,
+        "connect": 5
+      },
+      "players": [
+        {
+          "name": "Alpha-Beta Baseline",
+          "strategy": "src.strategies.minimax:MinimaxAgent",
+          "params": {
+            "alpha_beta": true,
+            "move_ordering": true,
+            "iterative_deepening": false,
+            "use_tt": false,
+            "max_candidates": 8,
+            "radius": 1
+          },
+          "budget": {
+            "depth": 2,
+            "timeout_seconds": 120
+          }
+        },
+        {
+          "name": "PELA 2023",
+          "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+          "params": {
+            "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\PELA23\\pbrain-pela.exe",
+            "official_elo": 1549,
+            "engine_name": "PELA 2023",
+            "movetime_ms": 200
+          },
+          "budget": {
+            "timeout_seconds": 30
+          }
+        }
+      ],
+      "seed": 260142,
+      "games": 50,
+      "swap_sides": true
+    },
+    {
+      "game": {
+        "name": "gomoku",
+        "size": 15,
+        "connect": 5
+      },
+      "players": [
+        {
+          "name": "MCTS Standard (c=1.4, iterations=5000)",
+          "strategy": "src.strategies.mcts:MCTSAgent",
+          "params": {
+            "c": 1.4,
+            "uct_variant": "standard",
+            "rollout_policy": "heuristic",
+            "max_rollout_steps": 4,
+            "bias_weight": 1.0,
+            "tree_policy": "heuristic"
+          },
+          "budget": {
+            "iterations": 5000,
+            "timeout_seconds": 120
+          }
+        },
+        {
+          "name": "PELA 2023",
+          "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+          "params": {
+            "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\PELA23\\pbrain-pela.exe",
+            "official_elo": 1549,
+            "engine_name": "PELA 2023",
+            "movetime_ms": 200
+          },
+          "budget": {
+            "timeout_seconds": 30
+          }
+        }
+      ],
+      "seed": 261142,
+      "games": 50,
+      "swap_sides": true
+    }
+  ],
+  "included_in_primary_counts": false
+}

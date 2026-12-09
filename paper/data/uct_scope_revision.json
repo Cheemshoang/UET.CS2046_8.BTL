@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-09",
+  "allowed_variants": [
+    "no_log",
+    "no_sqrt",
+    "standard"
+  ],
+  "revisions": [
+    {
+      "dataset": "e4_ttt",
+      "original_raw_sha256": "42436c4c59129308bb5d96c7d526087bc2e86a08a3bd1917b6296e02c69af09c",
+      "original_games": 250,
+      "retained_games": 150,
+      "removed_games": 100,
+      "original_archive": "runs/uct-pruning-originals-20261209/e4_ttt",
+      "selection": "Whole cohorts for standard, no_sqrt and no_log only; retained raw records unmodified"
+    },
+    {
+      "dataset": "e5_gomoku",
+      "original_raw_sha256": "a8c46ee7d5c52bdab9e9e7f6b51c5314323754f5e7b74ad45e3a4cdd10f551a0",
+      "original_games": 250,
+      "retained_games": 150,
+      "removed_games": 100,
+      "original_archive": "runs/uct-pruning-originals-20261209/e5_gomoku",
+      "selection": "Whole cohorts for standard, no_sqrt and no_log only; retained raw records unmodified"
+    },
+    {
+      "dataset": "e5s_gomoku",
+      "original_raw_sha256": "2e879490d078d56b40e72bc53d79734097539f228c46cf19cc0d97dc473d7518",
+      "original_games": 250,
+      "retained_games": 150,
+      "removed_games": 100,
+      "original_archive": "runs/uct-pruning-originals-20261209/e5s_gomoku",
+      "selection": "Whole cohorts for standard, no_sqrt and no_log only; retained raw records unmodified"
+    },
+    {
+      "dataset": "h_variants_gomoku",
+      "original_raw_sha256": "2e3449ada81e2d19c9ac814a2690d9fd3494515be6d1f372ba340d19b2d868b5",
+      "original_games": 250,
+      "retained_games": 150,
+      "removed_games": 100,
+      "original_archive": "runs/uct-pruning-originals-20261209/h_variants_gomoku",
+      "selection": "Whole cohorts for standard, no_sqrt and no_log only; retained raw records unmodified"
+    },
+    {
+      "dataset": "h_variants_ttt",
+      "original_raw_sha256": "0ae52ddd67bcd4ba026bcfcd00aad1cef46681e0cdce28d786ee38935941c35a",
+      "original_games": 250,
+      "retained_games": 150,
+      "removed_games": 100,
+      "original_archive": "runs/uct-pruning-originals-20261209/h_variants_ttt",
+      "selection": "Whole cohorts for standard, no_sqrt and no_log only; retained raw records unmodified"
+    }
+  ],
+  "removed_primary_games": 500
+}

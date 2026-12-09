@@ -8,36 +8,31 @@ For active features $F_p(s)$ from perspective $p$, NNUE forms
 a_p(s)=b+\sum_{j\in F_p(s)}w_j,\qquad
 v_\theta(s)=\tanh f_\theta(a_{p(s)},a_{-p(s)}).
 \end{equation}
-The network uses both players' accumulators and a game-phase output head.
-Gomoku features describe five-cell patterns. Xiangqi features describe
-piece locations relative to the general's palace square.
-For the Tic-tac-toe and Gomoku round robins, the leaf evaluator combines
-heuristic and network values,
+Gomoku uses five-cell patterns; Xiangqi uses piece locations relative
+to the general's palace. The archived hybrid leaf value is
 \begin{equation}
 h_\theta(s)=h(s)+\operatorname{round}(k_gv_\theta(s)),
 \end{equation}
 with $k_g=300$, $3500$, and $75$ for Tic-tac-toe, Gomoku, and Xiangqi.
-A Xiangqi soldier is worth 100 heuristic units.
-Tactical terminal and immediate-threat checks take priority.
+Terminal and immediate-threat checks take priority.
 
-The Xiangqi follow-up uses a separately trained Pure-RL checkpoint and
+The new evaluations use Pure-RL checkpoints and
 the raw network output $\ell_\theta(s)=f_\theta(a_{p(s)},a_{-p(s)})$,
 \begin{equation}
-h_{\mathrm{pure}}(s)=\operatorname{round}(400\ell_\theta(s)).
+h_{\mathrm{pure}}(s)=\operatorname{round}(k_g^{\mathrm{pure}}\ell_\theta(s)),
 \end{equation}
-No handcrafted static value is added in this mode. Move ordering,
-candidate filtering, quiescence, and terminal rules remain part of search.
-For added features $F^+$ and removed features $F^-$, the C++ search updates
+with $k_g^{\mathrm{pure}}=300$, $3500$, and $400$ for Tic-tac-toe,
+Gomoku, and Xiangqi, respectively.
+Pure mode adds no handcrafted static value; search still uses ordering,
+filtering and quiescence. For added/removed features $F^+,F^-$,
 \begin{equation}
 a_p(s')=a_p(s)+\sum_{j\in F^+}w_j-\sum_{j\in F^-}w_j.
 \end{equation}
-An accumulator stack restores the previous value on undo. A general move
-refreshes the affected HalfKA perspective. During training, the feature
-embedding is factorized as
+An accumulator stack supports undo; general moves refresh the affected
+HalfKA perspective. Training factorizes features as
 \begin{equation}
 w_{k,t,x}=u_{k,t,x}+v_{t,x}+r_t,
 \end{equation}
-where $k$, $t$, and $x$ denote the general bucket, piece type, and square.
-The terms are folded into one table for inference. Thus the new experiment
-changes both the trained evaluator and its evaluation mode; it is not a
-controlled ablation of incremental updates.
+for general bucket $k$, piece type $t$, and square $x$; terms are folded
+for inference. The upgrade changes checkpoint, evaluator and native
+implementation together, so their individual effects are not isolated.

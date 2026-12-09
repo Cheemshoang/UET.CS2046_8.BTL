@@ -2,26 +2,21 @@ import math
 from dataclasses import dataclass, field
 
 from src.contracts import Decision, Move, State
-from src.games.evaluation import candidates, evaluate, point_score
+from src.games.evaluation import candidates, evaluate
 from src.strategies.connect_n_rollout import heuristic_rollout, tic_choices
 
 UCT_VARIANTS = (
     "standard",
     "no_sqrt",
     "no_log",
-    "ucb1_tuned",
-    "progressive_bias",
-    "puct",
 )
 ROLLOUT_POLICIES = ("random", "heuristic", "nnue")
 TREE_POLICIES = ("all", "heuristic")
 
 
-def uct_score(wins, visits, parent_visits, c, variant="standard", prior=0.0, bias_weight=1.0):
-    if variant in ("puct",):
-        q_mean = (wins / visits) if visits > 0 else 0.5
-        prob = max(1e-4, float(prior))
-        return q_mean + c * prob * (math.sqrt(max(1, parent_visits)) / (1.0 + visits))
+def uct_score(wins, visits, parent_visits, c, variant="standard"):
+    if variant not in UCT_VARIANTS:
+        raise ValueError(f"Unsupported uct_variant: {variant}")
     if visits == 0:
         return math.inf
     mean = wins / visits
@@ -29,15 +24,7 @@ def uct_score(wins, visits, parent_visits, c, variant="standard", prior=0.0, bia
         return mean + c * math.sqrt(math.log(parent_visits) / visits)
     if variant == "no_sqrt":
         return mean + c * (math.log(parent_visits) / visits)
-    if variant == "no_log":
-        return mean + c * math.sqrt(1.0 / visits)
-    if variant == "ucb1_tuned":
-        ln_n = math.log(parent_visits)
-        variance_bound = mean * (1.0 - mean) + math.sqrt(2.0 * ln_n / visits)
-        return mean + c * math.sqrt((ln_n / visits) * min(0.25, variance_bound))
-    if variant == "progressive_bias":
-        return mean + c * math.sqrt(math.log(parent_visits) / visits) + (bias_weight * prior) / (visits + 1.0)
-    raise ValueError(f"Unsupported uct_variant: {variant}")
+    return mean + c * math.sqrt(1.0 / visits)
 
 
 @dataclass
@@ -48,8 +35,6 @@ class _Node:
     children: dict[Move, "_Node"] = field(default_factory=dict)
     visits: int = 0
     wins: float = 0.0
-    prior: float = 0.0
-    child_priors: dict[Move, float] | None = None
 
     def record(self, outcome):
         self.visits += 1
@@ -69,7 +54,7 @@ class MCTSAgent:
         rollout_policy="random",
         uct_variant="standard",
         max_rollout_steps=None,
-        bias_weight=1.0,
+        bias_weight=1.0,  # Accepted for replaying archived configs; unused by retained policies.
         weights_path=None,
         tree_policy="all",
     ):
@@ -101,7 +86,6 @@ class MCTSAgent:
                 self.max_rollout_steps = 225
         else:
             self.max_rollout_steps = max_rollout_steps
-        self.bias_weight = float(bias_weight)
         self.weights_path = weights_path
         self._nnue = None
 
@@ -127,42 +111,6 @@ class MCTSAgent:
             return legal
         allowed = set(legal)
         return [move for move in preferred if move in allowed] or legal
-
-    def _move_prior(self, state: State, move: Move) -> float:
-        name = getattr(self.game, "name", "")
-        if name in ("tic_tac_toe", "gomoku"):
-            atk = point_score(self.game, state.board, move, state.to_move)
-            dfn = point_score(self.game, state.board, move, -state.to_move)
-            raw = atk + 0.9 * dfn
-            return math.tanh(raw / 5000.0)
-        if name == "xiangqi":
-            from src.games.xiangqi_eval import move_priority
-            raw = move_priority(self.game, state, move)
-            return math.tanh(raw / 1000.0)
-        return 0.0
-
-    def _heuristic_prior_distribution(self, state: State, legal_moves: list[Move]) -> dict[Move, float]:
-        if not legal_moves:
-            return {}
-        if getattr(self.game, "name", "") == "gomoku":
-            board = state.board
-            near = set()
-            for idx, sq in enumerate(board):
-                if sq:
-                    r0, c0 = divmod(idx, 15)
-                    for r in range(max(0, r0 - 2), min(15, r0 + 3)):
-                        for c in range(max(0, c0 - 2), min(15, c0 + 3)):
-                            if not board[r * 15 + c]:
-                                near.add((r, c))
-            if not near:
-                near.add((7, 7))
-            raw = [2.5 * self._move_prior(state, mv) if mv in near else -6.0 for mv in legal_moves]
-        else:
-            raw = [2.5 * self._move_prior(state, mv) for mv in legal_moves]
-        m_val = max(raw)
-        exps = [math.exp(r - m_val) for r in raw]
-        denom = sum(exps) or 1.0
-        return {mv: e / denom for mv, e in zip(legal_moves, exps)}
 
     def _truncated_value(self, state: State) -> float:
         """Convert static evaluation at cutoff depth into [-1.0, 1.0] from player 1's perspective."""
@@ -243,149 +191,6 @@ class MCTSAgent:
                 return -state.to_move
         return self._truncated_value(state)
 
-    def _puct_select_or_expand(self, node: _Node) -> tuple[list[_Node], _Node]:
-        """Traverse down from `node` using PUCT, expanding at most one new leaf."""
-        path = [node]
-        cur = node
-        fast_apply = getattr(self.game, "apply_trusted_move", self.game.apply_move)
-        while True:
-            if cur.untried and cur.child_priors is not None:
-                # Expand all legal moves lazily ranked by PUCT (including unvisited moves with visits=0)
-                best_mv = None
-                best_sc = -float("inf")
-                for mv, p_val in cur.child_priors.items():
-                    ch = cur.children.get(mv)
-                    if ch is None:
-                        sc = uct_score(0.0, 0, max(1, cur.visits), self.c, variant="puct", prior=p_val)
-                    else:
-                        sc = uct_score(ch.wins, ch.visits, max(1, cur.visits), self.c, variant="puct", prior=ch.prior)
-                    if sc > best_sc:
-                        best_sc = sc
-                        best_mv = mv
-                if best_mv not in cur.children:
-                    cur.untried.remove(best_mv)
-                    nxt = fast_apply(cur.state, best_mv)
-                    nxt_legal = self._tree_moves(nxt, self.game.legal_moves(nxt))
-                    child = _Node(nxt, cur.state.to_move, list(nxt_legal), prior=cur.child_priors[best_mv])
-                    cur.children[best_mv] = child
-                    path.append(child)
-                    return path, child
-                cur = cur.children[best_mv]
-                path.append(cur)
-                continue
-
-            if not cur.children:
-                return path, cur
-
-            cur = max(
-                cur.children.values(),
-                key=lambda ch: uct_score(ch.wins, ch.visits, max(1, cur.visits), self.c, variant="puct", prior=ch.prior),
-            )
-            path.append(cur)
-
-    def _populate_priors_and_eval_batch(self, leaves: list[_Node], rng) -> list[float]:
-        outcomes = []
-        for leaf in leaves:
-            term = self.game.outcome(leaf.state)
-            if term is not None:
-                leaf.child_priors = {}
-                leaf.untried.clear()
-                outcomes.append(term)
-            else:
-                if leaf.child_priors is None:
-                    leaf.child_priors = self._heuristic_prior_distribution(leaf.state, leaf.untried)
-                outcomes.append(self._rollout(leaf.state, rng))
-        return outcomes
-
-    def _select_move_puct(self, state: State, legal_moves: list[Move], iterations: int, rng) -> Decision:
-        root = _Node(state, state.to_move, list(legal_moves))
-        nodes = 1
-
-        # Evaluate root priors & root value once (with tactical threat safeguard)
-        if getattr(self.game, "name", "") in ("tic_tac_toe", "gomoku"):
-            from src.games.evaluation import candidates as tactical_cands, FIVE, point_score as ps_fn
-            imm_wins = [m for m in legal_moves if ps_fn(self.game, state.board, m, state.to_move) >= FIVE]
-            if imm_wins:
-                chosen = imm_wins[0]
-                return Decision(chosen, {
-                    "nodes": 2,
-                    "iterations": iterations,
-                    "c": self.c,
-                    "rollout": self.rollout_policy,
-                    "uct_variant": self.uct_variant,
-                    "policy_target": [[list(m), 1.0 if m == chosen else 0.0] for m in legal_moves],
-                    "candidates": [{"move": chosen, "wins": float(iterations), "visits": iterations, "score": 1.0, "uct": 1.0 + self.c}],
-                })
-            imm_blocks = [m for m in legal_moves if ps_fn(self.game, state.board, m, -state.to_move) >= FIVE]
-        elif getattr(self.game, "name", "") == "xiangqi":
-            from src.games.xiangqi_eval import find_immediate_wins
-            imm_wins = find_immediate_wins(self.game, state, legal_moves)
-            if imm_wins:
-                chosen = imm_wins[0]
-                return Decision(chosen, {
-                    "nodes": 2,
-                    "iterations": iterations,
-                    "c": self.c,
-                    "rollout": self.rollout_policy,
-                    "uct_variant": self.uct_variant,
-                    "policy_target": [[list(m), 1.0 if m == chosen else 0.0] for m in legal_moves],
-                    "candidates": [{"move": chosen, "wins": float(iterations), "visits": iterations, "score": 1.0, "uct": 1.0 + self.c}],
-                })
-            imm_blocks = []
-        else:
-            imm_blocks = []
-
-        root_priors = self._heuristic_prior_distribution(state, legal_moves)
-
-        if imm_blocks:
-            block_set = set(imm_blocks)
-            boost = 1.0 / len(imm_blocks)
-            root_priors = {m: (0.85 * boost + 0.15 * root_priors[m]) if m in block_set else (0.15 * root_priors[m]) for m in legal_moves}
-            tot_p = sum(root_priors.values()) or 1.0
-            root_priors = {m: p / tot_p for m, p in root_priors.items()}
-
-        root.child_priors = root_priors
-        for _ in range(iterations):
-            path, leaf = self._puct_select_or_expand(root)
-            if len(path) > 1 and leaf.visits == 0:
-                nodes += 1
-            outcome = self._populate_priors_and_eval_batch([leaf], rng)[0]
-            for visited in path:
-                visited.record(outcome)
-        chosen = min(root.children, key=lambda m: (-root.children[m].visits, m))
-        policy_target = [
-            [list(m), round(root.children[m].visits / max(1, root.visits), 6)]
-            for m in legal_moves
-            if m in root.children
-        ]
-        return Decision(chosen, {
-            "nodes": nodes,
-            "iterations": root.visits,
-            "c": self.c,
-            "rollout": self.rollout_policy,
-            "uct_variant": self.uct_variant,
-            "policy_target": policy_target,
-            "candidates": [
-                {
-                    "move": m,
-                    "wins": round(child.wins, 4),
-                    "visits": child.visits,
-                    "score": child.wins / child.visits,
-                    "uct": uct_score(
-                        child.wins,
-                        child.visits,
-                        root.visits,
-                        self.c,
-                        variant="puct",
-                        prior=child.prior,
-                        bias_weight=self.bias_weight,
-                    ),
-                }
-                for m, child in sorted(root.children.items())
-                if child.visits > 0
-            ],
-        })
-
     def select_move(self, state, legal_moves, budget, rng):
         iterations = budget.get("iterations", 1000)
         if type(iterations) is not int or not 1 <= iterations <= 1_000_000:
@@ -395,18 +200,8 @@ class MCTSAgent:
 
         root_moves = self._tree_moves(state, legal_moves)
         root_candidate_count = len(root_moves)
-        if self.uct_variant in ("puct",):
-            decision = self._select_move_puct(state, root_moves, iterations, rng)
-            decision.metrics.update(
-                tree_policy=self.tree_policy,
-                root_legal_count=len(legal_moves),
-                root_candidate_count=root_candidate_count,
-            )
-            return decision
-
         root = _Node(state, state.to_move, root_moves)
         nodes = 1
-        use_prior = self.uct_variant == "progressive_bias"
 
         for _ in range(iterations):
             node, path = root, [root]
@@ -419,20 +214,16 @@ class MCTSAgent:
                         node.visits,
                         self.c,
                         variant=self.uct_variant,
-                        prior=child.prior,
-                        bias_weight=self.bias_weight,
                     ),
                 )
                 path.append(node)
             if node.untried:
                 move = node.untried.pop(rng.randrange(len(node.untried)))
                 next_state = self.game.apply_move(node.state, move)
-                prior = self._move_prior(node.state, move) if use_prior else 0.0
                 child = _Node(
                     next_state,
                     node.state.to_move,
                     self._tree_moves(next_state, self.game.legal_moves(next_state)),
-                    prior=prior,
                 )
                 node.children[move] = child
                 node = child
@@ -465,8 +256,6 @@ class MCTSAgent:
                         root.visits,
                         self.c,
                         variant=self.uct_variant,
-                        prior=child.prior,
-                        bias_weight=self.bias_weight,
                     ),
                 }
                 for m, child in sorted(root.children.items())

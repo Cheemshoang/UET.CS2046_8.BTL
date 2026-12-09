@@ -16,7 +16,7 @@ from src.games.xiangqi import Xiangqi
 from src.strategies.mcts import MCTSAgent
 from src.strategies.minimax import MinimaxAgent
 GAME_SHORT = {'tic_tac_toe': 'ttt', 'gomoku': 'gomoku', 'xiangqi': 'xiangqi'}
-ANCHOR_ELOS = {'tic_tac_toe': {'rand': 1000.0, 'pb': 1150.0, 'mid': 1200.0, 'ab': 1500.0}, 'gomoku': {'rand': 1000.0, 'pb': 1140.0, 'mid': 1350.0, 'ab': 1850.0}, 'xiangqi': {'rand': 1000.0, 'pb': 1075.0, 'mid': 1300.0, 'ab': 1595.0}}
+ANCHOR_ELOS = {'tic_tac_toe': {'rand': 1000.0, 'mid': 1200.0, 'ab': 1500.0}, 'gomoku': {'rand': 1000.0, 'mid': 1350.0, 'ab': 1850.0}, 'xiangqi': {'rand': 1000.0, 'mid': 1300.0, 'ab': 1595.0}}
 
 def format_milestone_tag(hours: float) -> str:
     """Format hour value cleanly: 0.0 -> '0h', 0.5 -> '0.5h', 2.0 -> '2h', 24.0 -> '24h'."""
@@ -170,9 +170,8 @@ def _build_anchors(game, fast_live: bool=False) -> dict[str, tuple[object, dict,
         mid_depth = 3 if name == 'tic_tac_toe' else 1
         return {'rand': (rand_bot, {'iterations': 32, 'timeout_seconds': 10.0}, elos['rand']), 'mid': (mid_bot, {'depth': mid_depth, 'timeout_seconds': 10.0}, elos['mid']), 'ab': (ab_bot, {'depth': ab_depth, 'timeout_seconds': 10.0}, elos['ab'])}
     rand_bot = MCTSAgent(game, c=1.414, uct_variant='standard', rollout_policy='random', max_rollout_steps=16 if is_xq else 200)
-    pb_bot = MCTSAgent(game, c=1.414, uct_variant='progressive_bias', rollout_policy='heuristic', max_rollout_steps=10 if is_xq else 200)
     ab_bot = MinimaxAgent(game, max_candidates=cand, alpha_beta=True, pvs=False, quiescence=False, eval_mode='heuristic', use_cpp=True)
-    return {'rand': (rand_bot, {'iterations': 64, 'timeout_seconds': 15.0}, elos['rand']), 'pb': (pb_bot, {'iterations': 64, 'timeout_seconds': 15.0}, elos['pb']), 'ab': (ab_bot, {'depth': ab_depth, 'timeout_seconds': 15.0}, elos['ab'])}
+    return {'rand': (rand_bot, {'iterations': 64, 'timeout_seconds': 15.0}, elos['rand']), 'ab': (ab_bot, {'depth': ab_depth, 'timeout_seconds': 15.0}, elos['ab'])}
 
 def _atomic_write_text(target: Path, content: str, retries: int=6):
     dst = Path(target)

@@ -1,0 +1,2 @@
+label,strategy,seed,never_loses,reachable_states,bot_decisions,terminal_wins,terminal_draws,terminal_losses,elapsed_ms,counterexample
+PVS + Pure NNUE (0.25h),minimax,42,True,513,384,197,17,0,9457.66,

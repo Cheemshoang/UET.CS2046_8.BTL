@@ -22,7 +22,6 @@ Sau hết ngân sách, chọn nước có **N lớn nhất**, hòa N thì chọn
 ## Ba vị trí dùng heuristic
 
 - **Cây tìm kiếm (`tree_policy`):** lọc những nước được phép mở thành nhánh. Tic-tac-toe dùng `tic_choices` (thắng, chặn, tạo/chặn fork, rồi ưu tiên vị trí); Gomoku dùng top-8 gần quân trong bán kính 1; cờ tướng dùng top-16. Hai trò lớn dùng lại `candidates`, giữ các ngoại lệ chiến thuật sẵn có như phòng thủ fork Gomoku và đỡ chiếu cờ tướng. Ứng viên luôn thuộc danh sách nước hợp lệ đầu vào; nếu lọc không còn nước thì dùng lại danh sách đó. Trò chơi khác giữ mọi nước hợp lệ.
-- **Chọn nhánh (`uct_variant="progressive_bias"`):** cộng prior heuristic giảm dần theo visits vào UCT. Các biến thể UCT khác không dùng prior này.
 - **Chơi thử (`rollout_policy`):** hướng dẫn các nước trong ván mô phỏng sau nhánh vừa chọn. Chính sách này độc lập với `tree_policy`; đổi cách lọc cây không tự đổi rollout.
 
 Ví dụ X phải chặn bốn quân O: với `tree_policy="all"`, MCTS có thể thử một nước khác rồi rollout phát hiện O thắng; với `"heuristic"`, bộ lọc chỉ giữ các nước chặn trước khi mở nhánh. Nếu X có nước thắng ngay thì ưu tiên thắng trước. Lọc cứng có thể bỏ sót nước tốt, nên không áp dụng bảo đảm hội tụ của cây đầy đủ cho chế độ này.
@@ -82,7 +81,6 @@ Giữ nguyên Alpha-Beta Gomoku depth 2/top-8/radius 1, ordering bật, TT và i
 | reference | 1.4 | standard | 300 | 16 | 3/0/1 |
 | focused_short | 0.25 | standard | 1000 | 4 | 4/0/0 |
 | focused_static | 0.25 | standard | 1000 | 1 | 3/0/1 |
-| biased_short | 0.25 | progressive_bias | 1000 | 4 | 2/0/2 |
 
 Chọn `focused_short` trước khi kiểm tra trên seed mới 100042–100061. Kết quả kiểm tra: **19 thắng, 0 hòa, 1 thua / 20 ván (95%)**, đi trước 10/10 thắng, đi sau 9/10 thắng, không có lỗi kỹ thuật. Toàn bộ ván đã replay và kiểm tra visits. Khoảng Wilson 95% cho tỷ lệ thắng là khoảng 76,4–99,1%; mẫu này không bảo đảm tỷ lệ thắng trước đối thủ khác hoặc ở ngân sách khác. Không gộp 4 ván sàng lọc vào 20 ván kiểm tra.
 
@@ -94,7 +92,6 @@ Cờ tướng chỉ chạy sàng lọc: seed 90042–90043, đổi bên, Alpha-B
 |---|---|---|---|---|---|
 | reference | 1.4 | standard | 64 | 8 | 1/1/0 |
 | focused_static | 0.25 | standard | 128 | 1 | 1/0/1 |
-| biased_static | 0.25 | progressive_bias | 128 | 1 | 0/1/1 |
 
 Chưa tìm được cấu hình cờ tướng mới vượt bản tham chiếu trong mẫu nhỏ này. `reference` thắng 50%, score rate có tính hòa là 75%; không gọi đó là tỷ lệ thắng 75%. Ván hòa reference dài 321 nước và chạm 120 nước không bắt quân. Chưa chạy 20 ván kiểm tra độc lập cho cờ tướng. Run sàng lọc là `runs/mcts-strength/tune-xiangqi/20261204-142715-17c658b3/`.
 

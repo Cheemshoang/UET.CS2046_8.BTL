@@ -1,14 +1,16 @@
-"""External Elo Calibration Benchmark against Official Third-Party Engines.
+"""External reference benchmark against released third-party engines.
 
 Evaluates internal engines (Classical Anchors + C++17 PVS+NNUE
-across training milestones) on an official global Elo scale:
+across training milestones) on distinct reference scales:
   1. Gomoku (15x15 Freestyle): Official Gomocup tournament engines speaking
      the Gomocup Pipe Protocol (`rule 0` = Freestyle >=5), anchored to their
-     published `gomocup.org/elo-ratings/` BayesElo ratings (`1150 .. 2217`).
+     published `gomocup.org/elo-ratings/` Freestyle15 ratings (`1268 .. 2175`).
   2. Xiangqi (9x10): Official Fairy-Stockfish 14 (`fairy_sf_14`) speaking UCI
      with `UCI_Variant=xiangqi` + `UCI_LimitStrength=true` + `UCI_Elo` ladder.
+     These nominal strength settings are not validated world Xiangqi ratings.
   3. Tic-Tac-Toe (3x3): Strongly solved game verified exhaustively against the
      Exact Minimax Game-Theoretic Oracle (`verify_policy_against_all_replies`).
+     Oracle verification does not assign a world Elo.
 
 Downloaded third-party binaries are stored strictly inside `--external-dir`
 (default `runs/external_engines/`, gitignored).
@@ -69,17 +71,15 @@ FAIRY_STOCKFISH_URL = (
 )
 FAIRY_STOCKFISH_FILENAME = "fairy-stockfish-largeboard_x86-64-modern.exe"
 
-# Official published Gomocup Freestyle BayesElo ratings from https://gomocup.org/elo-ratings/
+# Freestyle15 ratings, accessed 2026-12-08; Freestyle20 values are a different scale.
 GOMOCUP_CANDIDATES: list[tuple[str, str, float, str]] = [
-    ("PUREGM21", "PUREGM 2021", 1043.0, "https://download.gomocup.com/ai/PUREGM21.zip"),
-    ("SPARKLE", "SPARKLE 2017", 1136.0, "https://download.gomocup.com/ai/SPARKLE.zip"),
-    ("EULRING16", "EULRING 2016", 1253.0, "https://download.gomocup.com/ai/EULRING16.zip"),
-    ("ZETOR17", "ZETOR 2017", 1376.0, "https://download.gomocup.com/ai/ZETOR17.zip"),
-    ("PELA23", "PELA 2023", 1509.0, "https://download.gomocup.com/ai/PELA23.zip"),
-    ("CARBON17", "CARBON 2017", 1672.0, "https://download.gomocup.com/ai/CARBON17.zip"),
-    ("SLOWRENJU20", "SLOWRENJU 2020", 1845.0, "https://download.gomocup.com/ai/SLOWRENJU20.zip"),
-    ("WINE18", "WINE 2018", 1891.0, "https://download.gomocup.com/ai/WINE18.zip"),
-    ("YIXIN18", "YIXIN 2018", 2217.0, "https://download.gomocup.com/ai/YIXIN18.zip"),
+    ("EULRING16", "EULRING 2016", 1268.0, "https://download.gomocup.com/ai/EULRING16.zip"),
+    ("ZETOR17", "ZETOR 2017", 1371.0, "https://download.gomocup.com/ai/ZETOR17.zip"),
+    ("PELA23", "PELA 2023", 1549.0, "https://download.gomocup.com/ai/PELA23.zip"),
+    ("CARBON17", "CARBON 2017", 1624.0, "https://download.gomocup.com/ai/CARBON17.zip"),
+    ("SLOWRENJU20", "SLOWRENJU 2020", 1816.0, "https://download.gomocup.com/ai/SLOWRENJU20.zip"),
+    ("WINE18", "WINE 2018", 1853.0, "https://download.gomocup.com/ai/WINE18.zip"),
+    ("YIXIN18", "YIXIN 2018", 2175.0, "https://download.gomocup.com/ai/YIXIN18.zip"),
 ]
 
 # Same 6 verified classical 2-ply Xiangqi openings used in evaluate_milestones._balanced_openings
@@ -957,9 +957,9 @@ def ensure_and_verify_gomocup_engines(external_dir: Path, movetime_ms: int = 200
         except Exception as exc:
             print(f"[Gomocup] ERR  {eng_id:<12s} | {display_name:<15s} | {exc}", flush=True)
 
-    # Select 6 well-spaced official anchors spanning ~1043..2217
+    # Select six published Freestyle15 anchors.
     slot_preferences = [
-        ["SPARKLE", "PUREGM21", "EULRING16"],
+        ["EULRING16"],
         ["ZETOR17", "EULRING16"],
         ["PELA23"],
         ["CARBON17"],
@@ -1119,7 +1119,7 @@ def _worker_get_internal_bot(game_name: str, spec: dict) -> tuple[object, dict]:
         return _EXT_WORKER_CACHE[key]
 
     game = _worker_get_game(game_name)
-    if kind in ("rand", "pb", "ab"):
+    if kind in ("rand", "ab"):
         anchors = _build_anchors(game, fast_live=False)
         for a_kind, (a_bot, a_lim, _) in anchors.items():
             _EXT_WORKER_CACHE[("int_bot", game_name, a_kind, None, None, None, False)] = (a_bot, a_lim)
@@ -1343,12 +1343,6 @@ def _build_internal_roster(
             "spec": {"kind": "rand", "milestone_dir": None},
         },
         {
-            "label": "Anchor: MCTS ProgBias + Heuristic (64 sims)",
-            "kind": "anchor_pb",
-            "milestone": "anchor",
-            "spec": {"kind": "pb", "milestone_dir": None},
-        },
-        {
             "label": "Anchor: Python Alpha-Beta + Heuristic",
             "kind": "anchor_ab",
             "milestone": "anchor",
@@ -1425,7 +1419,7 @@ def _evaluate_ttt_oracle(
             ng = int(c["ng"])
             avg_ms = float(c["avg_ms"])
         else:
-            if kind in ("rand", "pb", "ab"):
+            if kind in ("rand", "ab"):
                 bot, lim, _ = anchors[kind]
             elif kind == "pvs_heur":
                 bot = MinimaxAgent(
@@ -1663,7 +1657,6 @@ def _evaluate_neural_ablation(
         pvs_d, pvs_c = 9, 9
 
     spec_rand = {"kind": "rand", "milestone_dir": None}
-    spec_pb = {"kind": "pb", "milestone_dir": None}
     spec_pvs_heur = {"kind": "pvs_heur", "milestone_dir": None, "pvs_depth": pvs_d, "pvs_candidates": pvs_c}
 
     abl_cache = eval_cache.setdefault("abl", {}) if eval_cache is not None else {}

@@ -12,7 +12,7 @@ from src.simulation.config import expand_config_data
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = ROOT / "configs/paper/heuristic"
 DATA = ROOT / "paper/data/experiments"
-VARIANTS = ["standard", "no_sqrt", "no_log", "ucb1_tuned", "progressive_bias"]
+VARIANTS = ["standard", "no_sqrt", "no_log"]
 
 
 def run_dataset(name, config):

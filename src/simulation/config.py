@@ -4,6 +4,7 @@ import json
 import math
 
 from src.games.registry import create_game
+from src.strategies.mcts import UCT_VARIANTS
 
 STRATEGY = "src.strategies.minimax:MinimaxAgent"
 
@@ -87,6 +88,9 @@ def validate_config(config):
         strategy_class(player["strategy"])
         if not isinstance(player.get("params", {}), dict):
             raise ValueError("params must be an object")
+        if player["strategy"] == "src.strategies.mcts:MCTSAgent":
+            if player.get("params", {}).get("uct_variant", "standard") not in UCT_VARIANTS:
+                raise ValueError(f"uct_variant must be one of {UCT_VARIANTS}")
         budget = player.get("budget", {})
         if not isinstance(budget, dict):
             raise ValueError("budget must be an object")

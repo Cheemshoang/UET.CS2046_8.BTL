@@ -14,36 +14,28 @@ Table~\ref{tab:treeablation} fixes $c=0.25$, $I=1000$, rollout cutoff four,
 and the depth-two alpha-beta opponent. Each row has 25 games per side.
 With random rollout, filtering changed wins from 0/50 to 47/50. Heuristic rollout with filtering won 48/50 games.
 
-These controlled comparisons identify candidate filtering as the main
-change in playing strength within this experiment.
 \begin{table}[t]\centering\footnotesize
 \caption{Gomoku Tree and Rollout Ablation}\label{tab:treeablation}
 \input{tables/heuristic_ablation_rows}
 \end{table}
-In direct Gomoku play, heuristic rollout recorded 36 wins, 0 draws, and 14 losses against random rollout, with the selected exploration constant and iteration budget. Both players used the same heuristic tree filter and cutoff four.
-The Tic-tac-toe rollout comparison gave heuristic rollout 0 wins, 50 draws, and 0 losses.
+Heuristic versus random rollout gave 36/0/14 W/D/L in Gomoku with the selected $c$, $I$, filtering and cutoff four.
+All 50 Tic-tac-toe rollout games drew.
 
 \subsection{UCT Variants}
-The five variants use the selected parameters and heuristic filtering,
+The three policies use the selected parameters and heuristic filtering,
 with 50 fresh games per row (Table~\ref{tab:newvariants}).
 \begin{table}[t]\centering\footnotesize
 \caption{Heuristic-Tree MCTS Variants Against Alpha-Beta. TTT denotes Tic-tac-toe.}\label{tab:newvariants}
 \input{tables/heuristic_variant_rows}
 \end{table}
-\subsection{Three-Engine Comparison}
-The round robin compares alpha-beta, heuristic-tree MCTS, and PVS--NNUE
-in 50 games per pairing, with 25 games per side. Figure~\ref{fig:threeengines} shows each
-row player's score rate against the column opponent. Search budgets
-appear in the labels. Thinking time is measured separately.
-On Gomoku, MCTS won 36/50 games against PVS--NNUE, which won 33/50 against alpha-beta. In the MCTS--NNUE pairing, mean thinking times were 10305 ms and 35 ms per move, respectively.
+\input{pure_nnue_results}
 \subsection{Policy Verification and Root Statistics}
-Exhaustive opponent-reply traversal checked 585 reachable states and found 0 losing terminal states for the selected Tic-tac-toe policy, resetting seed 42 at every decision. This result applies to the fixed policy from the empty board, for both sides.
+Exhaustive traversal of 585 Tic-tac-toe states found 0 losing terminals for selected MCTS: empty-board start, both sides, seed 42 reset per decision.
 
 \begin{table}[t]\centering\footnotesize
 \caption{First Held-Out Gomoku MCTS Decision, Seed 130042}
 \input{tables/heuristic_root_rows}
 \end{table}
-The root table uses zero-based coordinates. Its visit counts sum to the
-iteration budget, and the played move has the largest visit count.
+Root coordinates are zero-based; visits sum to $I$, and the most-visited move is played.
 \subsection{Xiangqi Extension}
-With heuristic filtering, MCTS recorded 21 wins, 0 draws, and 29 losses against depth-three alpha-beta at 64 iterations and rollout cutoff eight. In direct rollout play it recorded 23 wins, 19 draws, and 8 losses against random rollout, with filtering enabled for both players. Each comparison uses 50 side-balanced games.
+Filtered MCTS ($I=64$, cutoff eight) scored 21/0/29 W/D/L against depth-three AB. Heuristic versus random rollout, both filtered, gave 23/19/8. Each pairing has 50 side-balanced games.

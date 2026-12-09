@@ -1,0 +1,74 @@
+{
+  "scope": "Current paper: Pure NNUE comparison plus revised 200-game Gomoku and 100-game Xiangqi calibration",
+  "date_local": "2026-12-09",
+  "new_primary_games": 450,
+  "datasets": [
+    {
+      "dataset": "p_neural_pairs_ttt",
+      "games": 100,
+      "raw_sha256": "f6aa2f3b876f2118a073349e9db1198fbe6a12d75e0452b168e8bf8494e4488e",
+      "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a"
+    },
+    {
+      "dataset": "p_neural_pairs_gomoku",
+      "games": 100,
+      "raw_sha256": "4e19a4d3fd0a82a9eb95ea94db133de5a053cf4a374924f4994baed86a17bd8b",
+      "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a"
+    },
+    {
+      "dataset": "p_gomocup_gomoku_200",
+      "games": 200,
+      "raw_sha256": "afea7240e3ab8ece618a11809e3fe68025577671e1761421ee9e69c5f24b3268",
+      "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a"
+    },
+    {
+      "dataset": "p_elo_xiangqi_100",
+      "games": 100,
+      "raw_sha256": "dddd8486b7a01bba215213fe8000931afdf321c7dc176ceb9e1512e8b087fdf5",
+      "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a"
+    }
+  ],
+  "technical_games": 0,
+  "all_primary_games_replayed_before_aggregation": true,
+  "raw_hashes_verified": true,
+  "checkpoint_and_native_evaluator_verified": true,
+  "tests_passed": 15,
+  "tests": "tests.test_pure_nnue_study, tests.test_paper_statistics, tests.test_nnue_tools, UnifiedSotaTests.test_external_elo_protocols_and_mle_ci",
+  "ttt_exhaustive_states": 513,
+  "ttt_exhaustive_terminal_losses": 0,
+  "main_pdf_pages": 5,
+  "main_pdf_sha256": "01c6316a30bad208dd18b2b7e1e2d00813b86f3b0831627c48fe49226cac8d42",
+  "abstract_words": 107,
+  "visually_checked_pages": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "latex": "Desktop editor compile succeeded; local export and independent source-ZIP build succeeded; no overfull boxes or undefined references/citations. Two underfull text boxes visually checked.",
+  "source_zip_clean_build_passed": true,
+  "source_zip_rendered_pages_match_final": true,
+  "source_zip_sha256": "33b57c34768f9025401621972343948bae09f29296f85d821db9c3f2c0f12e5a",
+  "excluded_calibration_games": 100,
+  "excluded_calibration_provenance": "paper/data/gomocup_budget_revision.json",
+  "not_run": [
+    "Equal-time comparisons",
+    "Training new checkpoints",
+    "Full repository test suite"
+  ],
+  "rating_limits": [
+    "TTT: internal AB=1000 scale, all 150 rating games drawn",
+    "Gomoku: local performance estimates against published Freestyle15 anchors, not official tournament entries",
+    "Xiangqi: nominal UCI_Elo reference scale, not validated world Xiangqi rating",
+    "Conditional model intervals ignore reference-rating uncertainty; repeated deterministic openings limit independence"
+  ],
+  "source_zip_rechecked_after_slide_update": "2026-12-09: clean build and all six pages match the final PDF",
+  "current_scope_validation": "paper/data/uct_removal_validation.json",
+  "source_zip_rechecked_after_uct_scope_change": "2026-12-09: six pages match final PDF",
+  "new_recorded_games": 500,
+  "reference_sensitivity_games": 50,
+  "current_reference_view_validation": "paper/data/eulring_primary_view_validation.json",
+  "subsequent_editorial_validation": "paper/data/paper_five_page_validation.json",
+  "subsequent_elo_label_validation": "paper/data/elo_label_validation.json"
+}

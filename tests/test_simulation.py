@@ -80,7 +80,10 @@ class SimulationTests(unittest.TestCase):
             "configs/sweeps/xiangqi_benchmark.json",
         ):
             configs = load_configs(sweep_file)
-            self.assertGreater(len(configs), 1)
+            if sweep_file.endswith("xiangqi_benchmark.json"):
+                self.assertEqual(len(configs), 1)
+            else:
+                self.assertGreater(len(configs), 1)
             for cfg in configs:
                 self.assertGreaterEqual(cfg["games"], 50)
                 self.assertTrue(cfg["swap_sides"])

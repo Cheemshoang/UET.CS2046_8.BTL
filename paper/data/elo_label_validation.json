@@ -1,0 +1,12 @@
+{
+  "scope": "Replace local rating label with estimated Gomocup Elo; measured ranking unchanged",
+  "main_pdf_pages": 5,
+  "MCTS_Elo": 1281.8,
+  "Pure_NNUE_Elo": 1268.0,
+  "confidence_intervals_overlap": true,
+  "new_matches_run": 0,
+  "main_pdf_sha256": "01c6316a30bad208dd18b2b7e1e2d00813b86f3b0831627c48fe49226cac8d42",
+  "source_zip_sha256": "33b57c34768f9025401621972343948bae09f29296f85d821db9c3f2c0f12e5a",
+  "local_compile": "success",
+  "visually_reviewed_graph_page": 3
+}

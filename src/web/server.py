@@ -136,6 +136,7 @@ def _build_player_spec(spec: dict, game_name: str, default_label: str) -> dict:
         params.setdefault("c", float(spec.get("c", 1.4)))
         params.setdefault("rollout_policy", str(spec.get("rollout_policy", "heuristic" if game_name == "xiangqi" else "random")))
         params.setdefault("uct_variant", str(spec.get("uct_variant", "standard")))
+        params.setdefault("tree_policy", str(spec.get("tree_policy", "all")))
         if game_name == "xiangqi":
             params.setdefault("max_rollout_steps", int(spec.get("max_rollout_steps", 36)))
 
@@ -479,7 +480,8 @@ LIVE_HTML = """<!doctype html>
             <label id="p0-search-wrap">Minimax search<select id="p0-search"><option value="alpha_beta">Alpha-Beta</option><option value="no_ab">Plain Minimax</option><option value="pvs">PVS + Quiescence</option></select></label>
             <label id="p0-c-wrap">UCT c<select id="p0-c"><option value="1.4" selected>1.4</option><option value="0.5">0.5</option><option value="1.0">1.0</option><option value="2.0">2.0</option></select></label>
             <label id="p0-rollout-wrap">Rollout / Leaf<select id="p0-rollout"><option value="nnue">NNUE Leaf</option><option value="heuristic" selected>Heuristic</option><option value="random">Random</option></select></label>
-            <label id="p0-variant-wrap">UCT Variant<select id="p0-variant"><option value="puct">puct (Heuristic prior)</option><option value="standard" selected>standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
+            <label id="p0-variant-wrap">UCT Variant<select id="p0-variant"><option value="standard" selected>standard</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
+            <label id="p0-tree-wrap">Tree policy<select id="p0-tree"><option value="all" selected>All legal moves</option><option value="heuristic">Heuristic candidates</option></select></label>
           </div>
         </div>
         <div class="player-card" id="card-p1">
@@ -492,7 +494,8 @@ LIVE_HTML = """<!doctype html>
             <label id="p1-search-wrap">Minimax search<select id="p1-search"><option value="alpha_beta">Alpha-Beta</option><option value="no_ab">Plain Minimax</option><option value="pvs">PVS + Quiescence</option></select></label>
             <label id="p1-c-wrap">UCT c<select id="p1-c"><option value="1.4" selected>1.4</option><option value="0.5">0.5</option><option value="1.0">1.0</option><option value="2.0">2.0</option></select></label>
             <label id="p1-rollout-wrap">Rollout / Leaf<select id="p1-rollout"><option value="nnue">NNUE Leaf</option><option value="heuristic" selected>Heuristic</option><option value="random">Random</option></select></label>
-            <label id="p1-variant-wrap">UCT Variant<select id="p1-variant"><option value="puct">puct (Heuristic prior)</option><option value="standard" selected>standard</option><option value="ucb1_tuned">ucb1_tuned</option><option value="progressive_bias">progressive_bias</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
+            <label id="p1-variant-wrap">UCT Variant<select id="p1-variant"><option value="standard" selected>standard</option><option value="no_sqrt">no_sqrt</option><option value="no_log">no_log</option></select></label>
+            <label id="p1-tree-wrap">Tree policy<select id="p1-tree"><option value="all" selected>All legal moves</option><option value="heuristic">Heuristic candidates</option></select></label>
           </div>
         </div>
       </div>
@@ -599,7 +602,7 @@ LIVE_HTML = """<!doctype html>
     for (const idx of [0, 1]) {
       const strategy = $(`p${idx}-strategy`).value;
       $(`p${idx}-search-wrap`).hidden = strategy !== "minimax";
-      for (const field of ["c", "rollout", "variant"]) {
+      for (const field of ["c", "rollout", "variant", "tree"]) {
         $(`p${idx}-${field}-wrap`).hidden = strategy !== "mcts";
       }
     }
@@ -630,6 +633,7 @@ LIVE_HTML = """<!doctype html>
       c: Number($(`p${idx}-c`).value),
       rollout_policy: $(`p${idx}-rollout`).value,
       uct_variant: $(`p${idx}-variant`).value,
+      tree_policy: $(`p${idx}-tree`).value,
     };
   }
 
@@ -642,7 +646,7 @@ LIVE_HTML = """<!doctype html>
   $("cfg-side").addEventListener("change", () => { syncCardVisibility(); startNewGame(); });
   for (const idx of [0, 1]) {
     $(`p${idx}-strategy`).addEventListener("change", () => { updatePlayerBudget(idx); startNewGame(); });
-    for (const field of ["budget", "search", "c", "rollout", "variant"]) {
+    for (const field of ["budget", "search", "c", "rollout", "variant", "tree"]) {
       $(`p${idx}-${field}`).addEventListener("change", () => startNewGame());
     }
   }
@@ -743,7 +747,7 @@ LIVE_HTML = """<!doctype html>
     if (p.type === "human") return "human player";
     if (p.type === "external") return `external HTTP (/api/games/${session?.id}/observe & /act)`;
     if (p.strategy.endsWith(":MCTSAgent")) {
-      return `c=${Number(p.params?.c ?? 1.4).toFixed(2)} · iter=${p.budget?.iterations ?? 1000} · ${p.params?.rollout_policy || "random"} · ${p.params?.uct_variant || "standard"}`;
+      return `c=${Number(p.params?.c ?? 1.4).toFixed(2)} · iter=${p.budget?.iterations ?? 1000} · ${p.params?.rollout_policy || "random"} · ${p.params?.uct_variant || "standard"} · tree=${p.params?.tree_policy || "all"}`;
     }
     if (p.strategy.endsWith(":RandomAgent")) return "random baseline";
     if (p.strategy.endsWith(":MinimaxAgent")) {

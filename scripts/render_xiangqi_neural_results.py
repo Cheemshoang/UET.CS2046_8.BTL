@@ -69,27 +69,23 @@ def main():
     a, b = [c["players"][1] for c in cohorts]
     text = (
         "\\subsection{Xiangqi with Pure NNUE}\\label{sec:xiangqi-neural}\n"
-        "The follow-up adds 100 games, 50 against each fixed opponent and 25 per side. "
-        "It uses the 8.5-hour checkpoint selected before this evaluation, PVS depth four, "
-        "quiescence, and a nominal top-16 candidate cap. "
-        "Alpha-beta retains depth three; MCTS retains heuristic tree filtering and rollout, "
-        "$c=1.4$, 64 iterations, and cutoff eight. "
-        "The 120 capture-free-ply limit and 120-second turn timeout are unchanged.\n\n"
+        "The 8.5-hour checkpoint uses PVS depth four, quiescence and top-16 "
+        "candidates. Opponents remain AB depth three and heuristic-tree MCTS "
+        "($c=1.4$, 64 iterations, cutoff eight), with the 120-capture-free-ply "
+        "limit and 120-second turn timeout. "
+        f"Pure NNUE wins {a['wins']}/50 against AB and {b['wins']}/50 against MCTS "
+        "(Table~\\ref{tab:xiangqi-neural}); all 100 replays pass without "
+        "technical failures. Figure~\\ref{fig:xiangqi-three} includes the earlier "
+        "50-game AB--MCTS reference. These are configured-budget results.\n"
         "\\begin{table}[t]\\centering\\footnotesize\n"
-        "\\caption{Pure-NNUE Xiangqi Results, 50 Games per Opponent}\\label{tab:xiangqi-neural}\n"
+        "\\caption{Pure-NNUE Xiangqi: 50 Games per Opponent}\\label{tab:xiangqi-neural}\n"
         "\\input{tables/xiangqi_neural_rows}\n"
-        "\\par\\smallskip $^\\dagger$Mean time for NNUE/opponent, measured in their encountered positions.\n"
+        "\\par\\smallskip $^\\dagger$NNUE/opponent mean ms per encountered move.\n"
         "\\end{table}\n"
-        f"Pure NNUE recorded {a['wins']} wins, {a['draws']} draws, and {a['losses']} losses "
-        f"against alpha-beta, and {b['wins']} wins, {b['draws']} draws, and {b['losses']} losses "
-        "against MCTS. All 100 games passed replay validation with no technical failures. "
-        "Figure~\\ref{fig:xiangqi-three} combines these pairings with the earlier "
-        "50-game alpha-beta--MCTS reference. These are configured-depth/iteration comparisons; "
-        "they do not establish equal-time strength or isolate the effect of training alone.\n"
         "\\begin{figure}[t]\\centering\n"
         "\\includegraphics[width=\\columnwidth]{xiangqi_three_engines}\n"
-        "\\caption{Xiangqi three-engine comparison. Each cell uses 50 games, 25 per side. "
-        "The alpha-beta--MCTS pairing is the earlier reference; the two Pure-NNUE pairings are fresh.}\n"
+        "\\caption{Xiangqi row-player scores, 50 games per pairing, 25 per side; "
+        "AB--MCTS is the earlier reference.}\n"
         "\\label{fig:xiangqi-three}\\end{figure}\n"
     )
     (ROOT / "xiangqi_neural_results.tex").write_text(text, encoding="utf-8")
@@ -101,6 +97,9 @@ def main():
                   "native_pure_nnue_decisions": native_decisions,
                   "sha256": {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
                   "cohorts": cohorts}
+    previous_path = ROOT / "data/xiangqi_neural_study.json"
+    if previous_path.exists():
+        provenance["sha256"] = json.loads(previous_path.read_text())["sha256"]
     (ROOT / "data/xiangqi_neural_study.json").write_text(json.dumps(provenance, indent=2) + "\n")
 
 

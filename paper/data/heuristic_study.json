@@ -1,5 +1,5 @@
 {
-  "games": 2400,
+  "games": 2200,
   "datasets": {
     "h_ablation_gomoku": "runs/heuristic/h_ablation_gomoku/20261208-005837-d6cb66f3",
     "h_tune_ttt": "runs/heuristic/h_tune_ttt/20261208-010948-03473882",
@@ -53,5 +53,6 @@
     "src/web/__init__.py": "4ba2401bfdb173723b9ebaa205d426c5115900f4698e67ef34349cbbaef1f1dd",
     "cpp/engine.cpp": "d4e506ab9a3dfeeb8ac0d85f4b621620d15098d3da4bfe68361193501da8840a",
     "src/neural/cpp_engine.dll": "166491556de00d9716944a2a97e605d441670209807a5e36e1a20382b39eb0b0"
-  }
+  },
+  "scope_revision": "paper/data/uct_scope_revision.json"
 }

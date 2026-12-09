@@ -10,6 +10,47 @@ from src.web.server import create_server
 
 
 class WebServerTests(unittest.TestCase):
+    def test_mcts_tree_policy_reaches_each_bot_on_all_games(self):
+        for game in ("tic_tac_toe", "gomoku", "xiangqi"):
+            with self.subTest(game=game):
+                status, session = self._request("/api/games", {
+                    "game": game, "mode": "eve",
+                    "bot": {"strategy": "mcts", "tree_policy": "heuristic",
+                            "budget": {"iterations": 2}, "max_rollout_steps": 1},
+                    "bot2": {"strategy": "mcts", "tree_policy": "all",
+                             "budget": {"iterations": 2}, "max_rollout_steps": 1},
+                })
+                self.assertEqual(status, 201)
+                for idx, policy in enumerate(("heuristic", "all")):
+                    self.assertEqual(session["players"][idx]["params"]["tree_policy"], policy)
+                    status, after = self._request(f"/api/games/{session['id']}/step", {})
+                    self.assertEqual(status, 200)
+                    metrics = after["moves"][-1]["metrics"]
+                    self.assertEqual(metrics["tree_policy"], policy)
+                    if policy == "all":
+                        self.assertEqual(metrics["root_candidate_count"], metrics["root_legal_count"])
+                    else:
+                        self.assertLessEqual(metrics["root_candidate_count"], metrics["root_legal_count"])
+
+    def test_invalid_tree_policy_is_rejected_before_starting_a_game(self):
+        with self.assertRaises(HTTPError) as caught:
+            self._request("/api/games", {
+                "game": "tic_tac_toe", "mode": "eve",
+                "bot": {"strategy": "mcts", "tree_policy": "invalid"},
+            })
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("tree_policy", caught.exception.read().decode("utf-8"))
+
+    def test_removed_uct_choices_are_rejected_before_starting_a_game(self):
+        for variant in ("ucb1_tuned", "progressive_bias", "puct"):
+            with self.subTest(variant=variant), self.assertRaises(HTTPError) as caught:
+                self._request("/api/games", {
+                    "game": "tic_tac_toe", "mode": "eve",
+                    "bot": {"strategy": "mcts", "uct_variant": variant},
+                })
+            self.assertEqual(caught.exception.code, 400)
+            self.assertIn("uct_variant", caught.exception.read().decode("utf-8"))
+
     def setUp(self):
         self.server = create_server("127.0.0.1", 0)
         self.port = self.server.server_address[1]
@@ -37,6 +78,7 @@ class WebServerTests(unittest.TestCase):
         status, catalog = self._request("/api/catalog")
         self.assertEqual(status, 200)
         self.assertEqual(set(catalog["games"]), {"tic_tac_toe", "gomoku", "xiangqi"})
+        self.assertEqual(catalog["uct_variants"], ["standard", "no_sqrt", "no_log"])
 
         test_cases = [
             ("tic_tac_toe", [1, 1], [9, 9], {"strategy": "minimax", "depth": 4}),

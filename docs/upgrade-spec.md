@@ -141,10 +141,6 @@ flowchart TD
      $$\text{UCT}_{\text{no\_sqrt}}(i) = \frac{W_i}{N_i} + c \frac{\ln N_p}{N_i}$$
   3. `"no_log"` (Bỏ logarit tự nhiên):
      $$\text{UCT}_{\text{no\_log}}(i) = \frac{W_i}{N_i} + c \sqrt{\frac{1}{N_i}}$$
-  4. `"ucb1_tuned"` (Tự điều chỉnh theo phương sai thực nghiệm $V_i$ của nhánh):
-     $$\text{UCT}_{\text{tuned}}(i) = \frac{W_i}{N_i} + c \sqrt{\frac{\ln N_p}{N_i} \min\left(\frac{1}{4}, V_i\right)}, \quad V_i = \bar{X}_i(1 - \bar{X}_i) + \sqrt{\frac{2 \ln N_p}{N_i}}$$
-  5. `"progressive_bias"` (Tích hợp prior heuristic $H_i \in [0, 1]$ vào UCT):
-     $$\text{UCT}_{\text{pb}}(i) = \frac{W_i}{N_i} + c \sqrt{\frac{\ln N_p}{N_i}} + \frac{w_{\text{bias}} \cdot H_i}{N_i + 1}$$
 
 #### 2.5. `RandomAgent` (`src/strategies/random_agent.py`)
 - Chọn ngẫu nhiên đều một nước trong `legal_moves` bằng `rng` được cấp, dùng làm baseline đối chứng.

@@ -24,12 +24,12 @@ This supplement documents the classical baselines and additional heuristic-tree 
 
 This paper evaluates minimax, alpha-beta pruning, and Monte Carlo tree
 search in a Python framework for Tic-tac-toe, Gomoku, and Xiangqi.
-Five tree policies and two rollout methods share a reproducible,
+Three tree policies and two rollout methods share a reproducible,
 side-balanced protocol separating parameter selection and evaluation.
 Tic-tac-toe and Gomoku
 each receive a 600-match standard-UCT parameter sweep. The selected
-Tic-tac-toe configuration draws all 50 held-out games with standard UCT
-and progressive bias; the other three policies incur one to five losses.
+Tic-tac-toe configuration draws all 50 held-out games with standard UCT;
+the two ablations incur one and five losses.
 Random-rollout Gomoku loses every measured game to the tactical
 alpha-beta opponent, including a separate 1,000-iteration policy
 comparison in which UCT selection is active. Matched-position tests
@@ -70,12 +70,12 @@ termination. Together they expose the limits of transferring a
 common search policy between domains.
 
 The framework combines validated engines, process-isolated strategies,
-replayable records, configurable minimax, five MCTS tree policies, and
+replayable records, configurable minimax, three MCTS tree policies, and
 two rollout policies. Evaluation separates parameter selection, policy
 comparison, computational cost, and implementation failures.
 
 The evaluation asks how pruning changes search cost, how UCT parameters
-affect outcomes, how the five policies compare under a fixed
+affect outcomes, how the three policies compare under a fixed
 configuration, and how heuristic rollouts trade computation for tactical
 guidance. A further question concerns the evidence required for a
 non-loss claim on Tic-tac-toe. The playing-strength study covers
@@ -89,8 +89,6 @@ while UCT applies a related principle to search trees \cite{kocsis2006}.
 Neither supplies a universal finite-budget non-loss guarantee here.
 Following the separation of MCTS components \cite{browne2012}, the
 implementation changes tree selection and rollout independently.
-Progressive bias supplies established heuristic guidance that decays
-with visits \cite{chaslot2008}.
 
 \section{Game Formulation}\label{sec:games}
 \subsection{Common State and Decision Model}
@@ -276,8 +274,8 @@ convention affect the coefficient. Tree rollout distributions evolve,
 so the argument motivates the score rather than proving that this
 finite-budget implementation cannot lose.
 
-\subsection{Five Tree Policies}\label{sec:variants}
-All five policies share expansion, simulation, backpropagation, and the
+\subsection{Three Tree Policies}\label{sec:variants}
+All three policies share expansion, simulation, backpropagation, and the
 final move rule. Removing parts of \eqref{eq:uct} yields two ablations:
 \begin{align}
 U_i^{\mathrm{no\ root}}&=Q_i+c\frac{\ln N_p}{N_i},\label{eq:nosqrt}\\
@@ -286,29 +284,6 @@ U_i^{\mathrm{no\ log}}&=Q_i+c\sqrt{\frac1{N_i}}.\label{eq:nolog}
 The former changes the decay of exploration with child visits; the
 latter removes its dependence on parent visits. Neither is claimed to
 preserve the standard score's theoretical justification.
-
-The policy named \texttt{ucb1\_tuned} in the code uses
-\begin{align}
-\widetilde v_i&=Q_i(1-Q_i)+\sqrt{\frac{2\ln N_p}{N_i}},\\
-U_i^{\mathrm{proxy}}&=Q_i+c\sqrt{\frac{\ln N_p}{N_i}
-\min\!\left(\frac14,\widetilde v_i\right)}.
-\label{eq:tuned}
-\end{align}
-It uses $Q_i(1-Q_i)$ as a variance proxy without storing a sample second
-moment. With draws or continuous cutoff rewards, this is not generally
-the empirical variance. We therefore describe a variance-proxy variant
-rather than an exact reproduction of sample-variance UCB1-Tuned.
-
-Progressive bias adds decaying heuristic guidance:
-\begin{equation}
-U_i^{\mathrm{bias}}=U_i+\frac{\beta H_i}{N_i+1}.
-\label{eq:bias}
-\end{equation}
-$H_i$ is a bounded move prior and $\beta$ its weight. Placement priors
-combine attack and defense patterns; Xiangqi uses material gain and
-development. Hyperbolic-tangent normalization bounds the prior. Its
-influence decreases with visits, following progressive bias
-\cite{chaslot2008}; it is not a trained policy network.
 
 \subsection{Random and Heuristic Rollouts}\label{sec:rollouts}
 For placement games with sufficient rollout length, random simulation
@@ -388,7 +363,7 @@ Table~\ref{tab:settings} gives the executed settings.
 
 Selection prioritizes outcome score, then a lower iteration budget,
 followed by the $c$ closest to 1.4, then the smaller $c$. In the second stage, all
-five policies use the selected pair, the same rollout, and the same
+three policies use the selected pair, the same rollout, and the same
 opponent on new evaluation seeds. Standard UCT is rerun on those seeds.
 This compares a common selected configuration, not separately tuned
 optima, and avoids comparing standard's tuning outcome with another
@@ -434,7 +409,7 @@ $\min(\max(I_g^*,300),500)=300$, declared before collecting its rollout
 outcomes to exceed the initial 225 legal actions. Both players use that
 same budget, with rollout seeds 20042--20091. After diagnosing primary
 Gomoku expansion without root revisits, a separate sensitivity study
-fixes 1,000 iterations and $c=1.4$ for all five policies. It reuses the
+fixes 1,000 iterations and $c=1.4$ for all three policies. It reuses the
 policy seed schedule, is not an independent replication, and neither
 retunes nor replaces the primary comparison.
 
@@ -548,22 +523,21 @@ Table~\ref{tab:variants} and Fig.~\ref{fig:variants} compare policies
 against the same alpha-beta opponent within each completed game study.
 The Tic-tac-toe group used $c=0.5$, 1,000 iterations, random rollout,
 and evaluation seeds 10042--10091, distinct from tuning seeds 42--91.
-Standard UCT and progressive bias drew all 50 games each. Removing the
-square root produced one loss, removing the logarithm five losses, and
-the variance-proxy variant two losses. The small sample and a common
+Standard UCT drew all 50 games. Removing the square root produced one
+loss; removing the logarithm produced five losses. The small sample and a common
 standard-tuned configuration limit conclusions about general superiority.
 Score error bars use 2,000 side-stratified bootstrap resamples. Identical
 outcomes give a zero-width bootstrap interval, which does not imply
 that the corresponding population rate is known without uncertainty.
 
 At the selected Gomoku budget of 100 iterations, every policy lost
-all 50 games. Root logs show no child revisits in any of the 1,465 MCTS
-decisions across these five groups: expansion consumes the available
+all 50 games. Root logs show no child revisits in any of the 879 MCTS
+decisions across these three groups: expansion consumes the available
 budget before UCT selection becomes active. Their equal outcomes thus
 cannot rank the tree formulas. The separate 1,000-iteration sensitivity
-study also produced 50 losses per policy, but all 1,224 MCTS decisions
+study also produced 50 losses per policy, but all 739 MCTS decisions
 did revisit root children. Mean thinking times ranged from 687.59 to
-1,063.06 ms per move. The negative result persists when root selection
+933.68 ms per move. The negative result persists when root selection
 is active, within this sampled opponent and budget; it does not show
 that the policies have identical strength in general.
 
@@ -762,9 +736,7 @@ complete repetition history.
 Exact history-aware transposition
 equivalence would therefore require additional validation.
 
-The variance proxy has the reward-model limitation stated in
-Section~\ref{sec:variants}; simplified Xiangqi draws limit transfer to
-tournament play. Seeded trials do not eliminate finite-sample uncertainty,
+Simplified Xiangqi draws limit transfer to tournament play. Seeded trials do not eliminate finite-sample uncertainty,
 first-player effects, or machine-load effects on timeouts. Observing no
 losses in a sample does not establish zero loss probability.
 

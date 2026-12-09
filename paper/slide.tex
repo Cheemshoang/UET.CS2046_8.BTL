@@ -1,3 +1,5 @@
+% !TeX root = slide.tex
+% !LW recipe = latexmk (XeLaTeX)
 % Bien dich tu thu muc paper bang XeLaTeX.
 % latexmk -xelatex -interaction=nonstopmode -halt-on-error slide.tex
 \documentclass[14pt,aspectratio=169]{beamer}
@@ -42,25 +44,26 @@
   \end{beamercolorbox}%
 }
 
-\title{Minimax, MCTS và NNUE}
+\title{Minimax - MCTS - NNUE}
 \subtitle{Tìm kiếm đối kháng trên bàn cờ}
-\author[Dao]{Lam Hoang Dao}
+\author[Dao, Nguyen]{Lam Hoang Dao, Ha Phan Nguyen}
 \institute{Trường Đại học Công nghệ, ĐHQGHN\\Trí tuệ nhân tạo, CS2046}
 \date{}
+\titlegraphic{\includegraphics[height=1.5cm]{uet-logo.png}}
 
 \ifdefined\presenternotes
   \setbeameroption{show only notes}
   \setbeamertemplate{note page}{%
     \vspace*{.05\paperheight}%
     \textbf{\insertframetitle}\par\medskip
-    \small\insertnote
+    \small\raggedright\insertnote
   }
 \fi
 \begin{document}
 
 \begin{frame}
   \titlepage
-  \note{Giới thiệu câu hỏi chính. Khi số nước hợp lệ tăng, bot nên phân bổ ngân sách tìm kiếm như thế nào? Phần trình bày chính gồm 17 slide, khoảng 12--15 phút. Ba slide cuối dành cho vấn đáp.}
+  \note{Giới thiệu câu hỏi chính. Khi số nước hợp lệ tăng, bot nên phân bổ ngân sách tìm kiếm như thế nào? Phần trình bày chính gồm 21 slide, khoảng 16--18 phút. Ba slide cuối dành cho vấn đáp. Bản cập nhật dùng Pure NNUE và tách rõ ba thang Elo.}
 \end{frame}
 
 \section{Giới thiệu}
@@ -208,22 +211,6 @@
   \note{Hai biến thể sửa số hạng khám phá. Trong code no\_log thay ln(Np) bằng 1. Đặt cùng c, iteration, rollout và đối thủ để xem tác động của từng công thức. Ngân sách hữu hạn và cách lọc cây ảnh hưởng kết quả. Trace uct\_score, no\_sqrt và no\_log.}
 \end{frame}
 
-\begin{frame}{Variance proxy và progressive bias}
-  \begin{block}{\texttt{ucb1\_tuned}}
-    \[
-      B_i=Q_i(1-Q_i)+\sqrt{\frac{2\ln N_p}{N_i}},\qquad
-      U_i=Q_i+c\sqrt{\frac{\ln N_p}{N_i}\min(\tfrac14,B_i)}
-    \]
-  \end{block}
-  \begin{block}{\texttt{progressive\_bias}}
-    \[
-      U_i=Q_i+c\sqrt{\frac{\ln N_p}{N_i}}+\frac{\lambda P_i}{N_i+1}
-    \]
-    \small Prior heuristic $P_i$ có ảnh hưởng giảm dần khi $N_i$ tăng.
-  \end{block}
-  \note{Ở progressive bias, prior đánh giá một nước có tiềm năng tấn công hoặc phòng thủ. Đây là vị trí heuristic đi trực tiếp vào selection. Với hòa và giá trị cutoff liên tục, Q(1-Q) là một proxy thay cho phương sai mẫu. Trace uct\_score và \_move\_prior.}
-\end{frame}
-
 \subsection{Heuristic}
 \begin{frame}{Heuristic ở tập ứng viên và rollout}
   \begin{columns}[T,onlytextwidth]
@@ -268,20 +255,6 @@
   \note{Bảng là ví dụ minh họa. Mean 1.0 từ một mẫu còn thiếu dữ liệu. Standard MCTS chọn B theo visits. Trong cây thật, quá trình selection tạo nên phân bố visits. Trace dòng chọn move cuối select\_move.}
 \end{frame}
 
-\subsection{PUCT}
-\begin{frame}{PUCT sử dụng prior của mỗi nước}
-  \[
-    U_i^{\mathrm{PUCT}}=
-      Q_i+cP_i\frac{\sqrt{N_p}}{1+N_i}
-  \]
-  \begin{itemize}
-    \item $P_i$ biểu diễn prior cho nước đi $i$.
-    \item Heuristic cung cấp prior cho từng nước.
-    \item Rollout hoặc NNUE lượng giá tại lá.
-  \end{itemize}
-  \note{PUCT thêm prior heuristic vào số hạng khám phá. Trace \_puct\_select\_or\_expand và \_heuristic\_prior\_distribution.}
-\end{frame}
-
 \section{PVS và NNUE}
 \subsection{Lượng giá học được}
 \begin{frame}{NNUE lượng giá trạng thái bàn cờ}
@@ -289,19 +262,41 @@
   \normalsize
   \[
     a_p(s)=b+\sum_{j\in F_p(s)}w_j,\qquad
-    v_\theta(s)=\tanh f_\theta(a_p,a_{-p})
+    \ell_\theta(s)=f_\theta(a_p,a_{-p})
   \]
-  \begin{block}{Lượng giá tại lá}
+  \begin{block}{Pure NNUE tại lá}
     \[
-      h_\theta(s)=h(s)+\operatorname{round}\bigl(k_gv_\theta(s)\bigr)
+      h_{\mathrm{pure}}(s)=\operatorname{round}\bigl(k_g\ell_\theta(s)\bigr)
     \]
   \end{block}
   \begin{itemize}
     \item $F_p(s)$ chứa đặc trưng hoạt động theo góc nhìn $p$.
     \item NNUE tạo giá trị trạng thái cho bộ tìm kiếm PVS.
-    \item Hệ số $k_g$ cân chỉnh đầu ra mạng với đơn vị heuristic.
+    \item Không cộng thêm lượng giá heuristic tĩnh $h(s)$.
   \end{itemize}
-  \note{NNUE viết tắt của Efficiently Updatable Neural Network. Trong paper, phương pháp thứ ba là engine PVS + NNUE. Nó kết hợp tìm kiếm và hàm lượng giá học được. Gomoku dùng các mẫu năm ô, cờ tướng dùng vị trí quân tương đối với cung tướng. k\_g trong phiên bản đã đánh giá là 300,3500,75 cho ba trò. Trace nnue.py/extract\_features, compute\_accumulator, evaluate và minimax.py/\_leaf\_value.}
+  \note{NNUE là mạng neural dùng để lượng giá, còn PVS là thuật toán tìm kiếm. Phương pháp thứ ba là PVS + Pure NNUE, độc lập với MCTS. Gomoku dùng mẫu năm ô; cờ tướng dùng vị trí quân tương đối với cung tướng. Pure lấy raw logit, không tanh và không cộng h(s). Bản hybrid cũ dùng h(s)+round(k*tanh(logit)) và chỉ giữ làm mốc so sánh. Pure vẫn dùng heuristic để sắp thứ tự nước và lọc ứng viên. Trace cpp\_bridge.py/cpp\_search\_move, eval\_flag=2, rồi cpp/engine.cpp.}
+\end{frame}
+
+\begin{frame}{Cập nhật accumulator sau một nước đi}
+  \[
+    a_p(s')=a_p(s)+\sum_{j\in F^+}w_j-\sum_{j\in F^-}w_j
+  \]
+  \begin{itemize}
+    \item Chỉ cộng, trừ các đặc trưng thay đổi.
+    \item Stack accumulator khôi phục trạng thái khi undo.
+  \end{itemize}
+  \medskip
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    Trò chơi & Checkpoint (giờ) & $k_g$\\
+    \midrule
+    Tic-tac-toe & 0.25 & 300\\
+    Gomoku & 7.5 & 3500\\
+    Cờ tướng & 8.5 & 400\\
+    \bottomrule
+  \end{tabular}
+  \note{Cập nhật gia tăng tái sử dụng tổng đặc trưng thay vì tính lại từ đầu. Nước đi của tướng có thể đổi bucket và cần refresh góc nhìn HalfKA tương ứng. Bảng là các checkpoint cố định đã đánh giá, không phải thời gian suy nghĩ mỗi nước. File và SHA-256 nằm trong src/neural/weights/pure\_rl/manifest.json. Đợt nâng cấp đổi cả checkpoint, evaluation mode và native implementation; chưa tách riêng đóng góp từng thành phần.}
 \end{frame}
 
 \subsection{Tìm kiếm PVS}
@@ -313,9 +308,9 @@
   \end{itemize}
   \begin{block}{Quiescence}
     Mở rộng các diễn biến chiến thuật ở giới hạn độ sâu,
-    rồi đánh giá trạng thái lá bằng heuristic kết hợp NNUE.
+    rồi đánh giá trạng thái lá bằng Pure NNUE.
   \end{block}
-  \note{PVS tận dụng thứ tự nước đi tốt để giảm số lần tìm với cửa sổ đầy đủ. Quiescence giảm hiệu ứng chân trời ở các thế đang có đe dọa. Cấu hình PVS + NNUE có thể chạy bằng C++17. Trace minimax.py/select\_move, cpp\_bridge.py/cpp\_search\_move và cpp/engine.cpp.}
+  \note{PVS tận dụng thứ tự nước đi tốt để giảm số lần tìm với cửa sổ đầy đủ. Quiescence giảm hiệu ứng chân trời ở các thế đang có đe dọa. Pure NNUE trong thí nghiệm bắt buộc dùng backend C++17; nếu không tải được mạng hoặc backend thì báo lỗi, không đổi sang heuristic. Trace minimax.py/select\_move, cpp\_bridge.py/cpp\_search\_move và cpp/engine.cpp.}
 \end{frame}
 
 \section{Thực nghiệm}
@@ -328,29 +323,81 @@
     \midrule
     Tic-tac-toe & 9 & 100 & 9\\
     Gomoku & 2 & 5000 & 4\\
+    Cờ tướng & 3 & 64 & 4\\
     \bottomrule
   \end{tabular}
   \medskip
   \raggedright
   \begin{itemize}
     \item Mỗi cặp đấu có 50 ván, 25 ván mỗi bên.
-    \item Grid tham số và đánh giá dùng các lịch seed khác nhau.
+    \item 2500 ván đối đầu và 250 ván hiệu chuẩn chính.
     \item MCTS bật lọc cây và heuristic rollout, $c=1.4$.
   \end{itemize}
-  \small Các engine dùng ngân sách trong bảng, thời gian suy nghĩ được đo riêng.
-  \note{Toàn chiến dịch có 2400 ván trong 48 cấu hình, gồm cả ablation, tuning, variants và cờ tướng. Bảng trình bày cấu hình của round robin ba engine trên hai game. Nominal depth có thể mở rộng qua quiescence. Cần đọc kết quả cùng ngân sách và các thành phần của từng engine. Nguồn paper/data/heuristic\_study.json và các h\_validation, h\_neural\_pairs.}
 \end{frame}
 
 \subsection{Kết quả}
 \begin{frame}{So sánh ba engine}
   \centering
-  \includegraphics[width=.97\linewidth,height=.66\textheight,keepaspectratio]{heuristic_three_engines}
+  \includegraphics[width=.97\linewidth,height=.66\textheight,keepaspectratio]{slides_pure_scores}
   \[
     \text{Score rate}=\frac{W+\tfrac12D}{n}
   \]
-  \note{Đọc hàng là người chơi, cột là đối thủ. Gomoku MCTS thắng 48/50 trước AB và 36/50 trước PVS + NNUE. NNUE thắng 33/50 trước AB. Cả ba cặp 3x3 hòa toàn bộ. Trong cặp MCTS-NNUE, thời gian trung bình là khoảng 10305 và 35 ms mỗi nước, nên kết luận gắn với ngân sách cấu hình. Nguồn h\_validation\_ttt, h\_validation\_gomoku, h\_neural\_pairs\_ttt và h\_neural\_pairs\_gomoku.}
+  \note{Đọc hàng là người chơi, cột là đối thủ. Mỗi ô dùng 50 ván, đổi bên 25/25. Ô AB--MCTS tái sử dụng held-out reference; các cặp Pure NNUE là mới. Gomoku MCTS thắng 48/50 trước AB. Pure NNUE thắng 33, hòa 0, thua 17 trước AB; trước MCTS là 29 thắng, 4 hòa, 17 thua. Vì vậy win rate trước MCTS là 58 phần trăm nhưng score rate là 62 phần trăm. Tất cả các cặp 3x3 hòa, nên score 50 phần trăm dù win rate bằng 0. Nguồn p\_neural\_pairs\_ttt, p\_neural\_pairs\_gomoku và h\_validation tương ứng.}
 \end{frame}
 
+\begin{frame}{Pure NNUE cải thiện score trước MCTS}
+  \begin{columns}[c,onlytextwidth]
+    \column{.63\textwidth}
+      \includegraphics[width=\linewidth]{slides_pure_gain}
+    \column{.33\textwidth}
+      \begin{itemize}
+        \item Gomoku: $+34$ điểm phần trăm trước MCTS.
+        \item Trước AB: giữ mức $66\%$.
+        \item Cùng đối thủ, seed và ngân sách.
+      \end{itemize}
+  \end{columns}
+  \note{Mỗi cột NNUE có 50 ván. Hybrid cũ đạt 14 thắng, 0 hòa, 36 thua trước MCTS, score 28 phần trăm. Pure mới đạt 29 thắng, 4 hòa, 17 thua, score 62 phần trăm. Đây là tăng 34 điểm phần trăm, không phải tăng 34 phần trăm tương đối. Checkpoint, evaluation mode và native implementation thay đổi cùng nhau. Kết quả chưa cô lập tác động của riêng huấn luyện hay cập nhật accumulator. Nguồn pure\_nnue\_study.json, h\_neural\_pairs\_gomoku và p\_neural\_pairs\_gomoku.}
+\end{frame}
+
+\subsection{Hiệu chuẩn Elo}
+\begin{frame}{Gomoku: với đối thủ EULRING}
+  \centering
+  \includegraphics[width=.93\linewidth,height=.57\textheight,keepaspectratio]{slides_gomoku_elo}
+  \small
+  \begin{itemize}
+    \item Cả ba bot: mỗi bot 50 ván trước EULRING 2016 (1268).
+  \end{itemize}
+  \footnotesize Tham chiếu: \href{https://gomocup.org/elo-ratings/}{Gomocup Freestyle15}
+  \note{Biểu đồ chính dùng cùng đối thủ EULRING 2016 cho cả ba bot, 50 ván mỗi bot và 25 ván mỗi bên, tổng 150. Phạm vi này được chọn sau khi đã xem kết quả hai mốc, nên đây là phân tích lại mang tính khám phá, không phải kiểm chứng độc lập. Pure NNUE có 25 thắng, 0 hòa, 25 thua, Elo 1268.0 +/-95.8. AB và MCTS lần lượt 1070.2 +/-111.8 và 1281.8 +/-95.9. Các khoảng chồng nhau, không kết luận thứ hạng chắc chắn. Bộ 50 ván trước PELA vẫn được giữ: Pure có 6 thắng, 0 hòa, 44 thua; gộp cả hai mốc thì Elo là 1248.3 +/-78.2 trên 100 ván. Chỉ thay nhóm tham chiếu không chứng minh engine được cải tiến. Mốc tham chiếu có 200 ms mỗi nước; ngân sách bot giữ như slide thiết lập. Nguồn p\_gomocup\_gomoku\_200 và pure\_nnue\_study.json.}
+\end{frame}
+
+\begin{frame}{Cờ tướng: kết quả với Pure NNUE}
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Đối thủ của Pure NNUE & W & D & L & Score\\
+    \midrule
+    AB depth 3 & 50 & 0 & 0 & 100\%\\
+    MCTS, $I=64$ & 50 & 0 & 0 & 100\%\\
+    \midrule
+    Fairy-Stockfish, mức 1500 & 44 & 4 & 2 & 92\%\\
+    Fairy-Stockfish, mức 2000 & 4 & 8 & 38 & 16\%\\
+    \bottomrule
+  \end{tabular}\par
+  \medskip
+  \raggedright
+  \note{Tách rõ hai bộ 100 ván: h\_neural\_pairs\_xiangqi là đối đầu với AB và MCTS, còn p\_elo\_xiangqi\_100 là hiệu chuẩn mới. Pure vẫn dùng cùng checkpoint 8.5h, depth 4, quiescence và top-16 candidates. Fairy-Stockfish 14 dùng một thread, 32 MiB hash và 200 ms mỗi nước; UCI\_LimitStrength bật ở mức 1500 và 2000. Adapter restart mỗi quyết định và gửi toàn bộ vị trí. Mọi ván được replay, không có lỗi kỹ thuật hoặc random fallback. Nguồn xiangqi\_elo\_reference.json và các summary.json tương ứng.}
+\end{frame}
+
+\begin{frame}{3\texorpdfstring{$\times$}{x}3 và cờ tướng dùng thang Elo riêng}
+  \centering
+  \includegraphics[width=.98\linewidth,height=.53\textheight,keepaspectratio]{elo_other_games}
+  \raggedright
+  \note{3x3 dùng mô hình Bradley--Terry với AB neo tại 1000; 150 ván gồm AB--MCTS 50 ván cũ và Pure trước hai bot 100 ván mới. Vì cả ba cặp hòa nên chênh lệch Elo bằng 0; điểm gốc 1000 là quy ước. Cờ tướng dùng 100 ván Fairy-Stockfish để ước lượng nominal Elo 1794.5 +/-86.1, khoảng 95 phần trăm có điều kiện. UCI\_Elo chưa được xác nhận là Elo thế giới cho cờ tướng. Gomoku mới là thang tham chiếu từ bảng Freestyle15 công bố, nhưng bot của mình vẫn chỉ có ước lượng cục bộ. Nguồn pure\_nnue\_study.json; công thức hiệu chuẩn ở slide dự phòng.}
+\end{frame}
+
+\subsection{Kết quả}
 \begin{frame}{Lọc ứng viên và chất lượng rollout}
   \begin{columns}[c,onlytextwidth]
     \column{.60\textwidth}
@@ -365,7 +412,17 @@
       \medskip
       Tăng lượt thăm cho các ứng viên còn lại.
   \end{columns}
-  \note{Bốn cột lần lượt là tree all/random rollout, all/heuristic, heuristic/random và heuristic/heuristic. Số thắng là 0,2,47,48 trên 50. Hai yếu tố thay đổi độc lập. So sánh này đo riêng tác động lọc cây trong cấu hình cố định. Kết quả direct rollout ở cấu hình đã chọn là heuristic thắng 36/50 trước random. Nguồn h\_ablation\_gomoku và h\_rollout\_gomoku. Kết thúc phần trình bày chính, chuyển sang demo hoặc câu hỏi.}
+  \note{Bốn cột lần lượt là tree all/random rollout, all/heuristic, heuristic/random và heuristic/heuristic. Số thắng là 0,2,47,48 trên 50. Hai yếu tố thay đổi độc lập. So sánh này đo riêng tác động lọc cây trong cấu hình cố định. Kết quả direct rollout ở cấu hình đã chọn là heuristic thắng 36/50 trước random. Đây là đối đầu hai rollout, khác với 36 thắng của MCTS trước hybrid NNUE cũ. Nguồn h\_ablation\_gomoku và h\_rollout\_gomoku.}
+\end{frame}
+
+\begin{frame}{Kết luận và phạm vi kết quả}
+  \begin{itemize}
+    \item Lọc ứng viên giúp tập trung ngân sách MCTS.
+    \item Pure NNUE trên Gomoku: score trước MCTS từ $28\%$ lên $62\%$.
+    \item $3\times3$: hòa trước đối thủ chuẩn, kiểm chứng policy không thua.
+    \item Elo phụ thuộc thang tham chiếu, đối thủ và ngân sách.
+  \end{itemize}
+  \note{Nhắc lại kết quả định lượng chính rồi chuyển sang demo hoặc câu hỏi. Không nói MCTS hoặc NNUE luôn thắng. Bàn lớn dùng lọc ứng viên nên có thể bỏ sót nước tốt. Elo Gomoku là ước lượng hiệu chuẩn theo điều kiện cục bộ; Elo 3x3 nội bộ và cờ tướng danh định không phải rating thế giới. Các khoảng 95 phần trăm còn phụ thuộc giả thiết mô hình và sự độc lập của các ván.}
 \end{frame}
 
 \appendix
@@ -384,49 +441,13 @@
   \end{columns}
   \medskip
   \begin{itemize}
-    \item $c=1.4$, $I=100$, seed $42$ tại mỗi quyết định.
-    \item Duyệt cả hai bên từ bàn trống, kiểm tra 585 trạng thái.
-    \item $0$ trạng thái kết thúc thua trong phép kiểm chứng.
+    \item MCTS: $c=1.4$, $I=100$, kiểm tra 585 trạng thái.
+    \item Pure NNUE: depth $9$, kiểm tra 513 trạng thái.
+    \item Cả hai không có terminal thua; seed $42$ tại mỗi quyết định.
   \end{itemize}
-  \note{Số ván hòa thực nghiệm và kiểm chứng mọi phản ứng đối thủ có phạm vi khác nhau. Audit không tìm thấy terminal thua cho policy cố định này. Trace src/analysis/verify\_ttt.py/verify\_policy\_against\_all\_replies. Nguồn h\_verification\_ttt. Khi demo, dùng config đã lưu hoặc replay để thấy bảng W,N,Q ở gốc.}
+  \note{Số ván hòa thực nghiệm và kiểm chứng mọi phản ứng đối thủ có phạm vi khác nhau. Duyệt từ bàn trống cho cả hai bên, reset seed 42 ở mỗi quyết định. MCTS kiểm tra 585 trạng thái, Pure NNUE 513 trạng thái; đều không có terminal thua. Kết quả áp dụng cho policy cố định này, không cho mọi seed hay mọi trạng thái khởi đầu. Trace src/analysis/verify\_ttt.py/verify\_policy\_against\_all\_replies. Nguồn h\_verification\_ttt và data/pure\_verification\_ttt.}
 \end{frame}
 
-\subsection{Cờ tướng}
-\begin{frame}{Mốc đối chiếu cờ tướng}
-  \centering
-  \begin{tabular}{lrrr}
-    \toprule
-    Người chơi và đối thủ & Thắng & Hòa & Thua\\
-    \midrule
-    MCTS với AB depth 3 & 21 & 0 & 29\\
-    Heuristic với random rollout & 23 & 19 & 8\\
-    \bottomrule
-  \end{tabular}
-  \medskip
-  \raggedright
-  \begin{itemize}
-    \item MCTS dùng lọc cây, $c=1.4$, $I=64$, cutoff $8$.
-    \item Mỗi thí nghiệm có 50 ván, 25 ván mỗi bên.
-    \item Score rate của heuristic rollout là $65\%$.
-  \end{itemize}
-  \note{Đây là mốc tham chiếu của hai thí nghiệm cờ tướng, dùng các cấu hình h\_xiangqi\_ab và h\_xiangqi\_rollout. Trận thứ hai bật lọc cây cho cả hai bot. Các kết quả này sẽ dùng để đối chiếu khi có NNUE cờ tướng nâng cấp. Nguồn các summary.json tương ứng.}
-\end{frame}
 
-\subsection{Trace code}
-\begin{frame}{Các điểm vào để trace thuật toán}
-  \small
-  \begin{tabularx}{\linewidth}{@{}lX@{}}
-    \toprule
-    Thành phần & File và hàm chính\\
-    \midrule
-    Minimax, Alpha--Beta & \texttt{src/strategies/minimax.py}, \texttt{select\_move}, \texttt{search}\\[3pt]
-    MCTS và variant & \texttt{src/strategies/mcts.py}, \texttt{uct\_score}, \texttt{select\_move}\\[3pt]
-    Lọc cây, rollout & \texttt{\_tree\_moves}, \texttt{\_rollout}, \texttt{connect\_n\_rollout.py}\\[3pt]
-    Lượng giá NNUE & \texttt{src/neural/nnue.py}, \texttt{evaluate}\\[3pt]
-    Backend PVS & \texttt{src/neural/cpp\_bridge.py}, \texttt{cpp/engine.cpp}\\
-    \bottomrule
-  \end{tabularx}
-  \note{Bắt đầu từ select\_move, theo state, legal\_moves, budget và RNG. Với PVS + NNUE, kiểm tra metrics.backend để biết có đi qua C++ hay không. Đọc \_leaf\_value để thấy cách kết hợp heuristic và NNUE. Khi trace bản Python có thể cấu hình use\_cpp=False.}
-\end{frame}
 
 \end{document}

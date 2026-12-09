@@ -1,0 +1,615 @@
+{
+  "dataset": "p_gomocup_gomoku_200",
+  "source_run": "runs/heuristic/p_gomocup_gomoku_200/rebudget-20261209",
+  "source_commit": "74a6ef24aab17cf8e0f4cdb9c573bbf57d3e386a",
+  "metadata": {
+    "schema_version": 1,
+    "created_at": "2026-12-08T15:45:28.473365+00:00",
+    "python": "3.14.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "jobs": 4,
+    "strategies": [
+      "scripts.run_gomocup_study:RatedGomocupAgent",
+      "src.strategies.mcts:MCTSAgent",
+      "src.strategies.minimax:MinimaxAgent"
+    ],
+    "resumptions": [
+      {
+        "at": "2026-12-09T00:13:40.767625+00:00",
+        "preserved_games": 172,
+        "remaining_games": 128
+      },
+      {
+        "at": "2026-12-09T01:01:18.489319+00:00",
+        "preserved_games": 186,
+        "remaining_games": 14
+      }
+    ],
+    "budget_revision": {
+      "source_run": "runs\\heuristic\\p_gomocup_gomoku\\20261208-154528-92bc86a6",
+      "primary_games": 200,
+      "selection": "AB and MCTS versus EULRING, Pure NNUE versus both anchors; complete 50-game cohorts; excluded source games preserved",
+      "preserved_games": 186
+    }
+  },
+  "wall_seconds": null,
+  "raw_sha256": "afea7240e3ab8ece618a11809e3fe68025577671e1761421ee9e69c5f24b3268",
+  "cohorts": [
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "EULRING 2016",
+            "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\EULRING16\\pbrain-Eulring.exe",
+              "official_elo": 1268,
+              "engine_name": "EULRING 2016",
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 260042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 29.86,
+      "players": [
+        {
+          "player": {
+            "name": "Alpha-Beta Baseline",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": false,
+              "max_candidates": 8,
+              "radius": 1
+            },
+            "budget": {
+              "depth": 2,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 12,
+          "draws": 0,
+          "losses": 38,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 10,
+              "draws": 0,
+              "losses": 15
+            },
+            "second": {
+              "wins": 2,
+              "draws": 0,
+              "losses": 23
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.24,
+          "loss_rate": 0.76,
+          "score_rate": 0.24,
+          "moves": 740,
+          "mean_think_ms": 15.331422972972973,
+          "median_think_ms": 16.1065,
+          "mean_nodes": 44.45135135135135,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "EULRING 2016",
+            "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\EULRING16\\pbrain-Eulring.exe",
+              "official_elo": 1268,
+              "engine_name": "EULRING 2016",
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 38,
+          "draws": 0,
+          "losses": 12,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 23,
+              "draws": 0,
+              "losses": 2
+            },
+            "second": {
+              "wins": 15,
+              "draws": 0,
+              "losses": 10
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.76,
+          "loss_rate": 0.24,
+          "score_rate": 0.76,
+          "moves": 753,
+          "mean_think_ms": 270.3662217795485,
+          "median_think_ms": 274.624,
+          "mean_nodes": 0,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "MCTS Standard (c=1.4, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 4,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "EULRING 2016",
+            "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\EULRING16\\pbrain-Eulring.exe",
+              "official_elo": 1268,
+              "engine_name": "EULRING 2016",
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 261042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 29.9,
+      "players": [
+        {
+          "player": {
+            "name": "MCTS Standard (c=1.4, iterations=5000)",
+            "strategy": "src.strategies.mcts:MCTSAgent",
+            "params": {
+              "c": 1.4,
+              "uct_variant": "standard",
+              "rollout_policy": "heuristic",
+              "max_rollout_steps": 4,
+              "bias_weight": 1.0,
+              "tree_policy": "heuristic"
+            },
+            "budget": {
+              "iterations": 5000,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 26,
+          "draws": 0,
+          "losses": 24,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 748,
+          "root_revisit_decisions": 748,
+          "by_side": {
+            "first": {
+              "wins": 25,
+              "draws": 0,
+              "losses": 0
+            },
+            "second": {
+              "wins": 1,
+              "draws": 0,
+              "losses": 24
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.52,
+          "loss_rate": 0.48,
+          "score_rate": 0.52,
+          "moves": 748,
+          "mean_think_ms": 11128.33752406417,
+          "median_think_ms": 11725.207999999999,
+          "mean_nodes": 3601.5173796791446,
+          "mean_cutoffs": 0
+        },
+        {
+          "player": {
+            "name": "EULRING 2016",
+            "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\EULRING16\\pbrain-Eulring.exe",
+              "official_elo": 1268,
+              "engine_name": "EULRING 2016",
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 24,
+          "draws": 0,
+          "losses": 26,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 24,
+              "draws": 0,
+              "losses": 1
+            },
+            "second": {
+              "wins": 0,
+              "draws": 0,
+              "losses": 25
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.48,
+          "loss_rate": 0.52,
+          "score_rate": 0.48,
+          "moves": 747,
+          "mean_think_ms": 217.1078139223561,
+          "median_think_ms": 209.162,
+          "mean_nodes": 0,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "PVS + Pure NNUE (7.5h)",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 8,
+              "radius": 1,
+              "pvs": true,
+              "quiescence": true,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_gomoku.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "EULRING 2016",
+            "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\EULRING16\\pbrain-Eulring.exe",
+              "official_elo": 1268,
+              "engine_name": "EULRING 2016",
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 262042,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 59.12,
+      "players": [
+        {
+          "player": {
+            "name": "PVS + Pure NNUE (7.5h)",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 8,
+              "radius": 1,
+              "pvs": true,
+              "quiescence": true,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_gomoku.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 25,
+          "draws": 0,
+          "losses": 25,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 1,
+              "draws": 0,
+              "losses": 24
+            },
+            "second": {
+              "wins": 24,
+              "draws": 0,
+              "losses": 1
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.5,
+          "loss_rate": 0.5,
+          "score_rate": 0.5,
+          "moves": 1478,
+          "mean_think_ms": 41.60213667117727,
+          "median_think_ms": 34.233000000000004,
+          "mean_nodes": 909.489851150203,
+          "mean_cutoffs": 206.787550744249
+        },
+        {
+          "player": {
+            "name": "EULRING 2016",
+            "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\EULRING16\\pbrain-Eulring.exe",
+              "official_elo": 1268,
+              "engine_name": "EULRING 2016",
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 25,
+          "draws": 0,
+          "losses": 25,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 1,
+              "draws": 0,
+              "losses": 24
+            },
+            "second": {
+              "wins": 24,
+              "draws": 0,
+              "losses": 1
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.5,
+          "loss_rate": 0.5,
+          "score_rate": 0.5,
+          "moves": 1478,
+          "mean_think_ms": 211.00027334235455,
+          "median_think_ms": 233.673,
+          "mean_nodes": 0,
+          "mean_cutoffs": 0
+        }
+      ]
+    },
+    {
+      "config": {
+        "game": {
+          "name": "gomoku",
+          "size": 15,
+          "connect": 5
+        },
+        "players": [
+          {
+            "name": "PVS + Pure NNUE (7.5h)",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 8,
+              "radius": 1,
+              "pvs": true,
+              "quiescence": true,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_gomoku.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          {
+            "name": "PELA 2023",
+            "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\PELA23\\pbrain-pela.exe",
+              "official_elo": 1549,
+              "engine_name": "PELA 2023",
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          }
+        ],
+        "seed": 262142,
+        "games": 50,
+        "swap_sides": true
+      },
+      "games": 50,
+      "technical_games": 0,
+      "mean_game_length": 47.1,
+      "players": [
+        {
+          "player": {
+            "name": "PVS + Pure NNUE (7.5h)",
+            "strategy": "src.strategies.minimax:MinimaxAgent",
+            "params": {
+              "alpha_beta": true,
+              "move_ordering": true,
+              "iterative_deepening": false,
+              "use_tt": true,
+              "max_candidates": 8,
+              "radius": 1,
+              "pvs": true,
+              "quiescence": true,
+              "eval_mode": "pure_nnue",
+              "use_cpp": true,
+              "nnue_weights": "src/neural/weights/pure_rl/nnue_gomoku.nnue"
+            },
+            "budget": {
+              "depth": 4,
+              "timeout_seconds": 120
+            }
+          },
+          "wins": 6,
+          "draws": 0,
+          "losses": 44,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 5,
+              "draws": 0,
+              "losses": 20
+            },
+            "second": {
+              "wins": 1,
+              "draws": 0,
+              "losses": 24
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.12,
+          "loss_rate": 0.88,
+          "score_rate": 0.12,
+          "moves": 1168,
+          "mean_think_ms": 43.52377910958904,
+          "median_think_ms": 35.3275,
+          "mean_nodes": 879.7662671232877,
+          "mean_cutoffs": 212.02654109589042
+        },
+        {
+          "player": {
+            "name": "PELA 2023",
+            "strategy": "scripts.run_gomocup_study:RatedGomocupAgent",
+            "params": {
+              "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\gomocup\\PELA23\\pbrain-pela.exe",
+              "official_elo": 1549,
+              "engine_name": "PELA 2023",
+              "movetime_ms": 200
+            },
+            "budget": {
+              "timeout_seconds": 30
+            }
+          },
+          "wins": 44,
+          "draws": 0,
+          "losses": 6,
+          "first_games": 25,
+          "second_games": 25,
+          "technical_losses": 0,
+          "mcts_decisions": 0,
+          "root_revisit_decisions": 0,
+          "by_side": {
+            "first": {
+              "wins": 24,
+              "draws": 0,
+              "losses": 1
+            },
+            "second": {
+              "wins": 20,
+              "draws": 0,
+              "losses": 5
+            }
+          },
+          "normal_games": 50,
+          "win_rate": 0.88,
+          "loss_rate": 0.12,
+          "score_rate": 0.88,
+          "moves": 1187,
+          "mean_think_ms": 127.57806655433868,
+          "median_think_ms": 111.77,
+          "mean_nodes": 0,
+          "mean_cutoffs": 0
+        }
+      ]
+    }
+  ]
+}

@@ -80,46 +80,5 @@
     "seed": 90042,
     "games": 2,
     "swap_sides": true
-  },
-  {
-    "game": {
-      "name": "xiangqi",
-      "max_halfmoves": 120
-    },
-    "players": [
-      {
-        "name": "Alpha-Beta",
-        "strategy": "src.strategies.minimax:MinimaxAgent",
-        "params": {
-          "alpha_beta": true,
-          "move_ordering": true,
-          "iterative_deepening": false,
-          "use_tt": true,
-          "max_candidates": 16
-        },
-        "budget": {
-          "depth": 2,
-          "timeout_seconds": 120
-        }
-      },
-      {
-        "name": "MCTS biased_static",
-        "strategy": "src.strategies.mcts:MCTSAgent",
-        "params": {
-          "c": 0.25,
-          "rollout_policy": "heuristic",
-          "uct_variant": "progressive_bias",
-          "max_rollout_steps": 1,
-          "tree_policy": "heuristic"
-        },
-        "budget": {
-          "iterations": 128,
-          "timeout_seconds": 120
-        }
-      }
-    ],
-    "seed": 90042,
-    "games": 2,
-    "swap_sides": true
   }
 ]

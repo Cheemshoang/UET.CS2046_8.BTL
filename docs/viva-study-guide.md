@@ -11,7 +11,7 @@ Dự án giữ đúng 2 class giao tiếp thống nhất (`MinimaxAgent` và `MC
 1. **`MinimaxAgent`** (`src/strategies/minimax.py` + `cpp/engine.cpp`):
    - *Cơ bản:* `alpha_beta=False` (Minimax thuần) $\rightarrow$ `alpha_beta=True` (Alpha-Beta + Heuristic).
    - *SOTA Đế chế CPU (`pvs=True, quiescence=True, eval_mode="nnue"`):* **PVS + Killer Moves + Quiescence Search + mạng thưa `NNUE` (`HalfKA` / `Line-Pattern` + `SCReLU`)** chạy trên lõi C++17 (`src/neural/cpp_engine.dll`, ~13–18 ms/nước ở `depth=4`).
-   - *Cơ bản:* 5 biến thể UCT (`standard`, `no_sqrt`, `no_log`, `ucb1_tuned`, `progressive_bias`) $\times$ 2 chính sách rollout (`random`, `heuristic`).
+2. **`MCTSAgent`**: UCT chuẩn và hai phép bỏ thành phần (`standard`, `no_sqrt`, `no_log`) $\times$ 2 chính sách rollout (`random`, `heuristic`).
 
 ---
 
@@ -45,6 +45,5 @@ Dự án giữ đúng 2 class giao tiếp thống nhất (`MinimaxAgent` và `MC
   - Nhánh ít lượt thăm (ví dụ mới mở rộng $N_i = 1, W_i = 1 \Rightarrow W_i/N_i = 100\%$) có phương sai ước lượng rất lớn ($\propto 1/\sqrt{N_i}$), dễ ăn may.
   - Nhánh có $N_i$ lớn nhất đã vượt qua kiểm chứng liên tục của công thức UCT qua hàng trăm vòng lặp (khi $N \to \infty$, nhánh tối ưu có $N_{i^*} = \Omega(N)$ còn nhánh kém chỉ tăng cỡ $O(\ln N)$).
 
-- **PUCT vs. UCT:** $\text{PUCT} = Q(s,a) + c \cdot P_\theta(s,a)\frac{\sqrt{N(s)}}{1 + N(s,a)}$ nhân xác suất gợi ý $P_\theta(s,a)$ từ Policy Head và cộng `1` ở mẫu số, tránh phải đi thử mù quáng toàn bộ 225 ô như UCT.
 
 - **Hàm mất mát kép:** $\mathcal{L} = (y_t - v_\theta(s))^2 - \boldsymbol{\pi}_{\text{target}}^\top \log \mathbf{p}_\theta(s)$.

@@ -1,0 +1,54 @@
+[
+  {
+    "label": "PVS + Pure NNUE (0.25h)",
+    "strategy": "minimax",
+    "params": {
+      "alpha_beta": true,
+      "move_ordering": true,
+      "iterative_deepening": false,
+      "use_tt": true,
+      "max_candidates": 8,
+      "radius": 1,
+      "pvs": true,
+      "quiescence": true,
+      "eval_mode": "pure_nnue",
+      "use_cpp": true,
+      "nnue_weights": "src/neural/weights/pure_rl/nnue_ttt.nnue"
+    },
+    "budget": {
+      "depth": 9,
+      "timeout_seconds": 120
+    },
+    "seed": 42,
+    "never_loses": true,
+    "elapsed_ms": 9457.66,
+    "total_reachable_states": 513,
+    "total_bot_decisions": 384,
+    "total_terminal_wins": 197,
+    "total_terminal_draws": 17,
+    "total_terminal_losses": 0,
+    "counterexample": null,
+    "sides": {
+      "X": {
+        "bot_side": 1,
+        "never_loses": true,
+        "reachable_states": 104,
+        "bot_decisions": 84,
+        "terminal_wins": 49,
+        "terminal_draws": 6,
+        "terminal_losses": 0,
+        "counterexample": null
+      },
+      "O": {
+        "bot_side": -1,
+        "never_loses": true,
+        "reachable_states": 409,
+        "bot_decisions": 300,
+        "terminal_wins": 148,
+        "terminal_draws": 11,
+        "terminal_losses": 0,
+        "counterexample": null
+      }
+    }
+  }
+]

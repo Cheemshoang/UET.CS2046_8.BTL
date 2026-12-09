@@ -1,0 +1,21 @@
+{
+  "engine_id": "Fairy-Stockfish 14 LB",
+  "exe_path": "D:\\DeletemyAI\\runs\\external_engines\\fairy_stockfish\\fairy-stockfish-largeboard_x86-64-modern.exe",
+  "min_elo": 500,
+  "max_elo": 2850,
+  "rank_base": 1,
+  "probe_move": "b1c3",
+  "uci_elo_ladder": [
+    500,
+    750,
+    1050,
+    1350,
+    1550,
+    1675,
+    1800,
+    1925,
+    2050
+  ],
+  "exe_sha256": "09e76dd58fe366c55acc53677599511b8a1ab2ff7724cb248c0bf060a2cfefeb",
+  "interpretation": "Nominal UCI_Elo reference scale; not a validated world Xiangqi rating"
+}

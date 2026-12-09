@@ -14,7 +14,7 @@ Theo yêu cầu mới: chỉ chạy các nhóm nhẹ trong khoảng **2–3 gi�
 | --- | --- | --- |
 | Preliminary 3×3 | Đã chạy 50 ván, 10.953 giây | 0 thắng, 49 hòa, 1 thua; `paper/data/ttt50_summary.json`; giữ riêng khỏi tuning |
 | E2: tuning 3×3 | Đã chạy đủ 600 ván, 74.213 giây | `paper/data/experiments/e2_ttt/summary.json`; không lỗi kỹ thuật |
-| E4: 5 biến thể 3×3 | Đã chạy đủ 250 ván, 26.734 giây | `paper/data/experiments/e4_ttt/summary.json`; c=0.5, I=1000; standard và progressive bias hòa 50/50 |
+| E4: 3 chính sách 3×3 | Giữ 150 ván sau khi thu hẹp phạm vi | `paper/data/experiments/e4_ttt/summary.json`; c=0.5, I=1000; standard hòa 50/50 |
 | E6: rollout 3×3 | Đã chạy đủ 50 ván, 4.302 giây | `paper/data/experiments/e6_ttt/summary.json`; heuristic 2 thắng, 48 hòa, 0 thua; I=500 |
 | E3: tuning Gomoku | Đã chạy đủ 600 ván, 22 phút 47 giây | `experiments/e3_gomoku`; không lỗi kỹ thuật; MCTS random thua cả 600 ván trước AB depth 2 |
 | E1: Minimax–Alpha-Beta | Đã chạy đủ 100 ván | 3×3: 50 hòa, 281.975 giây; Gomoku: mỗi bot 25 thắng/25 thua, 55.215 giây; `experiments/e1_ttt` và `e1_gomoku` |
@@ -36,7 +36,7 @@ Các kết luận đã đủ dữ liệu để viết:
 
 - **RQ1:** E9 giảm mean node từ 92.947 xuống 705,8 trên 6 thế 3×3 (131,7 lần), và 260,7 xuống 120 trên 11 thế Gomoku (2,17 lần). Mọi root candidate value khớp; không suy rộng thành cận tăng tốc cho mọi thế.
 - **RQ2:** Tuning 3×3 không thắng solver; I=100 thua 13–17 ván/cấu hình, I=5000 hòa hết. c=0.5/I=1000 cũng hòa hết nên được chọn theo rule ưu tiên ít iteration. Gomoku thua toàn bộ lưới nên tham số chọn chỉ là tie-break.
-- **RQ3:** E4 lần lượt có số thua standard/no_sqrt/no_log/variance-proxy/progressive-bias là 0/1/5/2/0 trên 50 ván mỗi loại. E5 ở I=100 chưa kích hoạt UCT ở gốc; E5-S ở I=1000 đã kích hoạt nhưng vẫn thua hết. Không gọi các công thức tương đương hay có xếp hạng tổng quát.
+- **RQ3:** standard/no_sqrt/no_log có 0/1/5 ván thua trên 50 ván mỗi loại. Chỉ so sánh trong cùng ngân sách và đối thủ.
 - **RQ4:** E6 3×3 heuristic có 2 thắng/48 hòa/0 thua trước MCTS random ở cùng I=500; chỉ hai ván quyết định. Gomoku ở I=300 có 40 thắng/0 hòa/10 thua, score 80% (95% bootstrap theo bên: 68–90%); heuristic thắng 22/25 khi đi trước và 18/25 khi đi sau. Mean time random 172,60 ms/nước, heuristic 10.447,47 ms/nước (~60,5 lần). Đây là đấu trực tiếp hai MCTS, khác đối thủ Alpha-Beta ở E2–E5; không kết luận heuristic đã đánh bại AB.
 - **RQ5/RQ6:** Xiangqi chưa có benchmark trong đợt giới hạn này. Chứng nhận 3×3 đã có nhưng chỉ hỗ trợ giá trị game tối ưu=0 và policy MCTS cố định được mô tả, không phải mọi seed.
 
@@ -141,7 +141,6 @@ Quy tắc viết kết luận:
 - “Tham số được chọn bằng UCT standard trên tập tuning”, không gọi là tối ưu toàn cục hay tối ưu cho mọi biến thể.
 - So sánh cùng iteration trả lời câu hỏi ở cùng số vòng tìm kiếm; **không có nghĩa cùng thời gian CPU**.
 - Nếu không có thất bại trong 50 ván, chỉ viết không quan sát thấy thất bại trong 50 ván; không suy ra xác suất thua bằng 0.
-- Progressive bias là kỹ thuật đã có trong tài liệu; đóng góp ở đây là triển khai/áp dụng/đánh giá, không tự nhận phát minh công thức.
 - So sánh heuristic là đánh giá policy hiện thực trong repo; cùng iteration chưa tách được hiệu quả chiến thuật khỏi chi phí triển khai.
 
 ## 4. Quy trình chuẩn bị, chọn tham số và đánh giá
@@ -187,8 +186,7 @@ Với từng game, dùng cặp tham số đã chọn cho game đó:
 c = c* của game
 iterations = I* của game
 rollout_policy = random
-uct_variant ∈ {standard, no_sqrt, no_log, ucb1_tuned, progressive_bias}
-bias_weight = 1.0
+uct_variant ∈ {standard, no_sqrt, no_log}
 games = 50 cho từng biến thể
 swap_sides = true
 seed = 10042 (10042..10091, tách khỏi tuning)
@@ -292,7 +290,6 @@ Phân bổ: E1 100 + tuning 1.200 + biến thể 500 + rollout ConnectN 100 + Xi
         "uct_variant": "standard",
         "rollout_policy": "random",
         "max_rollout_steps": 225,
-        "bias_weight": 1.0
       },
       "budget": {"iterations": 1000, "timeout_seconds": 30}
     }
@@ -400,8 +397,6 @@ Tên làm việc: **An Empirical Study of Minimax and Monte Carlo Tree Search in
 - MCTS có bốn bước; reward 1/0.5/0 và góc nhìn player tại từng node; reward heuristic khi rollout bị cắt được ánh xạ từ [-1,1] sang [0,1].
 - Định nghĩa `Q_i=W_i/N_i`, `N_p`, `c`; nhánh chưa thăm được ưu tiên; nước cuối chọn theo N lớn nhất, tie-break theo implementation.
 - `standard = Q + c*sqrt(ln(Np)/Ni)`; `no_sqrt = Q + c*ln(Np)/Ni`; `no_log = Q + c*sqrt(1/Ni)` theo code hiện tại, không nhầm bỏ log thành thay ln(Np) bằng Np.
-- `ucb1_tuned` hiện lấy variance proxy `Q(1-Q)`, chưa lưu second moment. Gọi rõ là hiện thực xấp xỉ, đặc biệt khi reward có hòa/giá trị liên tục; không khẳng định đúng bản UCB1-Tuned dùng phương sai mẫu.
-- `progressive_bias = standard + bias_weight*prior/(Ni+1)`; ghi cách chuẩn hóa heuristic prior và `bias_weight=1`.
 - Nguồn gốc căn/log: giải thích cận Hoeffding/UCB ở bandit reward bị chặn, rồi cách áp dụng trong UCT. Không bê nguyên bảo đảm regret bandit độc lập sang cây đối kháng hoặc nói `sqrt(2)` tối ưu cho mọi trò chơi.
 - Xiangqi dùng quy tắc hòa/lặp và giới hạn halfmove trong implementation; không gọi là bộ luật thi đấu chính thức đầy đủ nếu chưa xác minh luật trường chiếu/đuổi quân.
 
@@ -412,7 +407,6 @@ Tên làm việc: **An Empirical Study of Minimax and Monte Carlo Tree Search in
 1. [Auer, Cesa-Bianchi & Fischer (2002), Finite-time Analysis of the Multiarmed Bandit Problem](https://link.springer.com/article/10.1023/A:1013689704352): UCB, exploration và cơ sở lý thuyết.
 2. [Kocsis & Szepesvári (2006), Bandit Based Monte-Carlo Planning](https://link.springer.com/chapter/10.1007/11871842_29): UCT.
 3. [Browne et al. (2012), A Survey of Monte Carlo Tree Search Methods](https://repository.essex.ac.uk/4117/): bối cảnh, thuật ngữ và các phương án chọn nước cuối.
-4. [Chaslot et al. (2008), Progressive Strategies for Monte-Carlo Tree Search](https://cris.maastrichtuniversity.nl/en/publications/progressive-strategies-for-monte-carlo-tree-search/): progressive bias.
 5. Bổ sung nguồn gốc Minimax/Alpha-Beta và value network sau khi kiểm tra tài liệu gốc phù hợp với đoạn được viết; đây là việc cần làm trước bản thảo cuối, không tự điền thông tin chưa xác minh.
 
 Nguồn IEEE định dạng: [IEEE Conference Template trên Overleaf](https://www.overleaf.com/latex/templates/ieee-conference-template/grfzhhncsfqn). Nội dung mẫu chỉ là hướng dẫn trình bày, phải xóa khỏi paper nộp.
@@ -605,7 +599,6 @@ Nếu ETA pilot không phù hợp lịch: báo lại số giờ dự kiến và 
 
 - [x] Bảng/hình đủ tuning3×3/Gomoku, biến thể, rollout cả ba game, fixed-opponent gồm Xiangqi, matched cost và root snapshot. Không còn Xiangqi Deferred; manifest ánh xạ đủ13 dataset về log.
 - [x] Mỗi RQ có kết quả hoặc giới hạn nêu rõ; xem kết luận mục 0. Không suy luận điểm bonus.
-- [x] Mô tả variance proxy, finite-budget MCTS, top-k Gomoku, cutoff và luật Xiangqi hiện thực; tách chẩn đoán expansion-only khỏi đánh giá công thức UCT.
 - [ ] Nguồn tham khảo thật, đã kiểm tra; tác giả/affiliation/email được xác nhận trước bản cuối.
 - [x] `paper/main.tex` dùng IEEEtran conference/BibTeX IEEEtran; PDF8 trang, abstract193 từ, đã render xem đủ8 trang và cân cột trang cuối. Không lỗi fatal/overfull/undefined citation/reference; một underfull hbox và một underfull vbox đã xem hình, không ảnh hưởng hiển thị. Không còn kết quả pending/Deferred trong paper. `paper/data/validation.json` ghi kiểm tra cuối.
 - [x] `output/paper-source.zip` đã giải nén/build sạch đủ8 trang; render cả8 trang khớp bản đã xem. `output/paper-data.zip` lưu config, log, summary, certificate và script phân tích; hướng dẫn tái lập tại `paper/README.md` và `paper/data/experiments/README.md`. Cần commit/push thay đổi trước khi nộp GitHub; chưa tự publish.
