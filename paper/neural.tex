@@ -1,47 +1,52 @@
 \subsection{Principal Variation Search}
-PVS uses narrow windows to reduce search work \cite{reinefeld1985}.
-PVS searches the first move with a full window. Later moves use the
-null window $[-\alpha-1,-\alpha]$ and are re-searched with the full window
-if $\alpha<q<\beta$. Quiescence extends forcing lines at the depth limit.
+PVS searches the first move with a full window, tests later moves with
+$[-\alpha-1,-\alpha]$, and re-searches when $\alpha<q<\beta$
+\cite{reinefeld1985}. Quiescence extends forcing lines at the depth limit.
+We distinguish two evaluators under the same PVS search.
 
-\subsubsection{Handcrafted Evaluation}
-PVS uses the same $h(s)$ defined above when handcrafted evaluation is
-selected. Changing the search windows does not change the leaf evaluator.
+\subsubsection{PVS with Handcrafted Evaluation}
+PVS Heuristic uses the handcrafted $h(s)$ defined above at static leaves.
+Search-window changes do not change this evaluator.
 
-\subsubsection{Optional NNUE Evaluation}
-NNUE can replace $h(s)$ with a learned value. It updates sparse feature
-accumulators as pieces move, following the design documented by
-Stockfish \cite{stockfishnnue}.
-For active features $F_p(s)$ from perspective $p$, NNUE forms
+\subsubsection{PVS with Pure NNUE Evaluation}
+Pure NNUE replaces the handcrafted static value with a learned value
+\cite{stockfishnnue}. For sparse active features $F_p(s)$,
 \begin{equation}
 a_p(s)=b+\sum_{j\in F_p(s)}w_j,\qquad
-v_\theta(s)=\tanh f_\theta(a_{p(s)},a_{-p(s)}).
+\ell_\theta(s)=f_\theta(a_{p(s)}(s),a_{-p(s)}(s)).
 \end{equation}
-Gomoku uses five-cell patterns; Xiangqi uses piece locations relative
-to the general's palace. The archived hybrid leaf value is
-\begin{equation}
-h_\theta(s)=h(s)+\operatorname{round}(k_gv_\theta(s)),
-\end{equation}
-with $k_g=300$, $3500$, and $75$ for Tic-tac-toe, Gomoku, and Xiangqi.
-Terminal and immediate-threat checks take priority.
-
-Pure-RL checkpoints use the raw network output
-$\ell_\theta(s)=f_\theta(a_{p(s)},a_{-p(s)})$,
+The nonterminal neural leaf value is
 \begin{equation}
 h_{\mathrm{pure}}(s)=\operatorname{round}(k_g^{\mathrm{pure}}\ell_\theta(s)),
 \end{equation}
-with $k_g^{\mathrm{pure}}=300$, $3500$, and $400$ for Tic-tac-toe,
-Gomoku, and Xiangqi, respectively.
-Pure mode adds no handcrafted static value; search still uses ordering,
-filtering and quiescence. For added/removed features $F^+,F^-$,
+with $k_g^{\mathrm{pure}}=300,3500,400$ for Tic-tac-toe, Gomoku and
+Xiangqi. No handcrafted static score is added. Terminal handling,
+move ordering, candidate filtering and quiescence remain search controls.
+
+\emph{NNUE Architecture and Precision:}
+Each network has two perspective accumulators of width $H_1$: 64 for
+Tic-tac-toe and 128 for Gomoku and Xiangqi. Feature vocabularies contain
+18 cell indicators, 1,422 cell and five-cell ternary-pattern features,
+and 11,340 HalfKA features ($9$ palace slots $\times14$ piece types
+$\times90$ squares), respectively. Sparse features may occur with
+multiplicity in Gomoku. The activated mover and opponent accumulators
+are concatenated and passed to a phase-selected head,
+\begin{equation}
+2H_1\ \longrightarrow\ 32\ \longrightarrow\ 32\ \longrightarrow\ 1.
+\end{equation}
+The accumulators and hidden dense layers use
+$\mathrm{SCReLU}(x)=\min(1,\max(0,x))^2$; the output is linear.
+Tic-tac-toe has one head; Gomoku and Xiangqi have three. Gomoku phases
+use stone counts $<16$, 16--47, and $\geq48$; Xiangqi phases use
+piece counts $>22$, 13--22, and $\leq12$.
+PyTorch network tensors and native C++17 NNUE weights/activations use
+\texttt{float32}, without \texttt{int8}/\texttt{int16} quantization.
+Search converts the final scaled logit to an integer score; float32 does
+not imply bitwise equality across implementations.
+Incremental updates use
 \begin{equation}
 a_p(s')=a_p(s)+\sum_{j\in F^+}w_j-\sum_{j\in F^-}w_j.
 \end{equation}
-An accumulator stack supports undo; general moves refresh the affected
-HalfKA perspective. Training factorizes features as
-\begin{equation}
-w_{k,t,x}=u_{k,t,x}+v_{t,x}+r_t,
-\end{equation}
-for general bucket $k$, piece type $t$, and square $x$; terms are folded
-for inference. The upgrade changes checkpoint, evaluator and native
-implementation together, so their individual effects are not isolated.
+A stack supports undo; general moves refresh the affected HalfKA
+perspective. Training feature-factorization terms are folded into the
+inference embedding table.

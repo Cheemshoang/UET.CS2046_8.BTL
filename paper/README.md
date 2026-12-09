@@ -1,3 +1,38 @@
+# Current paper and slides: equal-time revision (2026-12-09)
+
+The active results in `main.tex` and `slide.tex` replace the former three-engine,
+hybrid-upgrade and Elo charts with three analyses: internal pairwise W/D/L and
+score with 95% CI, Pure NNUE directly versus PVS Heuristic, and score against
+each external reference, split by game and 200/500/1000 ms nominal budget.
+The primary logs cover Gomoku and Xiangqi only (5,400 internal + 7,200 external).
+Earlier Tic-tac-toe certificates and MCTS ablations remain supporting evidence.
+The PVS method now describes the actual float32 dual-perspective architecture
+and separates handcrafted evaluation from Pure NNUE without an additive hybrid.
+
+Regenerate the current figures and CSV from the repository root:
+
+    python -m scripts.render_equal_time_results
+    python -m unittest tests.test_equal_time_results
+
+Data: `output/equal64918948/`; summary: `paper/data/equal_time_statistics.csv`.
+Bootstrap: 10,000 resamples of color-reversed opening pairs, stratified by run
+or batch. Internal conditions contain 150 games; external conditions 100.
+The paired checks validate records, results, openings and side balance; they
+do not replay moves. Full replay was previously completed for only the first
+1,800 internal games. Nominal time limits can overrun under shared-host load.
+Training CPU/RAM details were supplied by the authors; architecture, training
+logic and Gomoku/Xiangqi sample counts were cross-checked against source/CSVs.
+
+Build `main.tex` with `latexmk -pdf`; build `slide.tex`, `slides/talk.tex` and
+`slides/notes.tex` with `latexmk -xelatex` from their respective directories.
+Source bundles contain the current dependencies without the replaced charts.
+
+The sections below document historical experiments and remain provenance only;
+their match counts, Elo estimates and fixed budgets are not the current primary
+analysis.
+
+---
+
 # IEEE paper sources
 
 Build from this directory with:
